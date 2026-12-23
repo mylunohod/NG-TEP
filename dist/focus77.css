@@ -87,3 +87,16 @@
  #page27 #form27[data-focus77-decorated] .grid27>label {justify-content:flex-start;align-self:start;min-width:0;}
  #page27 #form27[data-focus77-decorated] .grid27>label :is(input,select) {margin-block-start:0;}
 }
+/* Strengthen selected state against legacy button styles and reclaim vertical space. */
+@media screen {
+ #page27 #focus77Root .f77switch button[aria-pressed=true]{background:#73151b!important;color:#fff!important;border-color:#73151b!important;font-weight:700}
+ #page27 #focus77Root .f77steps button[aria-current=step]{background:#f8f1f1!important;color:#73151b!important;border-color:#73151b!important}
+ #page27 #focus77Root .f77card{gap:10px}
+ #page27 #focus77Root .f77card details{margin:3px 0}
+ #page27 #focus77Root .f77card details>summary{margin-bottom:0}
+ #page27 #focus77Root .f77card details[open]>summary{margin-bottom:8px}
+ #page27 #focus77Root .f77card .f77note,#page27 #focus77Root .f77card .f77issue p{margin:4px 0;line-height:1.4}
+ #focus77Short:has(.f77steps [data-focus77-step=plot][aria-current=step]) .f77group .f77metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+ #page27>.i781entry{padding:10px 16px;margin-bottom:8px}
+ #page27>.i781entry:not([open])>summary{margin-bottom:0}
+}

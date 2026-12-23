@@ -26,7 +26,7 @@ def main():
     for w,h in [(1920,1080),(1476,942),(1366,930),(1149,700),(1024,800),(768,925),(390,844),(320,740)]:
      p.set_viewport_size({'width':w,'height':h})
      for step in (0,1,2) if role=='pro' else (0,):
-      if step!=0 or role=='pro':p.locator(f'#form27 button[data-act=step{step}]').click()
+      if step!=0 or role=='pro':p.locator(f'#page27 .steps27 button[data-act=step{step}]').click()
       p.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
       v=p.evaluate('''()=>{
        const f=document.querySelector('#form27'),grid=f.querySelector(':scope > .grid27');
@@ -54,6 +54,9 @@ def main():
          if w>=1149:assert abs(x['control']-y['control'])<=2,(role,w,step,x,y)
       assert not v['overlap'],(role,w,step,v)
       assert v['width']<=v['client']+3,(role,w,step,v)
+      if w in (1476,1149) and step==0 and os.environ.get('NG_VISUAL_OUT'):
+       out=Path(os.environ['NG_VISUAL_OUT']);out.mkdir(parents=True,exist_ok=True)
+       p.screenshot(path=str(out/f'wizard-{role}-{w}.png'),animations='disabled',caret='hide')
    assert not errors,errors
    browser.close();print('PASS wizard781: exact user alignment defect, 8 widths, manager and engineer form stages, no control clipping')
  finally:srv.shutdown();srv.server_close()

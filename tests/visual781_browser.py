@@ -53,7 +53,9 @@ MEASURE=r"""(rootSelector)=>{
  const root=document.querySelector(rootSelector);
  if(!root)return {error:'missing root'};
  const box=e=>e.getBoundingClientRect();
- const shown=e=>e?.getClientRects().length&&box(e).width>.5&&box(e).height>.5&&getComputedStyle(e).visibility==='visible';
+ const shown=e=>e?.getClientRects().length&&box(e).width>2&&box(e).height>2&&getComputedStyle(e).visibility==='visible';
+ // A screen-reader-only label has a Range but a one-pixel clipped element;
+ // measure rendered text only, not accessible text intentionally clipped away.
  const eps=2;
  const out={overlap:[],clipped:[],fonts:[],split:[],targets:0,scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth};
  const group=[...root.querySelectorAll('.f77metric,.f77steps > button,.f77switch > button,.f77metric strong,[data-focus77-status],#focus77Issues > li')].filter(shown);

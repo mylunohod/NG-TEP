@@ -1,8 +1,9 @@
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN groupadd -g 568 ngtep && useradd --no-log-init --home-dir /nonexistent --shell /usr/sbin/nologin -u 568 -g 568 ngtep \
-    && install -d -o 568 -g 568 -m 0700 /data
+    && install -d -o 568 -g 568 -m 0700 /data \
+    && python -m pip uninstall --yes pip
 COPY --chown=0:0 server.py parcel.py projects77.py ./
 COPY --chown=0:0 dist ./dist
 USER 568:568

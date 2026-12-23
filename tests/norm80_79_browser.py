@@ -46,7 +46,9 @@ def state_snapshot(page):
 def fill_candidate(page, *, title="<img src=x onerror=alert(1)> Учебный норматив"):
     ui = page.locator(".norm80")
     ui.locator("summary").filter(has_text="Добавить кандидат").click()
-    form = ui.locator("details").filter(has=ui.get_by_text("Добавить кандидат на проверку инженером", exact=True))
+    form = ui.locator("details").filter(has_text="Добавить кандидат на проверку инженером")
+    expect(form).to_have_count(1)
+    expect(form).to_have_attribute("open", "")
     form.get_by_label("Название документа", exact=True).fill(title)
     form.get_by_label("Идентификатор акта (номер / ID)").fill("synthetic-norm80-test")
     form.get_by_label("Редакция / номер изменения").fill("Синтетика v1")

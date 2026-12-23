@@ -31,6 +31,7 @@ MEASURE = r"""()=>{
  const T=3, R=e=>e.getBoundingClientRect(), S=e=>getComputedStyle(e);
  const visible=e=>{
   if(!(e instanceof HTMLElement)||!e.isConnected||!e.getClientRects().length)return false;
+  for(let n=e.parentElement;n;n=n.parentElement){if(n.matches('details:not([open])')&&!n.querySelector(':scope>summary')?.contains(e))return false}
   const r=R(e),s=S(e);return r.width>.5&&r.height>.5&&s.visibility==='visible'&&s.display!=='none'&&!e.closest('[hidden]');
  };
  const root=visible(document.getElementById('page27'))?document.getElementById('page27'):[...document.querySelectorAll('body>main')].find(visible);
@@ -114,11 +115,11 @@ MEASURE = r"""()=>{
 
 EXPAND={
  "plot":["#help76Balance details","#envelope77","#layout77Host details"],
- "home":["#help76Balance details"],
+ "home":["#help76Balance details","#d35 .m71-extra",".p65group",".p65scroll td details:first-of-type"],
  "map30":["#point77Panel","#geo76Panel","#m30Egrn","#geo60Panel","#m30Settings"],
- "ready53":["#quality77Host .quality77>details"],
+ "ready53":["#quality77Host .quality77>details",".p65group",".p65scroll td details:first-of-type"],
  "economic":["#econ77Sensitivity","#econ77Schedule"],
- "reports":["#server77Host>.server77","#tep761","#report68Checks","#report68Backup"],
+ "reports":["#server77Host>.server77","#tep761","#report68Checks","#report68Backup",".p65group",".p65scroll td details:first-of-type"],
 }
 
 def safe(s): return re.sub(r"[^a-zA-Z0-9_-]+", "_", s)

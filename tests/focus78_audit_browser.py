@@ -207,7 +207,7 @@ def main():
             jump=short().locator('button[data-act=pro-go-calc]:visible').first
             assert jump.count()==1
             jump.click();assert active()
-            assert p.locator('[data-module=calc]').is_visible()
+            assert p.locator('[data-module=calc]:visible').count()>0
             no_mutation(before)
             p.evaluate("Studio.go('home')");view_short();assert active()
             no_mutation(before)

@@ -1,0 +1,49 @@
+const scenDefaults=()=>({mode:'project',variant:'3',externalMode:'excluded',surface:'',underground:'',external:'',excluded:0,cost:'',commercial:'',area:'',apartments:'',land:'',gfa:''});
+const presets=[["Учебный 1 · без внешних мест", 6000, 9000, 65, 20, 0, 0], ["Учебный 2 · 20 внешних", 6000, 9000, 65, 20, 20, 0], ["Учебный 3 · 30 внешних", 6000, 9000, 65, 20, 30, 0], ["Учебный 4 · внешние исключения", 6000, 9000, 65, 20, 45, 5], ["Учебный 5 · меньшая площадь", 5000, 7500, 70, 25, 0, 0], ["Учебный 6 · паркинг", 6000, 9000, 65, 60, 0, 0], ["Учебный 7 · проверка внешних", 6000, 9000, 65, 20, 40, 5], ["Учебный 8 · все внешние места", 6000, 9000, 65, 20, 40, 0]];
+function scenarioState(){return state.scenario||(state.scenario=scenDefaults())}
+function setDemo(i){
+ const p=presets[i],s=scenarioState();Object.assign(s,{mode:'demo',variant:String(i),area:p[1],gfa:p[2],surface:p[3],underground:p[4],external:p[5],excluded:p[6],commercial:0,cost:1.6,land:10000,apartments:'',externalMode:'conditional'});
+}
+function scenInput(key,label,step='1'){let s=scenarioState();return '<label class="field"><span class="field-label">'+label+'</span><input type="number" min="0" step="'+step+'" value="'+esc(s[key]??'')+'" placeholder="Нет данных" data-part="scenario" data-key="'+key+'"></label>'}
+function renderScenarioInputs(){
+ const s=scenarioState();let html=select('Исходные данные','mode',[['project','Текущий ЖК'],['demo','Учебный пример']],s.mode,'scenario');
+ if(s.mode==='demo')html+=select('Учебный вариант','variant',presets.map((p,i)=>[String(i),p[0]]),s.variant,'scenario')+'<div class="form2">'+scenInput('area','S квартир, м²','0.01')+scenInput('apartments','Квартир, шт.')+scenInput('land','ЗУ, м²','0.01')+scenInput('gfa','Надземная S, м²','0.01')+'</div>';
+ html+='<h3 style="margin-top:15px">Фактическая вместимость</h3><div class="form2">'+scenInput('surface','Наземные в ЗУ')+scenInput('underground','Подземные в ЗУ')+scenInput('external','Внешние до вычета')+scenInput('excluded','Исключить (ТП и др.)')+scenInput('commercial','Потребность коммерции')+scenInput('cost','млн ₽ / доп. подземное','0.001')+'</div><div style="margin-top:12px">'+select('Зачёт внешних мест','externalMode',[['excluded','Не учитывать'],['conditional','Условно (проверить ППТ и права)'],['confirmed','Условия подтверждены']],s.externalMode,'scenario')+'</div><p class="hint">Все числа мест — целые. Укажите 0, если мест или коммерции нет. Цена — полная стоимость одного дополнительного подземного места.</p>';
+ $('scenarioInputs').innerHTML=html;
+}
+function scenarioData(){
+ const s=scenarioState(),s24=presentation24(),o=M.options(s24),a=M.aggregate(s24.houses,o,s24.shared),v=a.v, stage=o.stage;
+ const x=s.mode==='demo'?{area:s.area===''?null:Number(s.area),apartments:s.apartments===''?null:Number(s.apartments),land:s.land===''?null:Number(s.land),gfa:s.gfa===''?null:Number(s.gfa)}:v;
+ const factors=[1,.8];let norms;
+ const separate=s.mode!=='demo'&&o.scope==='separate';
+ if(separate){norms=factors.map(f=>{let ns=a.vs.map(h=>M.scenarioNorm(h.area,h.apartments,stage,f));if(ns.some(n=>!n))return null;let r={provisional:ns.some(n=>n.provisional)};for(const key of ['l','g','total','insideL','insideG'])r[key]=ns.reduce((z,n)=>z+n[key],0);return r;});}
+ else norms=factors.map(f=>M.scenarioNorm(x.area,x.apartments,stage,f));
+ let plans=norms.map(n=>separate?null:M.allocate(n,s));return {s,x,norms,plans,separate,stage};
+}
+function renderScenarioResults(){
+ const {s,x,norms,plans,separate,stage}=scenarioData();
+ const [base,reduced]=norms,[p0,p1]=plans;
+ const nfmt=(v,d=0)=>fmt(v,d);
+ const status=(p,n)=>!p?'Нет полного ввода':p.groundAdd?'Нужны открытые гостевые':p.undergroundAdd?'Нужен паркинг':p.conditional||n?.provisional?'Хватает условно':'Хватает по количеству';
+ let html='<div class="scenario-kpis">'+metric('Факт по схеме',nfmt(p0?.physical),'м/м',p0?'В ЗУ: '+fmt(Number(s.surface)+Number(s.underground))+' · внешних: '+fmt(p0.net):'Заполните вместимость')+metric('Без снижения',p0?signed(p0.gap):'—','м/м',status(p0,base),p0?(p0.complete?'good':'bad'):'')+metric('Снижение −20%*',p1?signed(p1.gap):'—','м/м',status(p1,reduced),p1?(p1.complete?'good':'bad'):'')+'</div>';
+ html+='<p class="hint">'+(s.mode==='demo'?'Искусственный учебный пример. ':'Текущий ЖК · ')+ (stage==='pd'?'ПД / РС / ввод':'ДПТ / ППТ')+' · S квартир '+nfmt(x.area,2)+' м² · '+nfmt(x.apartments)+' квартир'+(k(x.land)?' · ЗУ '+nfmt(x.land/10000,2)+' га':'')+(k(x.gfa)&&x.land>0?' · КПЗ участка '+nfmt(x.gfa/x.land,3)+' (диагностический)':'')+'</p>';
+ let warnings=[];
+ if(s.mode==='demo'&&Number(s.commercial)===0)warnings.push('Коммерция в примере принята 0 в искусственном примере; подтвердите или измените ввод.');
+ if(norms.some(n=>n?.provisional))warnings.push('Без числа квартир для ПД показан предварительный нижний ориентир по площади. Минимум 0,6 м/м на квартиру и 1,4 жителя/квартиру ещё не проверены.');
+ if(separate)warnings.push('Отдельные ЗУ: показаны суммарные нормативы, но общий зачёт вместимости отключён. Проверяйте распределение мест для каждого участка.');
+ if(s.external!==''&&Number(s.excluded)>Number(s.external))warnings.push('Число исключаемых мест больше доступных внешних мест.');
+ if(s.externalMode==='conditional')warnings.push('Зачёт внешних мест условный: не более половины потребности длительного хранения, в соответствии с ППТ, в пределах допустимой доступности. Наличие прав, разрывы и ТП проверить.');
+ if(x.land>0&&x.land<10000)warnings.push('Площадь ЗУ менее 1 га. Для снижения по критерию МИП проверьте площадь территории проекта и иные основания.');
+ if(p0?.groundAdd)warnings.push('Дефицит открытых гостевых нельзя закрыть местами в подземном паркинге в рамках этой схемы.');
+ if(!p0&&!separate&&base)warnings.push('Для баланса заполните все поля вместимости и потребность коммерции. Если ничего нет, укажите 0.');
+ if(warnings.length)html+='<div class="flag">'+warnings.map(esc).join('<br>')+'</div>';
+ function group(t){return '<tr class="group"><td colspan="4">'+t+'</td></tr>'}
+ function rowS(label,vals,fact=null,kind='normal',digits=0){return '<tr class="'+(kind==='balance'?'total':'')+'"><td>'+label+'</td>'+vals.map((z,i)=>{const is=typeof z==='number';let cls=kind==='balance'&&is?(z<0?'deficit':'reserve'):kind==='compare'&&is&&k(fact)?(fact<z?'deficit':'reserve'):'';let info=kind==='compare'&&is&&k(fact)?'<small>'+(fact<z?'Не хватает '+fmt(z-fact):fact===z?'Ровно':'Запас '+fmt(fact-z))+'</small>':'';return '<td class="'+cls+'">'+(kind==='balance'?signed(z):fmt(z,digits))+info+'</td>'}).join('')+'<td>'+fmt(fact,digits)+'</td></tr>'}
+ const nn=key=>norms.map(p=>p?.[key]??null),pp=key=>plans.map(p=>p?.[key]??null);
+ html+='<div class="scroll"><table class="scenario-table"><thead><tr><th>Машино-места</th><th>Без снижения</th><th>−20%*</th><th>Факт</th></tr></thead><tbody>'+group('Нормативная потребность')+rowS('Длительные (п. 44)',nn('l'),p0?p0.longOn+p0.net:null)+rowS('Гостевые (п. 44)',nn('g'),p0?.guestOn,'compare')+rowS('Всего жильё',nn('total'),p0?p0.physical-p0.publicOn:null)+rowS('Коммерческие (ввод)',p0?[Number(s.commercial),Number(s.commercial)]:[null,null],p0?.publicOn,'compare')+rowS('Всего с коммерцией',pp('need'),p0?.physical,'compare')+group('Зачёт по территории')+rowS('Внешние к зачёту',pp('credit'),p0?.net)+rowS('Внешние не зачтены',pp('uncredited'))+rowS('Длительные в ЗУ, минимум',nn('insideL'),p0?.longOn,'compare')+rowS('Места с учётом зачёта',pp('credited'))+rowS('Баланс с учётом зачёта',pp('gap'),null,'balance')+group('Необходимые изменения проекта')+rowS('Дополнительные открытые гостевые',pp('groundAdd'))+rowS('Подземные в ЗУ (требуется)',pp('requiredUnderground'),p0?Number(s.underground):null,'compare')+rowS('Добавить подземных',pp('undergroundAdd'))+rowS('Доп. затраты на подземные, млн ₽',pp('cost'),null,'normal',3)+'</tbody></table></div><p class="scenario-note">* Условное снижение применяется только к длительным, с сохранением минимума ПД 0,6 на квартиру. Факт по видам распределён расчётно: сначала открытые гостевые и коммерция, остаток — длительные. Для этого расчёта гостевые и коммерция закреплены за основным ЗУ; гостевые — открытые. Совмещение исключено. Затраты не включают новые открытые места, сети и прочие работы. Итог по вместимости не означает нормативное соответствие без проверки резервирования, доступности и разрывов.</p>';
+ $('scenarioResults').innerHTML=html;
+}
+function scenarioRows(){
+ const {s,x,norms,plans,separate,stage}=scenarioData();
+ return [[],['Сценарный баланс парковок',s.mode==='demo'?'Учебный '+presets[+s.variant][0]:'Текущий ЖК',stage],['Исходные данные','Значение'],['Площадь квартир',x.area],['Количество квартир',x.apartments],['Наземные в ЗУ',s.surface],['Подземные в ЗУ',s.underground],['Внешние до вычета',s.external],['Исключаемые места',s.excluded],['Зачёт внешних',s.externalMode],['Потребность коммерции',s.commercial],['Стоимость подземного места, млн ₽',s.cost],['Показатель','Без снижения','−20% (условно)'],...['l','g','total','insideL','insideG'].map((key,i)=>[['Длительные','Гостевые','Всего жильё','Длительные в ЗУ','Гостевые в ЗУ'][i],...norms.map(n=>n?.[key]??null)]),...['need','physical','net','credit','uncredited','credited','gap','groundAdd','requiredUnderground','undergroundAdd','cost'].map((key,i)=>[['Всего с коммерцией','Факт по схеме','Внешние после исключения','Внешние зачтены','Внешние не зачтены','Всего с зачётом','Баланс','Добавить открытые гостевые','Требуется подземных','Добавить подземных','Затраты подземных, млн ₽'][i],...plans.map(p=>p?.[key]??null)]),['Условия','Гостевые открытые в ЗУ; коммерция в ЗУ; совмещение исключено; внешний зачёт условный при соблюдении п.44.'],['Статус',separate?'Раздельные участки: общий зачёт не выполняется':norms.some(n=>n?.provisional)?'Предварительный расчёт без числа квартир':'Расчётное сопоставление']];
+}

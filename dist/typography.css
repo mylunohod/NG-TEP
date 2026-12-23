@@ -1,0 +1,15 @@
+/* Unified Noto Sans; genuine variable weights, local assets, no network dependency. */
+@font-face {
+ font-family:"NG Noto Sans"; font-style:normal; font-weight:100 900; font-display:swap;
+ src:url("vendor/NotoSans-variable.woff") format("woff");
+}
+@font-face {
+ font-family:"NG Noto Sans"; font-style:italic; font-weight:100 900; font-display:swap;
+ src:url("vendor/NotoSans-Italic-variable.woff") format("woff");
+}
+:root{--ng-font:"NG Noto Sans",sans-serif}
+html{font-family:var(--ng-font)}
+body,button,input,select,textarea,option,optgroup,summary,table,svg text{font-family:var(--ng-font)}
+button,summary,.file27{font-weight:600}
+h1,h2,h3,h4,h5,h6,strong,b,th{font-weight:700}
+button,.file27,summary{overflow-wrap:anywhere;white-space:normal}

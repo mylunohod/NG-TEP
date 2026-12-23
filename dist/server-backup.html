@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Новый город — резервное хранилище</title><link rel="stylesheet" href="server-backup.css"><script defer src="server-backup.js"></script></head>
+<body><main><a href="/">← Вернуться к ТЭП</a><h1>Резервные копии JSON на сервере</h1>
+<p>Основная программа по-прежнему хранит рабочие данные и реестр в текущем браузере. Здесь можно отдельно сохранить полную резервную копию JSON из раздела «Отчёты». Поддерживаются файлы формата NG_SNAPSHOT_V2 (не PDF и не XLSX).</p>
+<p>Для восстановления скачайте выбранную копию и вручную импортируйте JSON в программе. Копии не применяются автоматически; объекты и изменения коллег не синхронизируются. Перед передачей файла проверьте, что он не содержит чужих проектов или секретов. Оригинальные вложения, если они не включены в JSON, сохраните отдельно.</p>
+<section><h2>Сохранить новый файл</h2><p>До 32 МиБ на файл, не более 30 копий. Существующие копии не перезаписываются и не удаляются автоматически.</p><input type="file" id="backup" accept=".json,application/json"><button type="button" id="save" disabled>Сохранить на сервере</button></section>
+<p id="status" role="status" aria-live="polite"></p><section><h2>Сохранённые копии</h2><button id="refresh" type="button">Обновить список</button><ul id="copies"></ul></section>
+<p class="muted">Перед удалением или освобождением места сохраните независимую резервную копию вне этого сервера. Для общего проекта и пользователей требуется отдельная система хранения и прав доступа.</p></main></body></html>

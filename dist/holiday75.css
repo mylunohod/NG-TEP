@@ -1,0 +1,33 @@
+/* Seasonal decoration only. No project state, status colours or print rules changed. */
+@media screen {
+  html.ng-holiday #ng27::before {
+    content: "С Новым годом!";
+    display: block;
+    box-sizing: border-box;
+    background-color: #73151b;
+    background-image: url("holiday75.svg"), url("holiday75.svg");
+    background-repeat: no-repeat;
+    background-position: left 16px center, right 16px center;
+    background-size: 154px 28px;
+    color: #fff8e9;
+    font: 650 12px/1.35 "NG Manrope", Arial, sans-serif;
+    letter-spacing: .05em;
+    text-align: center;
+    padding: 5px 16px;
+    pointer-events: none;
+  }
+  html.ng-holiday #ng27 .bar27 {
+    border-top-color: #b99151;
+    border-top-width: 2px;
+  }
+  @media (max-width: 560px) {
+    html.ng-holiday #ng27::before {
+      background-size: 75px 26px;
+      background-position: left 4px center, right 4px center;
+      padding-inline: 90px;
+    }
+  }
+  @media (max-width: 320px) {
+    html.ng-holiday #ng27::before { background-image: none; padding-inline: 8px; }
+  }
+}

@@ -1,0 +1,16 @@
+.w64{padding:16px;border:1px solid #d6dee6;border-radius:12px;background:#fff;margin:12px 0;min-width:0;color:#17273b}
+.w64-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.w64 h2{font-size:1.15rem;line-height:1.35;margin:0 0 5px}
+.w64 p{margin:4px 0;line-height:1.5;overflow-wrap:anywhere}
+.w64-badge{font-size:.85rem;padding:5px 9px;border-radius:8px;background:#eef3f8;color:#354b64;max-width:100%;overflow-wrap:anywhere}
+.w64-stage{padding:8px 0;font-size:.88rem;color:#374151}
+.w64-main,.w64-group ul{list-style:none;padding:0;margin:6px 0 10px}
+.w64-main li,.w64-group li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #e3e8ed}
+.w64-main li>div,.w64-group li>div{flex:1;min-width:0}
+.w64 li p,.w64 small{font-size:.85rem;color:#4b5563}
+.w64 li b,.w64 h3{line-height:1.4;overflow-wrap:anywhere}
+.w64 li button{flex:0 0 auto;max-width:45%;white-space:normal;overflow-wrap:anywhere;line-height:1.35;text-align:center}
+.w64 h3{margin:10px 0 4px;font-size:.95rem}
+.w64 details{border-top:1px solid #d6dee6;padding:10px 0;margin-top:8px}
+.w64 summary{cursor:pointer;font-weight:600;line-height:1.4}
+@media(max-width:620px){.w64{padding:12px}.w64-main li,.w64-group li{align-items:flex-start;flex-direction:column;gap:4px}.w64 li button{max-width:100%}}

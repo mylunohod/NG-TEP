@@ -1,0 +1,16 @@
+.compare64{margin:12px 0;padding:12px 14px;border:1px solid #dce3eb;border-radius:10px;background:#fff;color:inherit;min-width:0}
+.compare64 summary{cursor:pointer;font-weight:650;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.compare64 .c64hint,.compare64 .c64warnings,.compare64 .c64blocked{font-size:.875rem;line-height:1.45;color:#5a6574}
+.compare64 .c64scroll{max-width:100%;overflow-x:auto;margin:12px 0;overscroll-behavior-x:contain}
+.compare64 table{width:100%;min-width:690px;border-collapse:collapse;table-layout:auto;font-size:.84rem;line-height:1.35}
+.compare64 th,.compare64 td{padding:7px 8px;vertical-align:top;text-align:left;border-bottom:1px solid #e8ecf1;white-space:normal;}
+.compare64 th[scope="row"]{min-width:150px;max-width:225px;font-weight:600;overflow-wrap:anywhere;}
+.compare64 th[scope="col"]:last-child,.compare64 .c64status{min-width:150px;max-width:260px;overflow-wrap:anywhere}
+.compare64 td:nth-child(3),.compare64 td:nth-child(4),.compare64 td:nth-child(5){font-variant-numeric:tabular-nums;min-width:92px;}
+.compare64 small{display:block;color:#657080;font-size:.75rem;margin-top:3px}
+.compare64 .c64selected{background:#edf3fa}
+.compare64 .c64group th{background:#e8edf4;color:#293d57;font-weight:700}
+.compare64 .c64status summary{font-weight:550;color:#805b09;}
+.compare64 .c64status p{margin:5px 0;line-height:1.35;overflow-wrap:anywhere;}
+.compare64 button{white-space:normal;font:inherit;}
+@media(max-width:600px){.compare64{padding:10px}.compare64 th,.compare64 td{padding:6px;}}

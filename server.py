@@ -1,0 +1,492 @@
+"""Private NG-TEP runtime. TLS terminates at the reverse proxy; no external config is embedded."""
+from __future__ import annotations
+
+import base64
+import binascii
+import datetime as dt
+import hmac
+import json
+import math
+import os
+from pathlib import Path
+import re
+import secrets
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Lock, BoundedSemaphore
+from urllib.parse import urlsplit, unquote
+
+import parcel
+
+ROOT = Path(__file__).resolve().parent / "dist"
+API_LIMIT = 5 * 1024 * 1024
+BACKUP_LIMIT = 32 * 1024 * 1024
+BACKUP_COUNT = 30
+BACKUP_ID = re.compile(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{16}")
+FORBIDDEN = {"__proto__", "constructor", "prototype"}
+ASCII = re.compile(r"[!-~]{1,512}")
+
+
+class Config:
+    def __init__(self, user, password, origin, api_token="", data="/data"):
+        if not isinstance(user, str) or not re.fullmatch(r"[A-Za-z0-9._@-]{1,64}", user):
+            raise ValueError("NGTEP_USER: use ASCII letters, numbers, . _ @ -")
+        if not isinstance(password, str) or len(password) < 16 or not ASCII.fullmatch(password):
+            raise ValueError("NGTEP_PASSWORD: use 16-512 printable ASCII characters without spaces")
+        if not isinstance(origin, str):
+            raise ValueError("NGTEP_PUBLIC_ORIGIN must be the exact HTTPS origin")
+        parsed = urlsplit(origin)
+        try:
+            canonical = parsed.scheme + "://" + parsed.netloc.lower()
+            if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+                    or parsed.path or parsed.query or parsed.fragment or origin != canonical
+                    or not re.fullmatch(r"[a-z0-9.-]+", parsed.hostname)
+                    or parsed.port is not None and not 1 <= parsed.port <= 65535
+                    or parsed.port == 443):
+                raise ValueError
+        except ValueError:
+            raise ValueError("NGTEP_PUBLIC_ORIGIN must be the exact HTTPS origin, without path or trailing slash") from None
+        if not isinstance(api_token, str) or (api_token and (len(api_token) < 4 or api_token == "demo" or not ASCII.fullmatch(api_token))):
+            raise ValueError("ZEMELYA_API_TOKEN: leave blank or use a valid personal token")
+        self.credential = (user + ":" + password).encode("ascii")
+        self.origin = origin
+        self.api_token = api_token
+        self.data = Path(data).resolve() / "backups"
+        self.data.mkdir(parents=True, mode=0o700, exist_ok=True)
+        if not self.data.is_dir():
+            raise ValueError("Backup volume not writable")
+        probe = self.data / (".write-test-" + secrets.token_hex(8))
+        try:
+            with probe.open("xb") as f:
+                f.write(b"ok")
+        finally:
+            probe.unlink(missing_ok=True)
+
+    @classmethod
+    def from_env(cls):
+        return cls(os.environ.get("NGTEP_USER", ""), os.environ.get("NGTEP_PASSWORD", ""),
+                   os.environ.get("NGTEP_PUBLIC_ORIGIN", ""), os.environ.get("ZEMELYA_API_TOKEN", ""),
+                   os.environ.get("NGTEP_DATA", "/data"))
+
+
+def dump(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+
+
+def strict_load(raw):
+    def pairs(items):
+        result = {}
+        for k, v in items:
+            if k in FORBIDDEN or k in result:
+                raise ValueError("Invalid property")
+            result[k] = v
+        return result
+
+    def finite_number(x):
+        val = float(x)
+        if not math.isfinite(val):
+            raise ValueError("Non-finite number")
+        return val
+    def bad_constant(_):
+        raise ValueError("Non-finite number")
+    obj = json.loads(raw.decode("utf-8"), object_pairs_hook=pairs, parse_float=finite_number,
+                     parse_constant=bad_constant)
+    # Bound nesting and reject invalid Unicode surrogates.
+    stack = [(obj, 0)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > 80:
+            raise ValueError("Too deeply nested")
+        if isinstance(item, dict):
+            for k, v in item.items():
+                k.encode("utf-8")
+                stack.append((v, depth + 1))
+        elif isinstance(item, list):
+            stack.extend((v, depth + 1) for v in item)
+        elif isinstance(item, str):
+            item.encode("utf-8")
+    return obj
+
+
+def scalar(value):
+    return (value is None or isinstance(value, (str, bool, int))
+            or isinstance(value, float) and math.isfinite(value))
+
+
+def pick(value, keys):
+    if not isinstance(value, dict):
+        return {}
+    return {k: value[k] for k in keys
+            if k in value and scalar(value[k])}
+
+
+def geometry(value):
+    if not isinstance(value, dict) or value.get("type") not in ("Polygon", "MultiPolygon"):
+        return None
+    coords = value.get("coordinates")
+    if not isinstance(coords, list) or not coords:
+        return None
+    polys = [coords] if value["type"] == "Polygon" else coords
+    total = 0
+    for poly in polys:
+        if not isinstance(poly, list) or not poly:
+            return None
+        for ring in poly:
+            if not isinstance(ring, list) or len(ring) < 3:
+                return None
+            for point in ring:
+                total += 1
+                if total > 90000 or not isinstance(point, list) or len(point) not in (2, 3):
+                    return None
+                if any(type(n) not in (int, float) or not math.isfinite(n) for n in point):
+                    return None
+                if abs(point[0]) > 180 or abs(point[1]) > 86:
+                    return None
+    return {"type": value["type"], "coordinates": coords}
+
+
+def limited(obj, cad):
+    """Only fields needed for local geometry and norms; never leak arbitrary provider data."""
+    if not isinstance(obj, dict) or obj.get("area_number") != cad or obj.get("not_found") or not isinstance(obj.get("data"), dict):
+        raise ValueError("Ответ не соответствует запрошенному ЗУ")
+    data = obj["data"]
+    area = data.get("area_data")
+    if area is not None and (not isinstance(area, dict) or area.get("cad_num") not in (None, cad)):
+        raise ValueError("Кадастровый номер внутри ответа не совпадает")
+    result = pick(obj, ("area_number", "request_time", "cached"))
+    dst = result["data"] = {}
+    if isinstance(area, dict):
+        dst["area_data"] = pick(area, ("cad_num", "readable_address", "status", "land_record_category_type",
+                                      "permitted_use_established_by_document", "specified_area", "declared_area",
+                                      "land_record_area_verified", "land_record_area_declaration", "cost_value",
+                                      "cost_determination_date", "no_coords"))
+    geom = geometry(data.get("area_geometry"))
+    if geom is not None:
+        dst["area_geometry"] = geom
+    if isinstance(data.get("area_zouit"), dict):
+        zones = {}
+        n = 0
+        for category, items in data["area_zouit"].items():
+            if not isinstance(items, list):
+                continue
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", category) or category in FORBIDDEN:
+                raise ValueError("Недопустимая категория")
+            result_items = []
+            for item in items:
+                n += 1
+                if n > 500 or not isinstance(item, dict):
+                    raise ValueError("Недопустимые зоны")
+                out = {"properties": pick(item.get("properties"), ("name_by_doc", "type_zone", "reg_numb_border",
+                                                                  "content_restrict_encumbrances"))}
+                geom = geometry(item.get("geometry"))
+                if geom is not None:
+                    out["geometry"] = geom
+                result_items.append(out)
+            zones[category] = result_items
+        dst["area_zouit"] = zones
+    pzz = data.get("area_pzz")
+    if isinstance(pzz, dict) and isinstance(pzz.get("zones"), list):
+        if len(pzz["zones"]) > 500:
+            raise ValueError("Слишком много зон ПЗЗ")
+        dst["area_pzz"] = {"zones": []}
+        for zone in pzz["zones"]:
+            if not isinstance(zone, dict):
+                raise ValueError("Недопустимая зона ПЗЗ")
+            out = pick(zone, ("zone_code", "zone_type", "reg_numb_border"))
+            if isinstance(zone.get("legal_act"), dict):
+                out["legal_act"] = pick(zone["legal_act"], ("number", "date"))
+            dst["area_pzz"]["zones"].append(out)
+    return result
+
+
+def provider_request(cad, token):
+    # The only outer service is the official API. No automatic retry or redirect.
+    # Limit upstream bytes before JSON decoding; retain existing parser's safe error texts.
+    import urllib.request
+    req = urllib.request.Request(parcel.URL,
+        data=dump({"cad_num": cad, "fields": list(parcel.FIELDS)}),
+        headers={"Authorization": "Bearer " + token, "Content-Type": "application/json",
+                 "Accept": "application/json"}, method="POST")
+    with urllib.request.build_opener(parcel.NoRedirect).open(req, timeout=145) as response:
+        if response.status != 200:
+            raise ValueError("Provider response rejected")
+        raw = response.read(API_LIMIT + 1)
+    if len(raw) > API_LIMIT or token != "demo" and token.encode() in raw:
+        raise ValueError("Provider response rejected")
+    return strict_load(raw)
+
+
+class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript",
+                      ".wasm": "application/wasm", ".css": "text/css", ".woff2": "font/woff2"}
+    def log_message(self, *_):
+        # Never log Authorization, URL/path (which may contain private backup identifiers), or body.
+        return
+
+    def end_headers(self):
+        for k, v in (("Cache-Control", "private, no-store"), ("X-Content-Type-Options", "nosniff"),
+                     ("Referrer-Policy", "no-referrer"), ("X-Frame-Options", "DENY"),
+                     ("Cross-Origin-Resource-Policy", "same-origin"),
+                     ("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
+                      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; "
+                      "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:")):
+            self.send_header(k, v)
+        super().end_headers()
+
+    def reply(self, status, value, head=False):
+        raw = dump(value)
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        if not head:
+            try: self.wfile.write(raw)
+            except OSError: pass
+
+    def authenticated(self):
+        cfg = self.server.config
+        vals = self.headers.get_all("Authorization", [])
+        good = False
+        if len(vals) == 1 and vals[0].startswith("Basic ") and len(vals[0]) <= 1024:
+            try:
+                good = hmac.compare_digest(base64.b64decode(vals[0][6:], validate=True), cfg.credential)
+            except (binascii.Error, ValueError):
+                pass
+        if good:
+            return True
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="NG-TEP", charset="UTF-8"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
+
+    def authorized_post(self):
+        origins = self.headers.get_all("Origin", [])
+        tokens = self.headers.get_all("X-TEP-Session", [])
+        return (origins == [self.server.config.origin] and len(tokens) == 1
+                and tokens[0].isascii() and hmac.compare_digest(tokens[0], self.server.nonce))
+
+    def read_body(self, limit):
+        if self.headers.get("Transfer-Encoding") or self.headers.get_content_type() != "application/json":
+            raise ValueError("Expected bounded JSON")
+        sizes = self.headers.get_all("Content-Length", [])
+        if len(sizes) != 1 or not sizes[0].isascii() or not sizes[0].isdigit() or len(sizes[0]) > 9:
+            raise ValueError("Content-Length missing")
+        size = int(sizes[0])
+        if not 1 <= size <= limit:
+            raise ValueError("Body too large")
+        raw = self.rfile.read(size)
+        if len(raw) != size:
+            raise ValueError("Incomplete body")
+        return raw
+
+    def static_allowed(self):
+        # Only the immutable frontend root, no directory browsing or traversal.
+        path = urlsplit(self.path).path
+        decoded = unquote(path)
+        if any(s in (".", "..") or s.startswith(".") for s in decoded.split("/") if s) or "\\" in decoded:
+            return False
+        try:
+            target = Path(self.translate_path(path)).resolve()
+            return target.is_relative_to(ROOT) and (target.is_file() or target == ROOT)
+        except (ValueError, OSError):
+            return False
+
+    def list_directory(self, _):
+        return self.send_error(404)
+
+    def serve_backup(self, backup_id):
+        if not BACKUP_ID.fullmatch(backup_id):
+            return self.reply(404, {"error": "Копия не найдена"})
+        p = self.server.config.data / (backup_id + ".json")
+        if p.is_symlink() or not p.is_file():
+            return self.reply(404, {"error": "Копия не найдена"})
+        try:
+            with p.open("rb") as f:
+                raw = f.read(BACKUP_LIMIT + 1)
+            if len(raw) > BACKUP_LIMIT:
+                raise ValueError
+        except (OSError, ValueError):
+            return self.reply(409, {"error": "Копия недоступна"})
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Disposition", 'attachment; filename="NG-TEP-' + backup_id + '.json"')
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def backup_list(self):
+        files = []
+        for p in self.server.config.data.iterdir():
+            if p.suffix == ".json" and BACKUP_ID.fullmatch(p.stem) and not p.is_symlink() and p.is_file():
+                files.append({"id": p.stem, "bytes": p.stat().st_size})
+        return sorted(files, key=lambda x: x["id"], reverse=True)
+
+    def do_GET(self):
+        if self.path == "/healthz":
+            return self.reply(200, {"ok": True})
+        if not self.authenticated():
+            return
+        if self.path == "/api/session":
+            return self.reply(200, {"session": self.server.nonce, "configured": bool(self.server.config.api_token),
+                                    "demo": parcel.DEMO, "transport": "web74"})
+        if self.path == "/api/backups":
+            try:
+                return self.reply(200, {"backups": self.backup_list(), "limit": BACKUP_COUNT})
+            except OSError:
+                return self.reply(503, {"error": "Том резервных копий недоступен"})
+        if self.path.startswith("/api/backups/"):
+            return self.serve_backup(self.path[len("/api/backups/"):])
+        if not self.static_allowed():
+            return self.send_error(404)
+        return super().do_GET()
+
+    def do_HEAD(self):
+        if self.path == "/healthz":
+            return self.reply(200, {"ok": True}, head=True)
+        if not self.authenticated():
+            return
+        if not self.static_allowed():
+            return self.send_error(404)
+        return super().do_HEAD()
+
+    def do_POST(self):
+        if not self.authenticated():
+            return
+        if self.path not in ("/api/parcel", "/api/backups"):
+            return self.reply(404, {"error": "Не найдено"})
+        if not self.authorized_post():
+            return self.reply(403, {"error": "Недействительный сеанс или адрес страницы. Обновите страницу."})
+        if self.path == "/api/backups":
+            return self.save_backup()
+        return self.request_parcel()
+
+    def request_parcel(self):
+        try:
+            q = strict_load(self.read_body(512))
+            if not isinstance(q, dict) or set(q) != {"cad", "demo", "consent"} or type(q["demo"]) is not bool or q["consent"] is not True:
+                raise ValueError
+            cn = q["cad"]
+            if not isinstance(cn, str):
+                raise ValueError
+            parcel.check(cn)
+            if q["demo"] != (cn == parcel.DEMO):
+                raise ValueError
+        except (ValueError, UnicodeError, RecursionError, OSError):
+            return self.reply(422, {"error": "Укажите один номер ЗУ и подтвердите отдельный запрос."})
+        key = "demo" if q["demo"] else self.server.config.api_token
+        if not key:
+            return self.reply(409, {"error": "Личный серверный ключ не настроен. Запрос не отправлен."})
+        if not self.server.busy.acquire(False):
+            return self.reply(429, {"error": "Дождитесь предыдущего запроса."})
+        try:
+            result = limited(self.server.lookup(cn, key), cn)
+            raw = dump(result)
+            if len(raw) > API_LIMIT or key != "demo" and key.encode() in raw:
+                raise ValueError("Provider response rejected")
+            return self.reply(200, result)
+        except Exception:
+            # No exception messages from provider or transport may leak credentials.
+            return self.reply(502, {"error": "Ответ не получен или не прошёл проверку. Проверьте историю запросов перед повтором."})
+        finally:
+            self.server.busy.release()
+
+    def save_backup(self):
+        try:
+            raw = self.read_body(BACKUP_LIMIT)
+            packed = strict_load(raw)
+            records = packed.get("records") if isinstance(packed, dict) else None
+            if not isinstance(packed, dict) or packed.get("schema") != "NG_SNAPSHOT_V2" or type(packed.get("version")) is not int or packed.get("version") != 2 or not isinstance(records, list) or not 1 <= len(records) <= 2000:
+                raise ValueError
+            if any(not isinstance(r, dict) or not isinstance(r.get("snapshot"), dict) or not isinstance(r.get("variant"), str) for r in records):
+                raise ValueError
+        except (ValueError, UnicodeError, RecursionError, OSError):
+            return self.reply(422, {"error": "Ожидается резервная копия NG_SNAPSHOT_V2, до 32 МиБ. Сначала выгрузите JSON в программе."})
+        cfg = self.server.config
+        # The operation is serialized. No silent overwrite, eviction or automatic restoration.
+        try:
+            with self.server.backup_lock:
+                if len(self.backup_list()) >= BACKUP_COUNT:
+                    return self.reply(409, {"error": "Лимит копий достигнут. Сохраните копии отдельно, затем освободите место на томе вручную."})
+                backup_id = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + secrets.token_hex(8)
+                path = cfg.data / (backup_id + ".json")
+                temp = cfg.data / ("." + backup_id + ".tmp")
+                try:
+                    with temp.open("xb") as f:
+                        os.fchmod(f.fileno(), 0o600)
+                        f.write(raw)
+                        f.flush()
+                        os.fsync(f.fileno())
+                    if path.exists():
+                        raise OSError("Backup collision")
+                    temp.rename(path)
+                finally:
+                    temp.unlink(missing_ok=True)
+            return self.reply(201, {"id": backup_id, "bytes": len(raw)})
+        except OSError:
+            return self.reply(503, {"error": "Не удалось записать копию на том"})
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 16
+    def __init__(self, address, handler):
+        self.slots = BoundedSemaphore(16)
+        super().__init__(address, handler)
+
+    def get_request(self):
+        conn, addr = super().get_request()
+        conn.settimeout(35)
+        return conn, addr
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(False):
+            request.close()
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+    def handle_error(self, *_):
+        # No raw tracebacks, paths, request details or upstream credentials in logs.
+        pass
+
+
+def create_server(config, port=8080, bind="0.0.0.0", lookup=provider_request):
+    server = Server((bind, port), partial(Handler, directory=str(ROOT)))
+    server.config = config
+    server.nonce = secrets.token_urlsafe(32)
+    server.busy = Lock()
+    server.backup_lock = Lock()
+    server.lookup = lookup
+    return server
+
+
+def main():
+    os.umask(0o077)
+    try:
+        config = Config.from_env()
+        if not (ROOT / "index.html").is_file():
+            raise ValueError("Application files are missing")
+        with create_server(config) as server:
+            print("NG-TEP is ready", flush=True)
+            server.serve_forever()
+    except (ValueError, OSError) as exc:
+        # Only deliberately authored validation messages; never print real values.
+        if isinstance(exc, ValueError):
+            print(str(exc), flush=True)
+        else:
+            print("Startup failed: check data volume permissions and bind settings", flush=True)
+        raise SystemExit(1) from None
+
+
+if __name__ == "__main__":
+    main()

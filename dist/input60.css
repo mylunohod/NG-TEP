@@ -1,0 +1,17 @@
+.input60{border:1px solid #d5e0e9;border-radius:12px;padding:18px;background:#fff;margin:14px 0;color:#17273b;min-width:0}.input60 h2{margin:0;font:700 1.15rem/1.35 var(--ng-font)}.input60 p{margin:7px 0;line-height:1.55}.i60head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.i60head b{border-radius:8px;background:#f4ede3;color:#704900;padding:6px 10px;white-space:nowrap}.i60summary,.i60form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}.i60summary span{border:1px solid #dce5ed;border-radius:8px;padding:8px;font-size:.92rem;overflow-wrap:anywhere;min-width:0}.i60summary b{display:block;color:#154674;font-size:1.05rem}.i60form{grid-template-columns:repeat(2,minmax(0,1fr))}.i60form label{font-size:.92rem;display:grid;gap:5px;min-width:0}.i60form select,.i60form input{width:100%;min-width:0;font:inherit;border:1px solid #aebdcb;border-radius:6px;padding:8px;background:white;color:#17273b}.input60 details summary{font-weight:600;cursor:pointer;padding:9px 0}.i60next{background:#f9f4e9;border-left:3px solid #b18336;padding:8px 12px}.i60nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.input60 li{margin:6px 0}.input60 li button{margin-left:4px;padding:4px 7px}.input60 #input60status{color:#8e2020;display:block;margin:6px}.i60form button{margin:4px 0}@media(max-width:680px){.i60summary{grid-template-columns:repeat(2,minmax(0,1fr))}.i60form{grid-template-columns:1fr}.i60head{flex-wrap:wrap}.input60{padding:12px}}@media print{.input60 form,.input60 button{display:none!important}}
+/* 0.62: автоматические значения отделены от ручного ввода. */
+.input60 .i60summary .i60auto{display:block;border:1px solid #dce4eb;background:#f3f6f8;padding:8px 10px}
+.input60 .i60summary .i60auto>small{display:block;color:#506175;font-size:.78rem;line-height:1.35}
+.input60 .i60summary .i60auto>b{margin:3px 0;color:#17273b;font-variant-numeric:tabular-nums;font-size:1.03rem;line-height:1.35}
+.input60.i62network{padding:14px;margin:10px 0}
+#page27 .input60.i62network p{margin:5px 0}
+#page27 .input60.i62network details{margin:5px 0}
+#page27 .input60.i62network details summary{padding:5px 0;line-height:1.35}
+.input60.i62network .i60summary{gap:7px;margin:8px 0}
+.input60.i62network .i60next{padding:7px 10px}
+.input60 .i60head{min-width:0}
+.input60 .i60head>div{min-width:0}
+.input60 .i60head>b{font-size:.82rem;white-space:normal}
+.input60 .i62edit .i60form{background:#f4f6f8;border:1px solid #dce4eb;border-radius:8px;padding:9px}
+.input60 .i62edit .i60form label{background:none}
+@media(max-width:420px){.input60.i62network{padding:10px}.input60.i62network .i60summary .i60auto{padding:7px}.input60 .i60summary .i60auto>b{font-size:.95rem}}

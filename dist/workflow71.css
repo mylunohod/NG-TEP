@@ -1,0 +1,31 @@
+/* 0.71: краткий маршрут ГИПа и единый список уточнений, не отдельный расчёт. */
+#page27 .workflow71{margin:0 0 12px;color:#17273b;padding:16px;background:#fff;border:1px solid #dfe5ec;border-radius:12px;min-width:0}
+#page27 .workflow71 h2{margin:0;font-size:20px;line-height:1.35}
+#page27 .workflow71 h3{margin:0 0 8px;font-size:15px}
+#page27 .workflow71 p{margin:5px 0;overflow-wrap:anywhere;line-height:1.45}
+#page27 .w71-heading,#page27 .w71-compact{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#page27 .w71-heading p,#page27 .w71-compact p{color:#53677a;font-size:13px}
+#page27 .workflow71 .w71-btn{min-height:36px;font-size:13px;white-space:normal;color:#851826}
+#page27 .w71-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}
+#page27 .w71-step{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;gap:3px;white-space:normal;overflow-wrap:anywhere;padding:10px;min-width:0;font-size:14px}
+#page27 .w71-step small,#page27 .w71-step span{font-size:12px;font-weight:400;color:#53677a}
+#page27 .w71-next{padding:10px;border:1px solid #efd5d4;border-radius:8px;background:#fdf8f7}
+#page27 .w71-next ol,#page27 .w71-group ol{margin:0;padding:0;list-style:none}
+#page27 .w71-task{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #e8edf2}
+#page27 .w71-task:last-child{border-bottom:0}
+#page27 .w71-task-content{min-width:0;flex:1}
+#page27 .w71-task-content>b{display:block;font-size:14px;color:#17273b;overflow-wrap:anywhere}
+#page27 .w71-task-content p,#page27 .w71-task-content small{font-size:13px;color:#53677a}
+#page27 .w71-task-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:#66798c;font-size:12px;margin-bottom:3px}
+#page27 .w71-badge{display:inline-block;padding:3px 8px;border-radius:12px;font-size:12px;font-weight:600;background:#edf2f7;color:#31495f}
+#page27 .w71-block{background:#ffebe8;color:#9c2531} #page27 .w71-stale{background:#fff0d4;color:#79520b} #page27 .w71-need{background:#eff3f7;color:#4d6277}
+#page27 .w71-list,#page27 .w71-group{margin:8px 0;border:1px solid #dfe5ec;border-radius:8px;padding:5px 10px}
+#page27 .w71-list>summary,#page27 .w71-group>summary{cursor:pointer;padding:7px 0;color:#17273b;font-size:14px;font-weight:650}
+#page27 .w71-list>summary>strong,#page27 .w71-count{float:right;color:#53677a;font-size:13px}
+#page27 .w71-help,#page27 .w71-msg{color:#53677a;font-size:12px;margin-top:8px!important}
+#page27 .workflow71 + .workflow71{margin-top:12px}
+#page27 .w71-deep{margin:14px 0;padding:10px 14px;border:1px solid #dfe5ec;border-radius:10px;background:#fff}
+#page27 .w71-deep>summary{font-size:15px}
+#page27 .ready69 .w71-btn{font-size:13px;align-self:start;margin-top:6px;min-height:36px}
+@media(max-width:850px){#page27 .w71-steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){#page27 .w71-steps{grid-template-columns:repeat(2,minmax(0,1fr))}#page27 .w71-task{display:block}#page27 .w71-task .w71-btn{width:100%;margin-top:6px}#page27 .w71-heading .w71-btn{width:100%}}

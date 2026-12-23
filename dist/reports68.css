@@ -1,0 +1,33 @@
+.report68{margin-bottom:12px}
+.report68-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.report68-title h2,.report68 h2{margin-top:0;margin-bottom:6px}
+.report68-title p,.report68-note{margin:0 0 12px;color:#516377;font-size:14px;line-height:1.45}
+.report68-role{border:1px solid #d5dfe9;background:#f3f6f9;padding:5px 10px;border-radius:6px;font-size:12px;color:#364f65;white-space:nowrap}
+.report68-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.report68-card{min-width:0;display:flex;flex-direction:column;gap:9px;padding:14px;border:1px solid #d6e0e9;border-radius:9px;background:#fff}
+.report68-card h3{margin:0;font-size:17px;font-weight:700;color:#112d48}
+.report68-card p{margin:0;line-height:1.45;font-size:14px;color:#506276;flex:1}
+.report68-card .report68-single{flex:none;padding:9px 10px;border:1px solid transparent;color:#223a52;min-height:38px;box-sizing:border-box;font-size:13px}
+.report68-select{display:block;margin:0}
+.report68-select select{width:100%;min-width:0;height:39px;font-size:14px;color:#233b51}
+.report68-action{width:100%;min-height:40px;box-sizing:border-box;justify-content:center;text-align:center;margin:0!important;white-space:normal!important;line-height:1.3}
+.report68-upload{display:flex!important;align-items:center;position:relative;cursor:pointer;border:1px solid #c9d6e1;background:#fff;border-radius:6px;font-size:14px;font-weight:650;color:#163047;padding:9px}
+.report68-upload:focus-within{outline:2px solid #315f8a;outline-offset:2px}
+.report68-note{margin:13px 0 0}
+.report68-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.report68-extras{margin:12px 0;background:#fff;border:1px solid #d6e0e9;border-radius:9px;padding:12px 16px}
+.report68-extras>summary{cursor:pointer;font-size:15px;font-weight:650;color:#263f55}
+.report68-extras>summary+*{margin-top:12px}
+@media(max-width:850px){.report68-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.report68-grid{grid-template-columns:minmax(0,1fr)}.report68-role{white-space:normal;text-align:right}.report68-title{align-items:flex-start}}
+/* Override global report prose spacing; keep the six actions in one desktop view. */
+.box27.report68{padding:14px 16px}
+.box27.report68 .report68-card{padding:12px;gap:7px}
+.box27.report68 .report68-card h3{margin:0!important;line-height:1.28;font-size:17px}
+.box27.report68 .report68-card p{margin:0!important;line-height:1.35;min-height:0}
+.box27.report68 .report68-card p:not(.report68-single){flex:1}
+.box27.report68 .report68-card .report68-single{min-height:39px;padding:8px 10px;display:flex;align-items:center}
+.box27.report68 .report68-title p{margin:0 0 8px!important;line-height:1.35}
+.box27.report68 .report68-note{margin:10px 0 0!important;line-height:1.3}
+.box27.report68 #msg27:empty{display:none}
+.box27.report68 .report68-action{min-height:40px}

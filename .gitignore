@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.local
+*.secret
+*.pem
+*.key
+__pycache__/
+*.pyc
+/data/
+/backups/
+/projects/
+compose*.yml
+compose*.yaml
+docker-compose*.yml
+docker-compose*.yaml
+private/

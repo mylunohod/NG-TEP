@@ -1,0 +1,2 @@
+:root{color:#152331;background:#f3f5f7;font-family:system-ui,sans-serif}
+body{margin:0}main{max-width:780px;padding:28px;margin:auto}h1{font-size:clamp(23px,5vw,36px)}section{background:white;border:1px solid #dfe3e8;border-radius:12px;padding:20px;margin-top:18px}button{background:#73151b;color:white;border:0;border-radius:6px;padding:12px;margin:6px;font-weight:600;cursor:pointer}button:disabled{opacity:.5;cursor:default}input{max-width:100%;margin:12px 0}li{margin:10px 0;overflow-wrap:anywhere}a{color:#73151b;font-weight:600}.muted{color:#515a66}#status{min-height:1.6em}

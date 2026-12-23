@@ -1,0 +1,11 @@
+.norm72{margin:12px 0}
+.norm72 summary{cursor:pointer}
+.norm72 p,.norm72-summary p{margin:7px 0;overflow-wrap:anywhere}
+.norm72-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.norm72-grid label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:.88rem}
+.norm72-grid input,.norm72-grid select{width:100%;min-width:0}
+.norm72-check{display:flex;align-items:start;gap:8px;margin:12px 0}
+.norm72-check input{flex:0 0 auto;width:auto}
+.norm72-warning,#norm72msg{color:#8f2d13}
+.norm72-summary{padding:10px;border:1px solid #d6dde4;border-radius:8px;margin:8px 0}
+@media(max-width:670px){.norm72-grid{grid-template-columns:1fr}}

@@ -1,0 +1,20 @@
+.k64{padding:16px;border:1px solid #d5dce3;border-radius:12px;background:#fff;min-width:0;margin:16px 0;color:#17273b}
+.k64 h2{margin:0 0 8px;font-size:1.2rem}
+.k64 p,.k64 small{line-height:1.45;overflow-wrap:anywhere}
+.k64intro{font-weight:600}
+.k64stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin:12px 0}
+.k64stats>div{border:1px solid #d5dce3;background:#f6f7f8;padding:8px;border-radius:8px;display:grid;gap:6px;min-width:0}
+.k64stats b{font-size:1.3rem}
+.k64badge{display:inline-block;padding:3px 7px;border-radius:6px;max-width:100%;font-size:.82rem;font-weight:600;white-space:normal;overflow-wrap:normal;line-height:1.3}
+.k64-known{color:#215a40;background:#e6f4eb}.k64-check{color:#754500;background:#fff1d2}.k64-missing{color:#8e2632;background:#fbe9eb}.k64-na{color:#445669;background:#e9edf0}
+.k64 details{border:1px solid #d5dce3;border-radius:8px;padding:8px;margin:10px 0;min-width:0}
+.k64 summary{font-weight:600;cursor:pointer;line-height:1.45;overflow-wrap:anywhere}
+.k64net summary .k64badge{margin-inline-start:10px}
+.k64table{overflow-x:auto;max-width:100%;margin:8px 0}
+.k64 table{width:100%;border-collapse:collapse;min-width:620px;table-layout:fixed;font-size:.88rem}
+.k64 th,.k64 td{vertical-align:top;text-align:left;border-bottom:1px solid #d5dce3;padding:8px;white-space:normal;overflow-wrap:anywhere}
+.k64 th:first-child{width:22%}.k64 th:nth-child(2){width:18%}.k64 th:nth-child(3){width:28%}
+.k64 td small{display:block;color:#526173;margin-top:4px}
+.k64 button{margin:5px 0;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.k64actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:700px){.k64{padding:10px}.k64 table{min-width:0;display:block}.k64 table thead{display:none}.k64 table tbody,.k64 table tr,.k64 table th,.k64 table td{display:block;width:auto!important}.k64 table tr{border:1px solid #d5dce3;margin-bottom:8px;border-radius:8px;padding:4px}.k64 table th,.k64 table td{border:0;padding:5px}.k64net summary .k64badge{display:table;margin:4px 0}}

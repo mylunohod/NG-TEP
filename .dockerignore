@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!server.py
+!parcel.py
+!dist/
+!dist/**

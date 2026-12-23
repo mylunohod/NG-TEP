@@ -1,0 +1,189 @@
+/* Shared shell. Presentation only: one project, two modes and distinct work paths. */
+#ng27{position:sticky;top:0;z-index:15;isolation:isolate;border-bottom:1px solid #dfe5ec;box-shadow:0 2px 7px #122b4511;}
+#ng27 .bar27{min-height:64px;gap:14px;padding-top:9px;padding-bottom:9px;justify-content:space-between}
+#ng27 .brand27{flex:0 0 auto;gap:10px;margin:0;}
+#ng27 .brand27 img{width:125px;height:auto;object-fit:contain;display:block}
+#ng27 .nav61brand{display:grid;min-width:0;gap:0}
+#ng27 .nav61brand strong{font-size:17px;margin:0;line-height:1.2}
+#ng27 .nav61brand span{font-size:12px;color:#c9d7e4;font-weight:400}
+#ng27 .nav61project{min-width:120px;max-width:330px;flex:1}
+#ng27 .nav61project small{display:block;color:#aabed2;font-size:12px;line-height:1.25}
+#ng27 .nav61project b{display:block;font-size:15px;overflow-wrap:anywhere;line-height:1.3}
+#ng27 .switch27{margin:0;display:flex;flex-wrap:nowrap;gap:0;flex-shrink:0}
+#ng27 .switch27 button{font-size:14px;min-height:36px;padding:8px 11px;white-space:nowrap}
+#ng27 .nav61actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#ng27 .nav61actions button{min-height:36px;padding:6px 11px;font-size:13px;border-color:#7890a6}
+#ng27 .nav61actions button:not(.primary){color:#e9f1f8;background:transparent}
+#ng27 .nav61actions button:not(.primary):hover,#ng27 .nav61actions button.on61{background:white;color:#112b46}
+#ng27 .tabs27{display:flex;gap:0;align-items:stretch;justify-content:flex-start;background:#fff;min-height:49px;flex-wrap:nowrap}
+#ng27 .tabs27 button{margin:0 18px 0 0;padding:10px 8px;min-height:48px;font-size:15px;line-height:1.28;white-space:normal;overflow-wrap:normal}
+#ng27 .tabs27 button.sel{border-bottom-color:#a51d35;color:#a51d35}
+#ng27 .sub27{background:#f8fafc;display:flex;gap:12px;padding-top:5px;padding-bottom:5px;flex-wrap:wrap;min-height:35px}
+#ng27 .subNav27{flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#ng27 .sub27 button{min-height:32px;padding:5px 8px;margin:0;font-size:13px;line-height:1.32}
+#ng27 .nav61crumb{color:#60748a;font-size:13px;font-weight:600}
+#ng27 .nav61more{display:inline-flex;min-width:min(100%,160px);max-width:100%;margin:0}
+#ng27 .nav61more select{min-height:32px;padding:4px 8px;font-size:13px;max-width:100%}
+#ng27 .quick27{flex:0 0 auto;max-width:100%;display:flex;gap:8px;align-items:center}
+#ng27 .quick27 .projectName27{display:none}
+#ng27 .export27{display:flex;gap:6px}
+#ng27 #basis51{font-size:12px;background:#f0f3f6;color:#415a70;white-space:normal;overflow-wrap:anywhere;line-height:1.35;padding-top:4px;padding-bottom:4px;}
+#page27{margin-top:20px;scroll-margin-top:185px}
+#page27 :is(section,article,details,[id]){scroll-margin-top:180px}
+#page27 .nav61deep{background:#fff;border:1px solid #dce4ec;border-radius:12px;padding:12px 16px}
+#page27 .nav61deep>summary{color:#123758;cursor:pointer;margin:0;font-size:15px}
+.sr61{position:absolute;height:1px;width:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.studio27 :is(button,input,select,textarea,summary):focus-visible{outline:2px solid #3b76ae;outline-offset:2px}
+.studio27 :is(.r34badge,.r53badge,.n54badge,.decision35-tag,.z57status){white-space:normal;word-break:normal;overflow-wrap:normal;text-align:center;line-height:1.25;min-width:7.8ch;max-width:100%;display:inline-block;}
+@media(max-width:1180px){#ng27 .nav61project{max-width:230px}#ng27 .nav61brand span{display:none}#ng27 .nav61actions{gap:4px}#ng27 .tabs27 button{margin-right:8px}#ng27 .brand27 img{width:105px}#ng27 .bar27{gap:8px}}
+@media(max-width:780px){
+ #ng27{position:relative}#ng27 .bar27{padding:9px 12px;gap:8px}
+ #ng27 .brand27{flex:0 0 auto}#ng27 .brand27 img{width:94px}#ng27 .nav61brand strong{display:block;font-size:13px}
+ #ng27 .nav61project{max-width:none;flex-basis:45%;min-width:0}#ng27 .nav61project b{font-size:13px}
+ #ng27 .switch27{order:3;flex:1 0 100%;width:100%;margin:0}#ng27 .switch27 button{flex:1;font-size:13px}
+ #ng27 .nav61actions{order:4;flex:1 0 100%;justify-content:space-between}#ng27 .nav61actions button{flex:auto;font-size:12px}
+ #ng27 .tabs27{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:0 9px;width:100%;overflow:visible}
+ .pro27 #ng27 .tabs27{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #ng27 .tabs27 button{margin:0;padding:7px 3px;min-height:44px;font-size:11.5px;overflow-wrap:normal;white-space:normal;line-height:1.3}
+ #ng27 .sub27{padding:5px 12px;gap:5px}#ng27 .subNav27{flex:1 0 100%;gap:3px}#ng27 .sub27 button{font-size:12px}
+ #ng27 .nav61more{max-width:100%}#ng27 .quick27{width:100%;justify-content:flex-end}
+ #ng27 #basis51{font-size:11px;padding:4px 12px}
+ #page27{margin-top:12px;width:94%}#page27 :is(section,article,details,[id]){scroll-margin-top:10px}
+}
+@media print{#ng27{display:none!important}.nav61deep{border:none!important}}
+
+.manager61-home #ng27 .sub27{display:none!important}
+#page27 .engineer61-overview>header{display:block;background:transparent;color:#17273b;border:0;padding:0 0 8px;margin:0 0 8px}
+#page27 .engineer61-overview>header h2{color:#17273b;font-size:21px;margin:0 0 5px}
+#page27 .engineer61-overview>header p{color:#506175;font-size:14px;margin:0;line-height:1.45}
+#page27 .engineer61-overview .e61-steps article h3{margin:0 0 4px;line-height:1.35}
+#page27 .engineer61-overview .e61-steps article p{margin:5px 0;line-height:1.5}
+#page27 .engineer61-overview .e61-links button{min-height:34px;padding:5px 9px}
+#page27 #d35.m61 .d35-head{background:transparent;color:#17273b;border-radius:0;padding:4px 0 0;margin:0 0 7px}
+#page27 #d35.m61 .d35-head small{color:#566a7e;font-size:12px;letter-spacing:.04em}
+#page27 #d35.m61 .d35-head h1{color:#17273b;font-size:clamp(24px,2.2vw,30px);margin:2px 0;font-weight:750}
+#page27 #d35.m61 .d35-head p{display:none}
+#page27 #d35.m61 .m61-banner{margin:6px 0 10px;padding:7px 12px}
+#page27 #d35.m61 .m61-kpis{margin-bottom:8px}
+#page27 #d35.m61 .m61-kpis article{padding:10px 13px}
+#page27 #d35.m61 .m61-panel{padding:13px;margin:8px 0}
+#page27 #d35.m61 .m61-panel h2{margin-bottom:8px}
+#page27 #d35.m61 .m61-risks{margin:4px 0}
+#page27 #d35.m61 .m61-risks li{padding:9px;gap:4px 7px}
+#page27 #d35.m61 .m61-risks li button{min-height:28px;padding:4px 7px}
+#page27 #d35.m61 .m61-duo{gap:10px}
+#page27 #d35.m61 .m61-duo>.m61-panel{margin:0}
+#page27 #d35.m61 .m61-table th,#page27 #d35.m61 .m61-table td{padding:6px 7px;line-height:1.25}
+#page27 #d35.m61 .m61-table details{margin:2px 0 0}
+#page27 #d35.m61 .m61-table details summary{margin:0;padding:2px 0;line-height:1.25;font-size:12px;font-weight:600}
+#page27 #d35.m61 .x42-note{font-size:12px;margin:7px 0 10px;line-height:1.45}
+#page27 #d35.m61 .m61-assumption{margin:6px 0}
+#page27 #d35.m61 .m61-assumption>summary{margin:0;font-size:13px}
+
+#page27 #d35.m61 .m61-kpi-note{margin:0}
+#page27 #d35.m61 .m61-kpi-note>summary{list-style:none;padding:0 12px 0 0;margin:0;position:relative;cursor:pointer}
+#page27 #d35.m61 .m61-kpi-note>summary::-webkit-details-marker{display:none}
+#page27 #d35.m61 .m61-kpi-note>summary:after{content:"＋";position:absolute;right:0;top:3px;color:#666;font-size:12px}
+#page27 #d35.m61 .m61-kpi-note[open]>summary:after{content:"−"}
+#page27 #d35.m61 .m61-kpi-note p{font-size:12px;margin:6px 0;line-height:1.4}
+#page27 #d35.m61 .m61-kpi-note button{min-height:32px;padding:4px 7px;font-size:12px}
+
+#page27 #d35.m61 .m61-qual{font-size:11px;display:block;font-weight:400;color:#5a6e81;line-height:1.2;margin-top:3px;white-space:normal}
+
+/* 0.62 shared geometry. Only outer layout and common structural primitives;
+   module/card internals keep their own visual and functional rules. */
+.studio27{
+ --ng62-content-width:94%;
+ --ng62-content-max:1440px;
+ --ng62-gutter:max(3%,calc((100% - var(--ng62-content-max))/2));
+ --ng62-card-space:16px;
+ --ng62-card-radius:10px;
+ --ng62-gap:12px;
+ --ng62-control-h:40px;
+ --ng62-navy:#17273b;
+ --ng62-burgundy:#851826;
+}
+@media screen{
+ /* Legacy main and page27 now have the same physical left/right coordinates.
+    Remove main's legacy OUTER padding; do not alter any panel's inner padding. */
+ .studio27>main{
+  width:var(--ng62-content-width);max-width:var(--ng62-content-max);
+  min-width:0;margin:20px auto 60px;padding:0;gap:16px;
+ }
+ #page27{width:var(--ng62-content-width);max-width:var(--ng62-content-max)}
+ #ng27 :is(.bar27,.tabs27,.sub27){padding-inline:var(--ng62-gutter)}
+ /* basis51 has a 4px left border. Subtract it so its TEXT aligns to the nav. */
+ #ng27 #basis51{padding-inline-start:calc(var(--ng62-gutter) - 4px);padding-inline-end:var(--ng62-gutter)}
+ #ng27 .bar27{background:var(--ng62-navy)}
+ #ng27 .tabs27 button.sel{border-bottom-color:var(--ng62-burgundy);color:var(--ng62-burgundy)}
+ .studio27 :is(#ng27,#page27) button.primary{
+  background:var(--ng62-burgundy);border-color:var(--ng62-burgundy);color:#fff
+ }
+ .studio27 :is(#ng27,#page27) button.primary:hover{background:#68121a;border-color:#68121a;color:#fff}
+ /* The quick-scenario wrapper is not itself a card. Its child .q55 owns
+    the border and padding: eliminate the 13px double inset. */
+ #page27 #d35.m61 .m61-panel.m61-scenarios{padding:0}
+ #page27 #d35.m61 .m61-panel.m61-scenarios>.q55{margin-inline:0;width:100%;min-width:0}
+ /* Consistent shared boxes; no universal section/card padding rule. */
+ #page27>.box27,#delta27{padding:var(--ng62-card-space);border-radius:var(--ng62-card-radius);margin-bottom:var(--ng62-gap)}
+ .studio27>main>.panel{border-radius:var(--ng62-card-radius)}
+ #page27>.row27{gap:var(--ng62-gap)}
+ #page27 :is(.row27,.actions27) button{min-height:var(--ng62-control-h);height:auto}
+ #page27 label,#delta27 label{min-width:0;overflow-wrap:anywhere}
+ /* Override legacy broad #page27 input/select minimum heights and widths.
+    Valid radio/checkbox controls must remain native, not full-width text inputs. */
+ .studio27 :is(#ng27,#page27,#delta27,main) input:is([type=checkbox],[type=radio]){
+  appearance:auto;width:18px;inline-size:18px;min-width:18px;max-width:18px;
+  height:18px;block-size:18px;min-height:0;padding:0;flex:0 0 18px;
+  vertical-align:middle;accent-color:var(--ng62-navy);cursor:pointer
+ }
+ .studio27 :is(#page27,#delta27,main) label:has(> input:is([type=checkbox],[type=radio])){
+  display:flex;flex-direction:row;align-items:flex-start;justify-content:flex-start;gap:8px;
+  min-width:0;line-height:1.45;overflow-wrap:anywhere
+ }
+ .studio27 :is(#page27,#delta27,main) label:has(> input:is([type=checkbox],[type=radio]))>input{
+  margin:2px 0 0
+ }
+ /* Narrow nested grids must be allowed to shrink. Keep wide tables in their
+    own horizontal scroller, not on the document viewport. */
+ .studio27 .audit-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+ .studio27 .concept-card .audit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .studio27 :is(.audit-grid,.check-line,.concept-card,.portfolio-bars,.portfolio-bar,.norm-row)>*{min-width:0}
+ .studio27 .audit-actions :is(input,select){max-width:100%}
+ .studio27 :is(.scroll,.decision35-scroll,.h50Scroll,.p60scroll){
+  min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain
+ }
+}
+@media screen and (max-width:780px){
+ .studio27>main{margin-top:12px;gap:12px}
+ #page27>.box27,#delta27{padding:12px}
+}
+@media screen and (max-width:620px){
+ .studio27 :is(.audit-grid,.concept-card .audit-grid,.check-line){grid-template-columns:minmax(0,1fr)}
+ .studio27 .check-line{align-items:stretch}
+ .studio27 :is(.audit-module .portfolio-bar,.portfolio-bar){grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
+ .studio27 .portfolio-bar span{grid-row:1;grid-column:1;white-space:normal;overflow-wrap:anywhere}
+ .studio27 .portfolio-bar b{grid-row:1;grid-column:2}
+ .studio27 .portfolio-bar>div{grid-row:2;grid-column:1/-1}
+}
+@media screen and (max-width:500px){
+ /* Five engineer tabs in 60px tracks forced long labels to bunch up. */
+ #ng27 .tabs27{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .pro27 #ng27 .tabs27{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #ng27 .tabs27 button{padding:5px 4px;line-height:1.35;min-height:40px;font-size:12px}
+ #ng27 .sub27 button{white-space:normal;overflow-wrap:anywhere}
+ .studio27 .audit-actions :is(input,select){min-width:0}
+}
+/* Avoid a 15px jump at route changes when a short page has no vertical scrollbar. */
+@media screen{html:has(body.studio27){scrollbar-gutter:stable}}
+/* Retain meaningful green/red status colours; neutralise decorative teal on legacy TEP. */
+@media screen{
+ .studio27 main button.primary{background:var(--ng62-burgundy);border-color:var(--ng62-burgundy);color:#fff}
+ .studio27 main button.primary:hover{background:#68121a;border-color:#68121a;color:#fff}
+ .studio27 #out24 .p23metrics{background:#29425f}
+ .studio27 #out24 .p23metrics div{background:var(--ng62-navy);color:#d7e2ee}
+ .studio27 #launch24 #area24{border-color:var(--ng62-navy)}
+ .studio27 #ha24,.studio27 .coef24:not(.over24) .num24>div:first-child b{color:var(--ng62-navy)}
+ .studio27 .coef24:not(.over24) .gauge24 i{background:#526e8c}
+ .studio27 .compare24 [aria-pressed=true]{background:#e8eef5;color:var(--ng62-navy);border-color:var(--ng62-navy)}
+}

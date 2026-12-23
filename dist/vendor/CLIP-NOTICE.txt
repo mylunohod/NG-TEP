@@ -1,0 +1,6 @@
+clip.js — polygon-clipping 0.15.7, UMD (dist/polygon-clipping.umd.min.js).
+https://github.com/mfogel/polygon-clipping
+Локальная копия без ссылки на карту исходного кода. Лицензия MIT.
+Тексты уведомлений — POLYGON-CLIPPING-LICENSE.md, SPLAYTREE-LICENSE.txt,
+ROBUST-PREDICATES-LICENSE.txt. Библиотека используется для обрезки полученных
+площадных зон по границам земельного участка перед расчётом пересечений.

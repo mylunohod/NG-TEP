@@ -1,0 +1,48 @@
+/* 0.63: concept-level estimates visually separated from RSO point, request and TU. */
+.c63metric{min-width:0;background:#f9f6ec;border:1px solid #e6dcbb;border-radius:8px;padding:8px 10px;margin:9px 0 2px;color:#17273b;overflow-wrap:anywhere}
+.c63metricHead{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.c63metricHead>span{font-size:.8rem;color:#765316;font-weight:650}
+.c63metricHead>strong{font-variant-numeric:tabular-nums;font-size:1.04rem;line-height:1.35}
+.c63metric .c63small,.c63small{color:#546170;font-size:.81rem;line-height:1.35;display:block}
+.c63metric .c63need{font-size:.83rem;color:#6b4c18;line-height:1.4;margin:5px 0}
+.c63metric>details>summary{font-size:.81rem;color:#506175}
+.c63metric>details p{font-size:.81rem}
+.c63metric dl{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:4px 10px;font-size:.79rem}
+.c63metric dl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.c63detail{margin:6px 0 12px}
+.c63formPanel{min-width:0;margin:12px 0}
+.c63formHead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.c63formHead>div{flex:1 1 260px;min-width:0}
+.c63formHead h2{margin:0 0 3px;font-size:1.13rem;line-height:1.35}
+.c63formHead p,.c63formPanel p{margin:5px 0;line-height:1.4}
+.c63formHead>b{font-size:.8rem;white-space:normal;color:#765316;background:#fff2cb;padding:5px 8px;border-radius:7px}
+.c63formHint{font-size:.86rem;color:#546170}
+.c63settings{margin:8px 0 0}
+.c63settings>summary{font-weight:650;cursor:pointer}
+.c63settings>p{margin:8px 0}
+.c63settings fieldset{margin:8px 0;border:1px solid #dfe5ec;border-radius:8px;padding:9px 11px;min-width:0}
+.c63settings legend{font-weight:650;color:#24374a;font-size:.89rem}
+.c63fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:7px 12px}
+.c63field{min-width:0;display:flex;flex-direction:column;gap:4px}
+.c63field>span{font-size:.84rem;line-height:1.3}
+.c63field>small{font-size:.75rem;color:#546170;line-height:1.25}
+.c63field .c63control{width:100%;min-width:0;max-width:100%;background:#fff;border:1px solid #aebdcb;padding:8px;border-radius:6px;color:#17273b}
+.c63save{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.c63save>button{margin:3px 0}
+#concept63status{font-size:.85rem;color:#544419}
+@media(max-width:540px){.c63metric{padding:7px 8px}.c63metricHead>strong{font-size:.98rem}.c63fields{grid-template-columns:minmax(0,1fr)}.c63settings fieldset{padding:8px}.c63metric dl{grid-template-columns:minmax(0,1fr) minmax(0,auto)}}
+.c63warnings{padding:7px 10px;border-left:3px solid #ba8c30;background:#fbf6e8;border-radius:4px;color:#664719;font-size:.84rem;margin:7px 0}
+.c63warnings ul{margin:0;padding-left:1.2em}
+.c63control::placeholder{color:#697a89;opacity:1}
+
+/* Keep the primary review compact; long traceable assumptions live in the details. */
+#page27 .n54card .c63metric{padding:9px 10px;margin:6px 0 0}
+#page27 .n54card .c63metricHead strong{font-size:20px}
+#page27 .n54card .c63metric .c63need{margin:4px 0;line-height:1.35}
+#page27 .n54card .c63metric details{margin:3px 0 0}
+#page27 .n54card .c63metric details summary{margin:0;padding:3px 0}
+#page27 .n54card .c63metric details:not([open])>summary{white-space:normal}
+#page27 .n54card>.n54hint{margin:6px 0;line-height:1.35}
+#page27 .n54card>details{margin:4px 0}
+#page27 .n54card>details>summary{padding:3px 0;margin:0}
+#page27 .n54card .n54values{margin:7px 0}

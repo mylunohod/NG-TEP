@@ -1,0 +1,56 @@
+.q55{border:1px solid #d6dde4;background:white;border-radius:12px;padding:14px;margin:12px 0;scroll-margin-top:155px;min-width:0}.q55 h3,.q55 h4{margin:.25rem 0}.q55 p{line-height:1.45;margin:.45rem 0}.q55head{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.q55tag{background:#fff2cb;color:#714000;border-radius:6px;padding:5px 8px;font-size:.8rem;font-weight:600}.q55grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}.q55case,.q55edit{border:1px solid #d6dde4;border-radius:10px;padding:10px;background:#f8fafc;min-width:0;overflow-wrap:anywhere}.q55case.on{border:2px solid #17273b}.q55case strong{font-size:1.35rem}.q55case button{margin-top:.5rem}.q55mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.q55mini div{padding:10px;background:#f2f4f6;border-radius:8px;min-width:0;overflow-wrap:anywhere}.q55mini small{display:block;color:#546170}.q55mini strong{display:block;font-size:1.1rem;margin-top:3px}.q55scroll{overflow-x:auto;max-width:100%;margin-top:8px}.q55scroll table{width:100%;min-width:690px;border-collapse:collapse}.q55scroll th,.q55scroll td{padding:8px;border-bottom:1px solid #d6dde4;text-align:left;overflow-wrap:anywhere}.q55active{background:#e8eef5}.q55scroll tbody th{width:33%;font-weight:500}.q55details{margin:.8rem 0}.q55details summary{font-weight:600}.q55edit label,.q55settings label{display:block;margin:.5rem 0}.q55edit input,.q55edit select,.q55settings input{display:block;width:100%;min-width:0;max-width:100%}.q55settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.q55note{color:#546170;font-size:.88rem}.q55risk{background:#fee1de;color:#8b1924;border-radius:8px;padding:10px;margin:8px 0}@media(max-width:850px){.q55grid,.q55settings{grid-template-columns:1fr}.q55mini{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#r34mapForm input[type=checkbox]{width:18px!important;height:18px!important;min-height:0!important;flex:0 0 18px;margin:2px 6px 0 0;padding:0;vertical-align:middle}#r34mapForm label>span:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:6px;line-height:1.45;flex-wrap:nowrap}
+
+/* 0.62: equal edges and aligned actions for scenario cards (all modes). */
+.q55case{display:flex;flex-direction:column;align-items:flex-start;}
+.q55case.on{border-width:1px;border-color:#17273b;box-shadow:inset 0 0 0 1px #17273b}
+.q55case>button{margin-top:auto;min-height:36px}
+.q55case{gap:4px}
+
+/* Compact executive variant, kept separate from the engineer's complete view. */
+#page27 #q55.q62-compact{padding:10px 12px;border-radius:10px}
+#page27 #q55.q62-compact .q55head{margin:0}
+#page27 #q55.q62-compact .q55head h3{margin:0;font-size:17px;line-height:1.3}
+#page27 #q55.q62-compact p.q62-intro{margin:4px 0 6px;font-size:12px;line-height:1.35;color:#526275}
+#page27 #q55.q62-compact>.q55grid{margin:6px 0 8px;gap:8px;align-items:stretch}
+#page27 #q55.q62-compact .q55case{padding:9px 10px;display:flex;gap:4px;align-items:stretch;min-width:0;overflow-wrap:normal}
+#page27 #q55.q62-compact .q62-name{display:flex;align-items:baseline;justify-content:space-between;gap:5px;flex-wrap:wrap}
+#page27 #q55.q62-compact .q62-name h4{margin:0;font-size:14px;line-height:1.3;color:#17273b}
+#page27 #q55.q62-compact .q62-apartments{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#page27 #q55.q62-compact .q62-apartments strong{font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
+#page27 #q55.q62-compact .q62-apartments small,#page27 #q55.q62-compact .q62-stat small{color:#526275;font-size:11px;font-weight:500;line-height:1.25;text-align:right;font-variant-numeric:tabular-nums}
+#page27 #q55.q62-compact .q62-stat{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;gap:3px 6px;align-items:baseline;font-size:12px;min-width:0}
+#page27 #q55.q62-compact .q62-stat span{color:#526275;min-width:0}
+#page27 #q55.q62-compact .q62-stat b{font-size:12px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+#page27 #q55.q62-compact .q62-meta{font-size:11px;line-height:1.25;color:#526275}
+#page27 #q55.q62-compact .q55case>button{align-self:flex-start;margin-top:auto;min-height:30px;font-size:12px;padding:4px 9px}
+#page27 #q55.q62-compact .q62-controls{display:flex;align-items:flex-start;gap:6px 10px;flex-wrap:wrap;min-width:0}
+#page27 #q55.q62-compact .q62-controls>details{margin:0;padding:0;min-width:0}
+#page27 #q55.q62-compact .q62-controls>details[open]{flex-basis:100%}
+#page27 #q55.q62-compact .q62-controls>details>summary{margin:0;padding:2px 0;font-size:12px;line-height:1.35;cursor:pointer;white-space:normal}
+#page27 #q55.q62-compact .q62-actions{display:flex;gap:6px;flex-wrap:wrap;min-width:0;margin-left:auto}
+#page27 #q55.q62-compact .q62-actions button{min-height:30px;padding:4px 8px;font-size:12px;white-space:normal}
+#page27 #q55.q62-compact #q55msg:empty{display:none}
+#page27 #q55.q62-compact #q55msg:not(:empty){flex-basis:100%}
+#page27 #q55.q62-compact .q55scroll table th:nth-child(n+3),#page27 #q55.q62-compact .q55scroll table tr.q62-num td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+#page27 #q55.q62-compact .q62-delta{font-size:11px;display:block;margin-top:3px;color:#526275;text-align:right}
+@media(min-width:851px) and (max-width:1180px){
+ #page27 #q55.q62-compact .q62-stat{grid-template-columns:minmax(0,1fr) max-content}
+ #page27 #q55.q62-compact .q62-stat small{grid-column:2}
+}
+@media(max-width:850px){
+ #page27 #q55.q62-compact .q62-controls{display:grid;grid-template-columns:minmax(0,1fr)}
+ #page27 #q55.q62-compact .q62-actions{margin-left:0}
+}
+@media(max-width:400px){
+ #page27 #q55.q62-compact .q62-stat{grid-template-columns:minmax(0,1fr) max-content}
+ #page27 #q55.q62-compact .q62-stat small{grid-column:2}
+}
+/* Medium tablet: keep all scenario choices in the same row, let delta use a separate line. */
+@media(min-width:700px) and (max-width:850px){
+ #page27 #q55.q62-compact>.q55grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #page27 #q55.q62-compact .q62-stat{grid-template-columns:minmax(0,1fr) max-content}
+ #page27 #q55.q62-compact .q62-stat small{grid-column:2}
+ #page27 #q55.q62-compact .q62-controls{display:flex}
+}

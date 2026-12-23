@@ -96,6 +96,7 @@ class Norm80BrowserRegression(unittest.TestCase):
         context = self.browser.new_context(viewport={"width":1366,"height":900})
         try:
             page = context.new_page()
+            page.set_default_timeout(10000)
             external_api=[]
             def intercept(route):
                 url=route.request.url
@@ -136,6 +137,7 @@ class Norm80BrowserRegression(unittest.TestCase):
         context=self.browser.new_context(viewport={"width":1366,"height":900})
         try:
             page=context.new_page()
+            page.set_default_timeout(10000)
             saved={"revision":0,"registry":{"schemaVersion":1,"candidates":[],"history":[]}}
             events=[]
             def intercept(route):

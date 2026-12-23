@@ -28,10 +28,10 @@ function mount(host,opts={}){
  function link(parent,text,url){const safe=secureUrl(url);if(!safe){add(parent,'span',text);return;}const a=add(parent,'a',text,'n80-link');a.href=safe;a.target='_blank';a.rel='noopener noreferrer';}
  function details(parent,title,open=false){const el=add(parent,'details',undefined,'n80-card');el.open=open;add(el,'summary',title);return el;}
  function field(parent,label,kind='text',value=''){const box=add(parent,'label',undefined,'n80-field');add(box,'span',label);
-  const x=add(box,kind==='textarea'?'textarea':'input');if(kind!=='textarea')x.type=kind;x.value=value;return x;}
+  const x=add(box,kind==='textarea'?'textarea':'input');if(kind!=='textarea')x.type=kind;x.setAttribute('aria-label',label);x.value=value;return x;}
  function select(parent,label,options,selected){const box=add(parent,'label',undefined,'n80-field');add(box,'span',label);
-  const s=add(box,'select');for(const [v,t] of options){const o=add(s,'option',t);o.value=v;}if(selected!==undefined)s.value=selected;return s;}
- function checkbox(parent,label){const box=add(parent,'label',undefined,'n80-check');const x=add(box,'input');x.type='checkbox';add(box,'span',label);return x;}
+  const s=add(box,'select');s.setAttribute('aria-label',label);for(const [v,t] of options){const o=add(s,'option',t);o.value=v;}if(selected!==undefined)s.value=selected;return s;}
+ function checkbox(parent,label){const box=add(parent,'label',undefined,'n80-check');const x=add(box,'input');x.type='checkbox';x.setAttribute('aria-label',label);add(box,'span',label);return x;}
  function msg(el,text,isError=false){el.textContent=text;el.classList.toggle('n80-error',isError);}
  function card(parent,title){const x=add(parent,'section',undefined,'n80-card');add(x,'h3',title);return x;}
  host.replaceChildren();

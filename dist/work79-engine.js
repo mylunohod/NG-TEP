@@ -52,7 +52,9 @@ function assess(state={},options={}){
   // for some other input or regime. A valid zero remains zero.
   const row=rso?.status==='red'?rso:[rso,caseRow,passport].find(x=>n(x?.value)!=null)||rso||caseRow||passport;
   const detail=netModel?.rows?.find(x=>x.key===id);
-  const known=n(row?.value),sameBasis=!!detail&&row===rso&&(known==null||known===n(detail.calc)&&(!row.unit||row.unit===detail.calcUnit));
+  // A stale calculation is explicitly suppressed by Net54. Readiness may still carry
+  // its raw value for diagnostics, but it must not return as current demand.
+  const known=row===rso&&detail&&n(detail.calc)===null?null:n(row?.value),sameBasis=!!detail&&row===rso&&(known==null||known===n(detail.calc)&&(!row.unit||row.unit===detail.calcUnit));
   // Net54 already removes stale requests and inapplicable limits. In a
   // conflict do not silently show a previously-confirmed TU as comparable.
   const comparable=sameBasis&&detail.tone==='record'&&row?.status==='green'&&!netModel?.issue;

@@ -252,7 +252,11 @@ def main():
             pwr=next(n for n in w['networks'] if n['id']=='power')
             old=p.evaluate("Net54.assess(state,state.rso32.profiles[state.rso32.active]).rows.find(x=>x.key==='power')")
             close(pwr['demand'],old['calc']);close(pwr['requested'],old['request']);close(pwr['tu'],old['limit'])
-            assert [pwr['demand'],pwr['requested'],pwr['tu']]==[77,130,150],pwr
+            # Import can invalidate a review stamp after normalization. Never revive stale
+            # demand/request or imply comparability. The unit test separately validates
+            # the confirmed 77 / 130 / 150 triplet on an unchanged basis.
+            if old['tone']=='record':assert [pwr['demand'],pwr['requested'],pwr['tu']]==[77,130,150],pwr
+            else:assert not pwr['comparable'] and pwr['status']!='green',(pwr,old)
             assert all(n['tu'] is None for n in w['networks'] if n['id']!='power')
             parity(w);map_unavailable();no_mutation(before)
             # Invalid polygon import via actual JSON route must be rejected,

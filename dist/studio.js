@@ -320,8 +320,9 @@ function paintContent(){
  $('filter27').onchange=e=>{$('regRegion').value=e.target.value;A.registry();paint()}
  }
  if(page==='reports'){
-  app.innerHTML=sub('Отчёты и резервные копии')+Reports68.view(mode)+(window.Provenance65?'':'<details class="report68-extras"><summary>Происхождение данных</summary>'+table(origin(m))+'</details>')+
+  app.innerHTML=sub('Отчёты и резервные копии')+Reports68.view(mode)+(mode?'<div id="tep761Panel"></div>':'')+(window.Provenance65?'':'<details class="report68-extras"><summary>Происхождение данных</summary>'+table(origin(m))+'</details>')+
    (mode?'<details class="report68-extras" id="report68Checks"><summary>Проверка данных и комплект РСО</summary><div id="report68ChecksContent"></div></details>':'<section class="box27 role69-reports-link"><h2>Проверка и комплект РСО</h2><p>Проверки, исходные данные и расчётные записки ведёт ГИП.</p><div class="actions27">'+B('go-ready53','Сводка готовности')+B('pro-go-reports','Комплект РСО · режим ГИПа')+'</div></section>')+'<details class="report68-extras" id="report68Backup"><summary>История и дополнительные резервные копии</summary><p>Возврат и сравнение версий — в истории.</p>'+btn('history50','Открыть историю версий')+'<section id="backup60Host"></section></details>';
+  if(mode&&window.Tep761)Tep761.mount($('tep761Panel'),{read:()=>state});
   const ext=$('report68ChecksContent');if(ext){if(window.Integrity65)ext.insertAdjacentHTML('beforeend',Integrity65.view(state,{compact:true}));if(window.Provenance65)ext.insertAdjacentHTML('beforeend',Provenance65.view(state));if(window.Kit64)ext.insertAdjacentHTML('beforeend',Kit64.view(state));
   const k=document.createElement('section');k.id='package60Report';ext.append(k);Package60.mount(k,{read:()=>state,download:A.download});}
   Backup60.mount($('backup60Host'),{read:()=>state,restore:(next,expected)=>{historyRestore(next,expected);go('home')},download:A.download});

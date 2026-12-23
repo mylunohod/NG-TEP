@@ -1,0 +1,15 @@
+.tep761{margin:1rem 0;padding:1rem;border:1px solid var(--border,#d4d4d4);border-radius:12px;background:var(--card,#fff);min-width:0}
+.tep761>summary{font-weight:700;cursor:pointer}
+.tep761Form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:.6rem;align-items:end}
+.tep761 label{display:flex;flex-direction:column;gap:.2rem;min-width:0;overflow-wrap:anywhere}
+.tep761 :is(input,textarea,select){max-width:100%;font:inherit;box-sizing:border-box}
+.tep761 textarea{width:100%;resize:vertical}
+.tep761Actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
+.tep761Doc{margin:.7rem 0;padding:.8rem;border:1px solid #ddd;border-radius:8px;overflow-wrap:anywhere}
+.tep761Scroll{overflow:auto;max-height:30rem}
+.tep761 table{width:100%;border-collapse:collapse;table-layout:auto;font-size:.92em}
+.tep761 th,.tep761 td{padding:.45rem;vertical-align:top;text-align:left;border-bottom:1px solid #ddd;white-space:normal;overflow-wrap:anywhere}
+.tep761 td{min-width:7rem}
+.tep761 .tep761Check{flex-direction:row;align-items:flex-start;margin:.6rem 0}
+.tep761 .tep761Check input{width:auto;flex-shrink:0}
+.tep761Notice{font-weight:600;overflow-wrap:anywhere}

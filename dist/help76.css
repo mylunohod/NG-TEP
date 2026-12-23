@@ -64,3 +64,5 @@
 @media(max-width:600px){.h76dialog-head h2{font-size:16px}.h76dialog .h76dialog-head,.h76body{padding:12px}.h76tabs{padding:8px 12px 0}.h76topics{grid-template-columns:1fr}.h76body dl>div{grid-template-columns:minmax(0,1fr)}.h76body dd{text-align:left}.h76balance{padding:12px}.h76balance-summary{gap:8px 18px}.h76balance-head h2{font-size:16px}}
 }
 @media print{.h76balance,.h76nav,.h76dialog,.h76context{display:none!important}}
+
+.h76quickhelp{display:flex;flex-wrap:wrap;gap:6px;min-width:0;margin-inline-start:auto}

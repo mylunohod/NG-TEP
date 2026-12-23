@@ -201,7 +201,7 @@ function markLabels(host){
  for(const el of targets){
   const own=Array.from(el.childNodes).filter(x=>x.nodeType===3).map(x=>x.textContent).join(' ').trim()||el.querySelector('span')?.textContent?.trim()||el.textContent.trim();
   const id=labelId(own);
-  if(!id||seen.has(id)||el.querySelector('[data-h76help]'))continue;
+  if(!id||seen.has(id)||el.querySelector('[data-h76help]')||!el.getClientRects().length)continue;
   seen.add(id);const b=document.createElement('button');b.type='button';b.className='h76context';b.textContent='?';b.setAttribute('aria-label','Пояснение: '+byId(id).title);b.title='Пояснить показатель';b.dataset.h76help=id;b.onclick=e=>{e.preventDefault();e.stopPropagation();open(id);};el.append(b);
  }
 }
@@ -243,7 +243,7 @@ function attachPreview(panel,snapshot){
 function mount({nav,host,read,go,page,mode,content=true}={}){
  if(typeof document==='undefined'||typeof read!=='function'||typeof go!=='function')return;
  context={read,go,page,mode};
- const dest=nav?.querySelector('.quick27 .export27')||nav?.querySelector('.nav61actions');
+ const dest=nav?.querySelector('.nav61actions')||nav?.querySelector('.quick27 .export27');
  if(dest&&!dest.querySelector('#help76Open')){
   const b=document.createElement('button');b.type='button';b.id='help76Open';b.className='h76nav';b.textContent='Справка';b.setAttribute('aria-haspopup','dialog');b.onclick=()=>open();dest.append(b);
  }
@@ -255,7 +255,13 @@ function mount({nav,host,read,go,page,mode,content=true}={}){
   if(!finite(b.land)||!b.items?.length)return;
   const panel=document.createElement('section');panel.className='h76balance';panel.id='help76Balance';
   panel.innerHTML='<div class="h76balance-head"><h2>Баланс территории'+(b.concept?' · условный':' · по ТЭП')+'</h2><button class="h76context" type="button" data-h76help="balance" aria-label="Пояснение: баланс территории">?</button></div>'+renderBalance(b);
-  panel.querySelector('button').onclick=()=>open('balance');
+  const links=document.createElement('div');links.className='h76quickhelp';
+  for(const [id,label] of [['kz','Кз'],['kpd','КПЗ']]){
+   if([...host.querySelectorAll('[data-h76help="'+id+'"]')].some(e=>e.getClientRects().length))continue;
+   const b=document.createElement('button');b.type='button';b.dataset.h76help=id;b.className='h76nav';b.textContent=label+' · ?';b.setAttribute('aria-label','Пояснение: '+byId(id).title);links.append(b);
+  }
+  if(links.childElementCount)panel.querySelector('.h76balance-head').append(links);
+  panel.querySelectorAll('[data-h76help]').forEach(b=>b.onclick=()=>open(b.dataset.h76help));
   if(page==='home')attachPreview(panel,clone(s));
   const target=page==='home'?(host.querySelector('.m61-scenarios')||host.querySelector('#q55')):null;
   if(target)target.after(panel);else host.append(panel);

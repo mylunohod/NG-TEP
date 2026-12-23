@@ -1,0 +1,34 @@
+/* One disclosure marker for standard expandable text sections. Native details
+   remains keyboard accessible; preserve specialized controls and printed reports. */
+@media screen {
+ body.studio27 :is(#page27,main) details:not(.z57item,.m71-extra,.m61-kpi-note,.e61-guide)>summary:not(:has(>*)) {
+   --disclosure-y:10px;--disclosure-size:9px;--disclosure-indent:20px;
+   display:block;position:relative;box-sizing:border-box;list-style:none;
+   padding:var(--disclosure-y) 0 var(--disclosure-y) var(--disclosure-indent);
+   margin:0;font-size:14px;line-height:1.4;font-weight:650;
+   text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer;
+ }
+ body.studio27 :is(#page27,main) details:not(.z57item,.m71-extra,.m61-kpi-note,.e61-guide)>summary:not(:has(>*))::-webkit-details-marker {display:none}
+ body.studio27 :is(#page27,main) details:not(.z57item,.m71-extra,.m61-kpi-note,.e61-guide)>summary:not(:has(>*))::marker {content:""}
+ body.studio27 :is(#page27,main) details:not(.z57item,.m71-extra,.m61-kpi-note,.e61-guide)>summary:not(:has(>*))::before {
+   content:"";position:absolute;left:0;top:calc(var(--disclosure-y) + .7em - var(--disclosure-size)/2);
+   width:var(--disclosure-size);height:var(--disclosure-size);background:currentColor;
+   clip-path:polygon(15% 0,85% 50%,15% 100%);transform:rotate(0deg);pointer-events:none;
+ }
+ body.studio27 :is(#page27,main) details[open]:not(.z57item,.m71-extra,.m61-kpi-note,.e61-guide)>summary:not(:has(>*))::before {transform:rotate(90deg)}
+ /* Table disclosures deliberately remain compact, with the same marker. */
+ body.studio27 :is(#page27,main) table details:not(.z57item,.m71-extra,.m61-kpi-note,.e61-guide)>summary:not(:has(>*)) {--disclosure-y:4px;font-size:12px;line-height:1.4}
+ /* Parcel tools are peer rows. Older #atlas30 details rule erased their
+    horizontal padding, making independent module cards start at x=0. */
+ #page27 #atlas30 {--map-inset:18px;--map-edge:#ded8d5;--map-section-gap:12px}
+ #page27 #atlas30>:is(.cp46,.dxf48) {border:1px solid var(--map-edge);border-radius:10px;background:#fff;margin:var(--map-section-gap) 0;padding:15px var(--map-inset);min-width:0}
+ #page27 #atlas30 .cp46>details {border:0;border-top:1px solid #ebe6e3;border-radius:0;background:transparent;margin:0;padding:0;min-width:0}
+ #page27 #atlas30 .cp46>details:first-of-type {margin-top:12px}
+ #page27 #atlas30 .cp46>details[open] {padding-bottom:12px}
+ #page27 #atlas30 .dxf48>details {border:0;border-top:1px solid #ebe6e3;border-radius:0;background:transparent;margin:8px 0 0;padding:0;min-width:0}
+ #page27 #atlas30>:is(#geo60Panel,#geo76Panel,#m30Settings,.geo781) {padding:0 var(--map-inset);border:1px solid var(--map-edge);border-radius:10px;background:#fff;margin:var(--map-section-gap) 0;min-width:0}
+ #page27 #atlas30>:is(#geo60Panel,#geo76Panel,#m30Settings,.geo781)[open] {padding-bottom:12px}
+ #page27 #atlas30 :is(.cp46,.dxf48)>details>summary,
+ #page27 #atlas30>:is(#geo60Panel,#geo76Panel,#m30Settings,.geo781)>summary {--disclosure-y:12px;--disclosure-indent:20px;font-size:14px;font-weight:650;line-height:1.4;margin:0;padding:var(--disclosure-y) 0 var(--disclosure-y) var(--disclosure-indent);color:#73151b}
+ @media(max-width:600px){#page27 #atlas30{--map-inset:12px;--map-section-gap:10px}}
+}

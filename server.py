@@ -202,6 +202,87 @@ def limited(obj, cad):
     return result
 
 
+def limited_context(obj, cad, fields, radius):
+    # This is a separate reference snapshot, never authoritative project geometry.
+    base = limited(obj,cad)
+    data = obj["data"]
+    if data.get("area_data",{}).get("cad_num") != cad:
+        raise ValueError("Missing or inconsistent parcel identity")
+    out = {"schema":"NG_CONTEXT_781_PREVIEW", "cad":cad, "fields":list(fields),
+           "radius":radius, "source":"Земеля.API", "referenceOnly":True,
+           "request_time":base.get("request_time"), "cached":obj.get("cached") is True,
+           "cached_at":pick(obj,("cached_at",)).get("cached_at"),
+           "cache_age_sec":pick(obj,("cache_age_sec",)).get("cache_age_sec"),
+           "received":dt.datetime.now(dt.timezone.utc).isoformat(),
+           "geometry":base["data"].get("area_geometry"), "data":{}}
+    def items(value, maximum):
+        if not isinstance(value,list) or len(value)>maximum or any(not isinstance(x,dict) for x in value):
+            raise ValueError("Malformed source collection")
+        return value
+    def doc(value):
+        if not isinstance(value,dict):
+            raise ValueError("Malformed document")
+        e = pick(value,("uuid","title","type","status","approved","number","uin","municipality","match","stage","kind"))
+        # Only official card links; no provider signed file URLs or auto downloads.
+        url = value.get("url")
+        if isinstance(url,str) and len(url)<2048:
+            u = urlsplit(url)
+            if u.scheme=="https" and u.netloc=="fgistp.economy.gov.ru" and not u.query and not u.fragment:
+                e["url"]=url
+        return e
+    for field in fields:
+        v=data.get(field)
+        if not isinstance(v,dict):
+            out["data"][field]=None
+            continue
+        if field=="area_neighbors":
+            if v.get("radius_m") not in (None,radius):
+                raise ValueError("Neighbor radius mismatch")
+            e=pick(v,("radius_m","count","complete","truncated","items_radius_m"))
+            if isinstance(v.get("items"),list):
+                e["items"]=[]
+                seen=set()
+                for n in items(v["items"],200):
+                    number=n.get("cad_num")
+                    parcel.check(number)
+                    if number==cad or number in seen:
+                        raise ValueError("Neighbor identity mismatch")
+                    seen.add(number)
+                    row=pick(n,("cad_num","readable_address","area","land_record_category_type","permitted_use_established_by_document","status","distance_m","adjacent","rhumb"))
+                    row["geometry"]=geometry(n.get("geometry"))
+                    e["items"].append(row)
+        elif field=="area_surroundings":
+            e=pick(v,("count",))
+            if isinstance(v.get("items"),list):
+                e["items"]=[]
+                for n in items(v["items"],100):
+                    row=pick(n,("category","group","label","title","distance_m","lat","lon","surface","paved"))
+                    e["items"].append(row)
+        elif field=="area_relief":
+            e=pick(v,("count","elevation_m","min_m","max_m","relief_drop_m","slope_percent","slope_deg","aspect"))
+            # Aggregate only; the raw DEM is not an engineering survey.
+        elif field=="area_tp_docs":
+            e=pick(v,("source","synced_at","changes_total"))
+            e["coverage"]=pick(v.get("coverage"),("municipality","pzz"))
+            for k in ("changes_in_progress","maybe_related"):
+                if isinstance(v.get(k),list):
+                    e[k]=[doc(x) for x in items(v[k],100)]
+            if isinstance(v.get("pzz"),list):
+                e["pzz"]=[]
+                for p in items(v["pzz"],30):
+                    row=pick(p,("municipality","amendments_count"))
+                    row["base"]=doc(p["base"]) if isinstance(p.get("base"),dict) else None
+                    if isinstance(p.get("amendments_latest"),list):
+                        row["amendments_latest"]=[doc(x) for x in items(p["amendments_latest"],30)]
+                    e["pzz"].append(row)
+        elif field=="area_docs":
+            e=pick(v,("count",))
+            if isinstance(v.get("array"),list):
+                e["array"]=[pick(x,("tittle","eoNumber","publishDateShort","city","pagesCount","id","match","match_label")) for x in items(v["array"],200)]
+        out["data"][field]=e
+    return out
+
+
 def provider_request(cad, token):
     # The only outer service is the official API. No automatic retry or redirect.
     # Limit upstream bytes before JSON decoding; retain existing parser's safe error texts.
@@ -332,7 +413,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self.path == "/api/session":
             return self.reply(200, {"session": self.server.nonce, "configured": bool(self.server.config.api_token),
-                                    "demo": parcel.DEMO, "transport": "web74", "pointLookup": True, "projects": True})
+                                    "demo": parcel.DEMO, "transport": "web74", "pointLookup": True, "projects": True, "context781": True})
         if self.path == "/api/capabilities":
             return self.reply(200, projects77.capabilities())
         if self.path == "/api/projects" or self.path.startswith("/api/projects/"):
@@ -361,7 +442,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.authenticated():
             return
         project_route = self.path == "/api/projects" or self.path.startswith("/api/projects/")
-        if self.path not in ("/api/parcel", "/api/parcel/point", "/api/backups") and not project_route:
+        if self.path not in ("/api/parcel", "/api/parcel/point", "/api/parcel/context", "/api/backups") and not project_route:
             return self.reply(404, {"error": "Не найдено"})
         if not self.authorized_post():
             return self.reply(403, {"error": "Недействительный сеанс или адрес страницы. Обновите страницу."})
@@ -369,6 +450,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.project_api(True)
         if self.path == "/api/backups":
             return self.save_backup()
+        if self.path == "/api/parcel/context":
+            return self.request_parcel_context()
         if self.path == "/api/parcel/point":
             return self.request_point_parcel()
         return self.request_parcel()
@@ -433,6 +516,29 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception:
             # No exception messages from provider or transport may leak credentials.
             return self.reply(502, {"error": "Ответ не получен или не прошёл проверку. Проверьте историю запросов перед повтором."})
+        finally:
+            self.server.busy.release()
+
+    def request_parcel_context(self):
+        try:
+            cad, fields, radius = parcel.context_params(strict_load(self.read_body(1024)))
+        except (ValueError, UnicodeError, RecursionError, OSError, TypeError):
+            return self.reply(422, {"error":"Выберите поля, радиус 0–100 м и подтвердите отдельный запрос."})
+        key = "demo" if cad == parcel.DEMO else self.server.config.api_token
+        if not key:
+            return self.reply(409, {"error":"Личный серверный ключ не настроен. Запрос не отправлен."})
+        if not self.server.busy.acquire(False):
+            return self.reply(429, {"error":"Дождитесь предыдущего запроса. Запрос не отправлен."})
+        try:
+            lookup = getattr(self.server, "lookup_context", None)
+            obj = lookup(cad, key, fields, radius) if lookup else parcel.provider_context(cad, key, fields, radius, limit=API_LIMIT, decode=strict_load)
+            result = limited_context(obj,cad,fields,radius)
+            raw = dump(result)
+            if len(raw)>API_LIMIT or key != "demo" and key.encode() in raw:
+                raise ValueError("Provider response rejected")
+            return self.reply(200,result)
+        except Exception:
+            return self.reply(502, {"error":"Ответ не получен или не прошёл проверку. Проверьте историю запросов и доступ к полям перед повтором. Автоповтора нет."})
         finally:
             self.server.busy.release()
 

@@ -1,4 +1,4 @@
-"""Independent 0.78 acceptance path: short/full UI, actual import, source/status
+"""Independent 0.78.1 acceptance path: short/full UI, actual import, source/status
 distinction, one real calculation kernel, purposeful navigation, no hidden writes.
 Synthetic project fixtures only. No external API or paid calls.
 """
@@ -29,7 +29,7 @@ def main():
             p.on('dialog',lambda d:d.accept())
             p.goto(f'http://127.0.0.1:{srv.server_port}/')
             p.wait_for_function('window.Studio && window.Focus77 && window.Focus77Engine')
-            assert p.evaluate('NGRelease.version')=='0.78'
+            assert p.evaluate('NGRelease.version')=='0.78.1'
             host=lambda:p.locator('#focus77Root')
             short=lambda:host().locator('#focus77Short')
             snap=lambda:p.evaluate('JSON.stringify(state)')
@@ -216,7 +216,7 @@ def main():
             p.evaluate("Studio.go('home')");view_short();no_mutation(before)
             # Actual JSON import: synthetic verified-format baseline, one new
             # project with real-like known facts, no personal case data.
-            record=p.evaluate("""()=>{const r=JSON.parse(JSON.stringify(window.Pilot36.records[0]));r.snapshot.opt.name='Учебная ведомость ТЭП 0.78';r.snapshot.stage27='B';r.snapshot.shared.land=8000;r.snapshot.houses[0].area=8640;r.snapshot.houses[0].apartments=144;r.snapshot.houses[0].gfa=12000;r.snapshot.houses[0].footprint=1600;r.snapshot.houses[0].population=300;r.snapshot.houses[0].floors=9;r.snapshot.houses[0].commercial=0;r.snapshot.shared.green=2400;return r}""")
+            record=p.evaluate("""()=>{const r=JSON.parse(JSON.stringify(window.Pilot36.records[0]));r.snapshot.opt.name='Учебная ведомость ТЭП 0.78.1';r.snapshot.stage27='B';r.snapshot.shared.land=8000;r.snapshot.houses[0].area=8640;r.snapshot.houses[0].apartments=144;r.snapshot.houses[0].gfa=12000;r.snapshot.houses[0].footprint=1600;r.snapshot.houses[0].population=300;r.snapshot.houses[0].floors=9;r.snapshot.houses[0].commercial=0;r.snapshot.shared.green=2400;return r}""")
             upload([record])
             view_short()
             # Previous project used confirmed: real replacement must reset
@@ -246,7 +246,7 @@ def main():
             p.wait_for_function("document.querySelector('#msg27')?.textContent.length>0")
             no_mutation(before)
             # Real Excel import through the established full-snapshot workbook.
-            record['snapshot']['opt']['name']='Учебный Excel проект 0.78'
+            record['snapshot']['opt']['name']='Учебный Excel проект 0.78.1'
             record['snapshot']['houses'][0]['apartments']=151
             upload([record],'synthetic.xlsx')
             view_short();step('tep')

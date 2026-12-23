@@ -1,0 +1,15 @@
+.geo781{margin:12px 0;padding:12px;border:1px solid #d6d3ce;border-radius:10px;background:#fff;color:#292724;min-width:0}
+.geo781 summary{font-weight:700;cursor:pointer;color:#73151b}
+.geo781 .g781-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:7px;margin:9px 0}
+.geo781 label{display:flex;align-items:center;gap:6px;min-width:0;white-space:normal}
+.geo781 input[type=number]{max-width:95px}
+.geo781 input[type=checkbox]{width:auto;margin:0}
+.geo781 .g781-buttons{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.geo781 .g781-map{border:1px solid #d6d3ce;border-radius:7px;background:#fafafa;overflow:hidden}
+.geo781 .g781-map svg{display:block;width:100%;height:auto;max-height:400px}
+.geo781 .g781-map .parcel{stroke:#73151b;stroke-width:2;fill:#d7b1b5;fill-opacity:.6}
+.geo781 .g781-map .neighbor{stroke:#62869b;stroke-width:1;fill:#b5d3df;fill-opacity:.36}
+.geo781 .g781-map circle{stroke:#fff;fill:#a76c12;stroke-width:1.2}
+.geo781 table{min-width:450px;font-size:.88rem;table-layout:auto}
+.geo781 td{white-space:normal;overflow-wrap:anywhere}
+.geo781 h4{margin:14px 0 5px}

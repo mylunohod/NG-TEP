@@ -158,3 +158,34 @@ def point_in_geometry(geom, lat, lon):
             if any(rings_hit(a,b) for a in p for b in other) or polygon_location(p,other[0][0])!=0 or polygon_location(other,p[0][0])!=0:
                 raise ValueError("Компоненты полигона пересекаются")
     return any(polygon_location(poly,(lon,lat))!=0 for poly in clean)
+
+# Separate optional extended paid request, always explicit, single POST.
+CONTEXT_FIELDS = ('area_neighbors', 'area_surroundings', 'area_relief', 'area_tp_docs', 'area_docs')
+
+def context_params(q):
+    if (not isinstance(q, dict) or set(q) != {'cad','fields','radius','consent'}
+            or q['consent'] is not True):
+        raise ValueError('Consent required')
+    check(q['cad'])
+    fields, radius = q['fields'], q['radius']
+    if (not isinstance(fields,list) or not fields or len(fields)>len(CONTEXT_FIELDS)
+            or any(not isinstance(f,str) or f not in CONTEXT_FIELDS for f in fields)
+            or len(set(fields)) != len(fields) or type(radius) is not int or not 0 <= radius <= 100):
+        raise ValueError('Invalid field selection')
+    return q['cad'], tuple(f for f in CONTEXT_FIELDS if f in fields), radius
+
+def provider_context(cad, token, fields, radius, *, limit, decode):
+    import json
+    cad, fields, radius = context_params({'cad':cad,'fields':list(fields),'radius':radius,'consent':True})
+    body = {'cad_num':cad, 'fields':['area_data','area_geometry',*fields]}
+    if 'area_neighbors' in fields:
+        body['neighbors_radius'] = radius
+    req = urllib.request.Request(URL, data=json.dumps(body,separators=(',',':'),allow_nan=False).encode(),
+        headers={'Authorization':'Bearer '+token,'Content-Type':'application/json','Accept':'application/json'},method='POST')
+    with urllib.request.build_opener(NoRedirect).open(req, timeout=145) as response:
+        if response.status != 200:
+            raise ValueError('Provider response rejected')
+        raw = response.read(limit+1)
+    if len(raw)>limit or token != 'demo' and token.encode() in raw:
+        raise ValueError('Provider response rejected')
+    return decode(raw)

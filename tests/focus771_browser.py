@@ -17,7 +17,7 @@ def main():
    errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('dialog',lambda d:d.accept())
    p.goto(f'http://127.0.0.1:{srv.server_port}/')
    p.wait_for_function('window.Studio && window.Focus77 && window.Focus77Engine')
-   assert p.evaluate('NGRelease.version')=='0.78'
+   assert p.evaluate('NGRelease.version')=='0.78.1'
    p.evaluate('Studio.go("wizard")');p.locator('#area27').fill('12000')
    p.locator('#form27 button[type=submit]').click()
    p.locator('#focus77Root').wait_for()

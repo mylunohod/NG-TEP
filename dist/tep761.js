@@ -102,6 +102,7 @@ async function fileRows(file){
   const r=parseRows(rows);r.warnings.unshift(...warnings);return r
  }
  if(/\.xlsx$/i.test(file.name)){
+  if(root.Intake781Xlsx?.inspect&&root.Intake781?.workbookCandidates)return root.Intake781.workbookCandidates(await root.Intake781Xlsx.inspect(file));
   if(!root.NGExcel?.read)throw Error('Обработчик XLSX недоступен.');
   const result=parseRows((await root.NGExcel.read(file)).map((cells,i)=>({cells,where:'Лист (первый/«Ввод»/«Полные данные»), строка '+(i+1)})));
   result.warnings.unshift({where:'XLSX',raw:'',reason:'Прочитан только лист, выбранный штатным импортом; формулы не пересчитываются. Сверьте лист и значения вручную.'});return result
@@ -109,16 +110,32 @@ async function fileRows(file){
  if(!/\.(?:txt|csv|tsv)$/i.test(file.name))throw Error('Допустимы TXT, CSV, TSV, XLSX, PDF.');
  return parse(await file.text(),'Строка файла')
 }
+// Local handoff from the unified intake; scoped to the unchanged project object.
+const staged=new WeakMap();
+function stageDraft(owner,meta,result){
+ if(!owner||typeof owner!=='object'||!result||!Array.isArray(result.rows)||result.rows.length>2000||!Array.isArray(result.warnings))throw Error('Неверные кандидаты сверки.');
+ const safe={type:clean(meta.type).slice(0,300),name:clean(meta.name).slice(0,300),location:clean(meta.location).slice(0,300)};
+ staged.set(owner,{meta:safe,result:JSON.parse(JSON.stringify(result))});
+}
 function mount(host,opts={}){
  if(!host||host.dataset.tep761Mounted)return;
  host.dataset.tep761Mounted='1';
- const docs=[];let seq=0;const projectName=clean(opts.read?.()?.opt?.name||'');
+ const docs=[];let seq=0;const owner=opts.read?.(),projectName=clean(owner?.opt?.name||'');let imported=owner&&staged.get(owner);
  host.innerHTML='<details class="tep761" id="tep761"><summary>Сверка ТЭП по документам · дополнительная проверка ГИПа</summary><p>Сопоставьте ПЗУ, АР, пояснительную записку и другие документы. Только локальные кандидаты; значения проекта не меняются. Совпадение не означает соответствие нормативам.</p>'+(projectName?'<p>Текущий проект: '+escapes(projectName)+'. Укажите конкретный участок или корпус; название проекта само по себе не подтверждает объект.</p>':'')+'<div class="tep761Form">'+
  '<label>Вид документа<select name="type"><option>ПЗУ</option><option>АР</option><option>Пояснительная записка</option><option>ГПЗУ</option><option>Выписка ЕГРН</option><option>Другое</option></select></label>'+
  ['name|Наименование / шифр','revision|Редакция / дата','section|Раздел / лист','scope|Объект / КН / корпус','basis|Методика измерения / основание','location|Номер листа / страница / ссылка на первоисточник'].map(x=>{const [key,label]=x.split('|');return '<label>'+label+'<input name="'+key+'" maxlength="300"></label>'}).join('')+
  '</div><p>Вставьте строки «Показатель; единица; значение» или выберите локальный файл TXT, CSV, TSV, XLSX, PDF (текстовый слой). Для разных методик создайте отдельные записи. Неопознанные строки сверяются вручную.</p>'+
  '<textarea name="table" rows="4" placeholder="Площадь земельного участка; м²; 8000&#10;Площадь застройки; м²; 1600"></textarea><label>Или загрузите один файл<input type="file" name="file" accept=".txt,.csv,.tsv,.xlsx,.pdf"></label><div class="tep761Actions"><button type="button" class="tep761Add">Добавить к сверке</button><button type="button" class="tep761Export" disabled>Скачать протокол CSV</button><button type="button" class="tep761Clear" disabled>Очистить черновик</button></div><p class="tep761Notice" role="status"></p><div class="tep761Docs"></div><div class="tep761Compare"></div><p class="hint">Черновик живёт на этой вкладке до смены раздела/обновления. Ничего не сохраняется автоматически. КПЗ вычисляется только при явной площади для расчёта КПЗ, а не из общей площади здания. Для нормативной проверки требуется применимая методика (ПЗЗ участка, СП 42.13330.2026, приложение Б: надземные этажи по проекции, включая мансарду, без подземной части). Площадь здания, площадь квартир, общая площадь жилых помещений и реализуемая площадь не взаимозаменяемы.</p></details>';
  const $=s=>host.querySelector(s),say=s=>$('.tep761Notice').textContent=s;
+ if(imported){
+  for(const [k,v] of Object.entries(imported.meta)){const field=$('[name='+k+']');if(field)field.value=v}
+  $('#tep761').open=true;const notice=host.ownerDocument.createElement('p');notice.className='hint';notice.id='tep781DraftNotice';notice.textContent='Подготовлено из загрузки: '+imported.result.rows.length+' кандидатов. Укажите оставшиеся реквизиты и нажмите «Добавить к сверке».';
+  $('.tep761Form').before(notice);
+  const clear=host.ownerDocument.createElement('button');clear.type='button';clear.id='tep781Discard';clear.textContent='Отказаться от кандидатов загрузки';notice.after(clear);
+  clear.onclick=()=>{imported=null;staged.delete(owner);notice.remove();clear.remove();say('Кандидаты загрузки удалены. Проект не изменён.')};
+  queueMicrotask(()=>{$('#tep761')?.scrollIntoView?.({block:'start'})});
+ }
+
  const fmt=v=>v===null?'Не определено':Number(v).toLocaleString('ru-RU',{maximumFractionDigits:2});
  function draw(){
   $('.tep761Export').disabled=$('.tep761Clear').disabled=!docs.length;
@@ -146,16 +163,19 @@ function mount(host,opts={}){
    let meta=Object.fromEntries(['type','name','revision','section','scope','basis','location'].map(k=>[k,$('[name='+k+']').value]));doc(meta,{rows:[],warnings:[]});
    let f=$('[name=file]').files[0],txt=$('[name=table]').value;
    if(f&&txt.trim())throw Error('Выберите один источник: файл или вставленный текст.');
-   if(!f&&!txt.trim())throw Error('Добавьте таблицу или файл.');
-   const result=f?await fileRows(f):parse(txt);
+   if(imported&&(f||txt.trim()))throw Error('Сначала завершите сверку кандидатов загрузки или откажитесь от них.');
+   if(!imported&&!f&&!txt.trim())throw Error('Добавьте таблицу или файл.');
+   if(imported&&opts.read?.()!==owner)throw Error('Проект изменился. Загрузите исходные документы заново.');
+   const result=imported?imported.result:f?await fileRows(f):parse(txt);
    if(seq!==id||!host.isConnected)return;
    if(f)meta.location+=' · '+f.name;
    docs.push({...doc(meta,result),id});
+   if(imported){imported=null;staged.delete(owner);$('#tep781DraftNotice')?.remove();$('#tep781Discard')?.remove();}
    $('[name=file]').value='';$('[name=table]').value='';
    say('Добавлено кандидатов: '+result.rows.length+'. Сверьте каждую строку по оригиналу.');draw()
   }catch(err){say(err.message||'Не удалось обработать источник.') }finally{button.disabled=false}
  });
 }
-const api={fields,classify,parse,parseRows,doc,compare,derived,csv,fileRows,mount};
+const api={fields,classify,parse,parseRows,doc,compare,derived,csv,fileRows,mount,stageDraft};
 if(typeof module==='object')module.exports=api;else root.Tep761=api;
 })(typeof window==='undefined'?globalThis:window);

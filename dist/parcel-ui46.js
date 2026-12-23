@@ -84,6 +84,11 @@ function attach({stateRef,region,query,show,clear,refresh,getMap=()=>null,armMap
    (stored&&c.status!=='Учебные данные'?'<button type="button" id="m30Passport">Выбрать поля для паспорта</button>':'')+
    '<button id="m30Sheet" type="button">Карточка Excel</button></div><small>Площадь ТЭП, параметры концепции и подтверждённые поля паспорта не заменяются.</small>';
   host.hidden=false;el('Close').onclick=reset;
+  if(root.Geo781&&c.channel==='api'&&!result.sample&&!result.pointForeign&&matches){
+   const initial=JSON.stringify(project);
+   root.Geo781.attach(host,{cad:c.cad,session:()=>session,valid:()=>valid()&&active?.result===result&&query()===active.q&&region()===active.rr&&JSON.stringify(project)===initial});
+  }
+
   if(el('Passport'))el('Passport').onclick=()=>{try{LandDocUI.readCard(c)}catch(e){inform(e.message,true)}};
   el('Sheet').onclick=()=>AuditUI.download(NGExcel.write({'Сведения ЗУ':[['Показатель','Значение'],['Номер',c.cad],['Адрес',c.address],['Источник',source(c)],[c.channel==='egrn'?'Дата выписки':'Дата ответа',c.channel==='egrn'?c.when:date(c.when)],['Получено',date(c.received)],...content,...(c.channel==='nspd'?Object.entries(c.evidence||{}).map(([k,v])=>['Цитата · '+k,'Стр. '+v.page+' · '+v.quote]):[]),...c.errors.map(s=>['Сверить',s])],'Источники':[['Поле','Источник','Документ','Дата','Получено / принято','Страница','Цитата','Значение','Статус'],...Sources75.compare(project,c.cad,c.region,stored?null:c).flatMap(r=>r.values.length?r.values.map(v=>[r.label,v.source,v.file,v.date,v.received,v.page,v.quote,v.value,v.bound?r.status:'Не привязан']):[[r.label,'','','','','','',null,'Нет данных']])],'ЗОУИТ':[['Номер','Наименование','Площадь в ЗУ, м²','Проверка','Содержание'],...c.zones.map(z=>[z.reg,z.name,z.amount,z.status,z.restriction])]}),'ЗУ_'+c.cad.replaceAll(':','_')+'.xlsx');
   function save(wantMap){

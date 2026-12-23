@@ -46,6 +46,7 @@ jobs:
           PY
           find dist -maxdepth 1 -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
           for test in *-tests.cjs; do node "$test"; done
+          node tests/geo781_tests.cjs
 
       - name: Render and verify A4 / A3 PDFs in Chromium
         if: github.event_name == 'push'
@@ -60,11 +61,22 @@ jobs:
           else
             python -m playwright install --with-deps chromium
           fi
+          export NG_VISUAL_OUT="$RUNNER_TEMP/ng-visual781"
           python tests/print_pdf_browser.py
           shopt -s nullglob
           failed=0
           for script in tests/*76_browser.py tests/*761_browser.py tests/*77_browser.py tests/*771_browser.py tests/*78*_browser.py; do python "$script" || failed=1; done
           test "$failed" -eq 0
+
+      - name: Save synthetic visual QA screenshots
+        if: always() && github.event_name == 'push'
+        # v7.0.0, verified upstream signed release. Only synthetic CI fixtures.
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: visual-qa-${{ github.sha }}
+          path: ${{ runner.temp }}/ng-visual781
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Sign in to GHCR using the job token
         shell: bash

@@ -37,9 +37,9 @@ def fixture(browser,port):
     p.locator('#name27').fill(FIXTURE)
     p.locator('#form27 button[type=submit]').click()
     p.locator('#focus77Root [data-focus77-mode=short]').click()
-    p.locator('#focus77Short [data-focus77-step=tep]').click()
+    p.locator('#focus77Short .f77steps > button[data-focus77-step=tep]').click()
     p.locator('#focus77Short button[data-act=q55case2]:enabled').click()
-    p.locator('#focus77Short [data-focus77-step=plot]').click()
+    p.locator('#focus77Short .f77steps > button[data-focus77-step=plot]').click()
     return p
 
 def settle(p):
@@ -134,7 +134,7 @@ def main():
             for w,h in VIEWS:
                 p.set_viewport_size({'width':w,'height':h})
                 for stage in ['plot','tep','net']:
-                    p.locator('#focus77Short [data-focus77-step='+stage+']').click()
+                    p.locator('#focus77Short .f77steps > button[data-focus77-step='+stage+']').click()
                     settle(p)
                     name=f'manager-short-{stage}-{w}.png'
                     metrics=p.evaluate(MEASURE,'#focus77Short')

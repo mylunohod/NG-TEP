@@ -26,7 +26,7 @@ jobs:
           docker save ngtep-security-check:local -o "$RUNNER_TEMP/ng-security/image.tar"
           scanner="ghcr.io/aquasecurity/trivy:0.77.0@sha256:2549d88efbca87517ad102cbd43e741624b5ecd04cb86fa17798774f5a80844c"
           docker pull --platform linux/amd64 "$scanner"
-          docker run --rm --platform linux/amd64 --read-only --tmpfs /tmp:rw,noexec,nosuid,size=512m --cap-drop ALL --security-opt no-new-privileges \
+          docker run --rm --platform linux/amd64 --user "$(id -u):$(id -g)" -e HOME=/tmp --read-only --tmpfs /tmp:rw,noexec,nosuid,size=512m --cap-drop ALL --security-opt no-new-privileges \
             -v "$RUNNER_TEMP/ng-security/image.tar:/input/image.tar:ro" \
             -v "$RUNNER_TEMP/ng-security/cache:/cache" \
             -v "$RUNNER_TEMP/ng-security/report:/report" \

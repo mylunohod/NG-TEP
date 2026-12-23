@@ -80,3 +80,10 @@
 @container(max-width:640px){.f77metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container(max-width:360px){.f77metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}.f77metric strong{font-size:1rem}.f77number{white-space:normal}}
 @container(max-width:280px){.f77metrics{grid-template-columns:1fr}}
+/* 0.78.1: status belongs below the control, not inside a bottom-aligned
+   stack. Otherwise a plain name input is shifted below neighboring controls. */
+@media screen {
+ #page27 #form27[data-focus77-decorated] .grid27 {align-items:start;}
+ #page27 #form27[data-focus77-decorated] .grid27>label {justify-content:flex-start;align-self:start;min-width:0;}
+ #page27 #form27[data-focus77-decorated] .grid27>label :is(input,select) {margin-block-start:0;}
+}

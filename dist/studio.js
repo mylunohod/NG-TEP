@@ -226,6 +226,8 @@ function deviations(){
  $('base27').onchange=e=>{state.compareBasis28=+e.target.value;storeCurrent();deviations()}
 }
 function sources(){
+ const anchor=$('normRegister');
+ if(window.Norm80UI&&anchor&&!$('norm80Host')){const host=document.createElement('div');host.id='norm80Host';anchor.before(host);Norm80UI.mount(host,{read:()=>state,go,download:A.download});}
  if($('links27'))return;
  const el=document.createElement('div');el.id='links27';$('normRegister').before(el);
  el.innerHTML='<h3>Проверка редакций · 21.12.2026</h3><p>Для инженерных систем приведены ссылки на карточки Росстандарта. Статус документа сам по себе не подтверждает актуальность каждой формулы в расчётной модели. Для региональных и местных документов проверьте редакцию и применимость. Для Твери сверяйте текст и карту отдельно. Изменение карты №604-пп применяется с 27.10.2025.</p>'+refs.map(([l,t,url])=>'<a target="_blank" rel="noopener" href="'+url+'">'+H(l+' · '+t)+'</a>').join(' · ')+Decision35.normView(state)+'<p>Профили ПЗЗ — местные ограничения после подтверждения. Проекты изменений — только сравнение. Отменённые положения не применять. При отсутствии подтверждения расчёт предварительный. Удельные ставки аналогов выделены в паспорте.</p>'
@@ -486,3 +488,4 @@ $('potential24').addEventListener('change',e=>{if(e.target.dataset.pot==='base'&
  function goNew(){if(!work79Legacy&&window.Work79){openWorkDraft();return}freshStart=true;wizard='A';go('wizard')}
  if(window.Work79)go('home');else if(hasCurrent())go('home');else goNew();
 })();
+

@@ -1,0 +1,30 @@
+.norm80{--n80-accent:#73151b;--n80-border:#dedcda;--n80-muted:#5b6164;display:grid;gap:14px;min-width:0;width:100%;max-width:100%;box-sizing:border-box;font:inherit;color:inherit;line-height:1.45}
+.norm80 *{box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.norm80 h2,.norm80 h3,.norm80 p{margin:0}.norm80 h2{font-size:1.25rem}.norm80 h3{font-size:1rem}
+.norm80 .n80-lead{color:var(--n80-muted)}
+.norm80 .n80-notice{padding:10px 12px;background:#f4f1ed;border-left:3px solid var(--n80-accent);border-radius:4px}
+.norm80 .n80-card{display:block;background:#fff;border:1px solid var(--n80-border);border-radius:10px;padding:12px;min-width:0;margin:0}
+.norm80 .n80-card>*+*{margin-top:9px}
+.norm80 summary{cursor:pointer;font-weight:650;line-height:1.4;padding:2px 0}
+.norm80 .n80-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.norm80 .n80-btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:36px;border:1px solid var(--n80-border);border-radius:6px;padding:7px 12px;background:white;color:#282828;font:inherit;cursor:pointer;white-space:normal;line-height:1.3}
+.norm80 .n80-btn.n80-primary{background:var(--n80-accent);border-color:var(--n80-accent);color:#fff}
+.norm80 .n80-btn:disabled{opacity:.55;cursor:not-allowed}
+.norm80 .n80-grid,.norm80 .n80-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;align-items:start}
+.norm80 .n80-tile{background:#faf9f7;border:1px solid var(--n80-border);border-radius:7px;padding:10px;display:grid;gap:5px}
+.norm80 .n80-row{border-top:1px solid var(--n80-border);padding:10px 0;display:grid;gap:4px}
+.norm80 .n80-link{color:var(--n80-accent);text-decoration:underline;text-underline-offset:2px;font-weight:600;display:inline}
+.norm80 .n80-field{display:flex;flex-direction:column;gap:4px;font:inherit;align-items:stretch}
+.norm80 .n80-field span,.norm80 .n80-check span{font-size:.875rem;line-height:1.4}
+.norm80 .n80-field input,.norm80 .n80-field select,.norm80 .n80-field textarea{width:100%;min-height:37px;padding:8px;border:1px solid var(--n80-border);border-radius:5px;background:white;color:inherit;font:inherit;line-height:1.3}
+.norm80 .n80-field textarea{min-height:68px;resize:vertical}
+.norm80 .n80-field :disabled{background:#f2f2f2;color:#767676}
+.norm80 .n80-check{display:flex;align-items:flex-start;gap:8px;font:inherit;line-height:1.4}
+.norm80 .n80-check input{flex:0 0 16px;width:16px;height:16px;min-height:0;margin:3px 0 0;accent-color:var(--n80-accent)}
+.norm80 .n80-metrics,.norm80 .n80-entries{display:grid;gap:10px}
+.norm80 [hidden]{display:none!important}
+.norm80 .n80-message:empty{display:none}
+.norm80 .n80-error{color:#8f1721;font-weight:650}
+.norm80 small{display:block;font-size:.8rem;color:var(--n80-muted)}
+@media(max-width:600px){.norm80 .n80-card{padding:9px}.norm80 .n80-grid,.norm80 .n80-fields{grid-template-columns:1fr}}
+@media print{.norm80 .n80-actions,.norm80 button{display:none!important}.norm80 .n80-card{break-inside:avoid}}

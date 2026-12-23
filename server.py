@@ -13,15 +13,23 @@ import re
 import secrets
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from threading import Lock, BoundedSemaphore
+from threading import Lock, BoundedSemaphore, Thread, Event
+import time
 from urllib.parse import urlsplit, unquote
 
 import parcel
 import projects77
+import normwatch80
+import normregistry80
 import sqlite3
 
 ROOT = Path(__file__).resolve().parent / "dist"
 API_LIMIT = 5 * 1024 * 1024
+NORM_WATCH_INTERVAL = 24 * 60 * 60
+NORM_WATCH_THROTTLE = 15 * 60
+NORM_REGISTRY_ROUTE = "/api/normregistry"
+NORM_WATCH_ROUTE = "/api/normwatch"
+NORM_CHECK_ROUTE = "/api/normwatch/check"
 BACKUP_LIMIT = 32 * 1024 * 1024
 BACKUP_COUNT = 30
 BACKUP_ID = re.compile(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{16}")
@@ -413,7 +421,12 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self.path == "/api/session":
             return self.reply(200, {"session": self.server.nonce, "configured": bool(self.server.config.api_token),
-                                    "demo": parcel.DEMO, "transport": "web74", "pointLookup": True, "projects": True, "context781": True})
+                                    "demo": parcel.DEMO, "transport": "web74", "pointLookup": True, "projects": True, "context781": True,
+                                    "norm80": True, "norm80Watch": self.server.normwatch is not None})
+        if self.path == NORM_REGISTRY_ROUTE:
+            return self.norm_registry(False)
+        if self.path == NORM_WATCH_ROUTE:
+            return self.norm_watch(False)
         if self.path == "/api/capabilities":
             return self.reply(200, projects77.capabilities())
         if self.path == "/api/projects" or self.path.startswith("/api/projects/"):
@@ -442,10 +455,15 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.authenticated():
             return
         project_route = self.path == "/api/projects" or self.path.startswith("/api/projects/")
-        if self.path not in ("/api/parcel", "/api/parcel/point", "/api/parcel/context", "/api/backups") and not project_route:
+        if self.path not in ("/api/parcel", "/api/parcel/point", "/api/parcel/context", "/api/backups",
+                             NORM_REGISTRY_ROUTE, NORM_CHECK_ROUTE) and not project_route:
             return self.reply(404, {"error": "Не найдено"})
         if not self.authorized_post():
             return self.reply(403, {"error": "Недействительный сеанс или адрес страницы. Обновите страницу."})
+        if self.path == NORM_REGISTRY_ROUTE:
+            return self.norm_registry(True)
+        if self.path == NORM_CHECK_ROUTE:
+            return self.norm_watch(True)
         if project_route:
             return self.project_api(True)
         if self.path == "/api/backups":
@@ -455,6 +473,43 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/parcel/point":
             return self.request_point_parcel()
         return self.request_parcel()
+
+    def norm_registry(self, post):
+        try:
+            if post:
+                result = self.server.normregistry.save(strict_load(self.read_body(normregistry80.MAX_BYTES)))
+            else:
+                result = self.server.normregistry.read()
+            return self.reply(200, result)
+        except normregistry80.RegistryConflictError:
+            return self.reply(409, {"error": "Реестр изменён или запись нарушает неизменяемость. Обновите реестр."})
+        except (normregistry80.RegistryValidationError, ValueError, UnicodeError, RecursionError):
+            return self.reply(400, {"error": "Некорректная запись реестра нормативов"})
+        except (normregistry80.RegistryStorageError, OSError):
+            return self.reply(503, {"error": "Реестр нормативов недоступен. Данные не перезаписаны."})
+
+    def norm_watch(self, post):
+        if self.server.normwatch is None:
+            return self.reply(503, {"error": "Перечень источников мониторинга недоступен"})
+        try:
+            if not post:
+                return self.reply(200, self.server.normwatch.read())
+            # No source IDs, arbitrary URLs, or scheduling details accepted
+            # from a caller. The complete registry is build-time immutable.
+            payload = strict_load(self.read_body(64))
+            if payload != {} or not isinstance(payload, dict):
+                return self.reply(400, {"error": "Проверка принимает только пустой объект"})
+        except (ValueError, UnicodeError, RecursionError):
+            return self.reply(400, {"error": "Некорректный запрос мониторинга"})
+        except OSError:
+            return self.reply(503, {"error": "Хранилище мониторинга недоступно"})
+        try:
+            status = self.server.check_normwatch()
+            if status is None:
+                return self.reply(429, {"error": "Проверка уже выполняется или была запущена недавно"})
+            return self.reply(200, status)
+        except (OSError, ValueError):
+            return self.reply(503, {"error": "Мониторинг недоступен; отсутствие изменений не подтверждено"})
 
     def project_api(self, post):
         path = self.path.split("/")
@@ -625,6 +680,18 @@ class Server(ThreadingHTTPServer):
         self.slots = BoundedSemaphore(16)
         super().__init__(address, handler)
 
+    def check_normwatch(self):
+        if self.normwatch is None or not self.normwatch_lock.acquire(False):
+            return None
+        try:
+            now = time.monotonic()
+            if self.normwatch_last is not None and now - self.normwatch_last < NORM_WATCH_THROTTLE:
+                return None
+            self.normwatch_last = now
+            return self.normwatch.check()
+        finally:
+            self.normwatch_lock.release()
+
     def get_request(self):
         conn, addr = super().get_request()
         conn.settimeout(35)
@@ -651,7 +718,8 @@ class Server(ThreadingHTTPServer):
         pass
 
 
-def create_server(config, port=8080, bind="0.0.0.0", lookup=provider_request):
+def create_server(config, port=8080, bind="0.0.0.0", lookup=provider_request, *,
+                  norm_sources=None, norm_fetcher=normwatch80.fetch):
     try:
         store = projects77.Store(config.projects_path)
     except sqlite3.Error:
@@ -663,7 +731,41 @@ def create_server(config, port=8080, bind="0.0.0.0", lookup=provider_request):
     server.busy = Lock()
     server.backup_lock = Lock()
     server.lookup = lookup
+    server.normregistry = normregistry80.RegistryStore(config.data.parent / "normregistry80")
+    server.normwatch = None
+    try:
+        if norm_sources is None:
+            with (ROOT / "norm80-monitor-sources.json").open("rb") as f:
+                raw = f.read(256 * 1024 + 1)
+            if len(raw) > 256 * 1024:
+                raise ValueError("Source registry exceeds configured limit")
+            norm_sources = strict_load(raw)
+        if not isinstance(norm_sources, list):
+            raise ValueError("Invalid source registry")
+        server.normwatch = normwatch80.WatchStore(config.data.parent / "normwatch80", norm_sources, fetcher=norm_fetcher)
+    except (OSError, KeyError, TypeError, ValueError):
+        # Do not silently substitute external URLs, empty success, or prevent
+        # operation of the independent calculator when monitoring is unavailable.
+        pass
+    server.normwatch_lock = Lock()
+    server.normwatch_last = None
     return server
+
+
+def start_normwatch_daily(server):
+    """External opt-in; no background requests from create_server or imports."""
+    stop = Event()
+    def work():
+        # First automatic check after 24 h; manual check is available now.
+        while not stop.wait(NORM_WATCH_INTERVAL):
+            try:
+                server.check_normwatch()
+            except (OSError, ValueError):
+                # Do not terminate the calculator or log URL/credentials.
+                pass
+    thread = Thread(target=work, daemon=True, name="normwatch80")
+    thread.start()
+    return stop
 
 
 def main():
@@ -674,7 +776,12 @@ def main():
             raise ValueError("Application files are missing")
         with create_server(config) as server:
             print("NG-TEP is ready", flush=True)
-            server.serve_forever()
+            stop_watch = start_normwatch_daily(server) if os.environ.get("NGTEP_NORMWATCH_AUTO") == "1" and server.normwatch is not None else None
+            try:
+                server.serve_forever()
+            finally:
+                if stop_watch is not None:
+                    stop_watch.set()
     except (ValueError, OSError) as exc:
         # Only deliberately authored validation messages; never print real values.
         if isinstance(exc, ValueError):

@@ -59,7 +59,7 @@ def main():
             assert page.evaluate("JSON.stringify(state)")==snapshot
             page.evaluate("Studio.go('plot')")
             env=page.locator("#envelope77")
-            env.locator("summary").click()
+            env.locator(":scope > summary").click()
             snap_env=page.evaluate("JSON.stringify(state)")
             for k,v in [("land","8000"),("footprint","1600"),("above","8"),("below","0"),("nonres","1"),("technical","0"),("livingHeight","3"),("nonresHeight","4"),("roof","0"),("housingEff","75")]:
                 env.locator('[name='+k+']').fill(v)

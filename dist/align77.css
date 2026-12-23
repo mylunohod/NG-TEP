@@ -1,0 +1,103 @@
+/* 0.77.1: one physical reading column on all work routes. Only screen.
+   Preserve scroll within wide data tables; never clip document content. */
+@media screen {
+ /* One shell width; earlier manager wrappers had caps of 1320px/1180px,
+    while appended cards used the outer shell's 1440px. */
+ .studio27 :is(#page27, main) {box-sizing:border-box;min-inline-size:0;}
+ .studio27>#page27,.studio27>main{
+  inline-size:var(--ng62-content-width,94%);
+  max-inline-size:var(--ng62-content-max,1440px);
+  margin-inline:auto;
+ }
+ #page27 > :is(.v69,.ready69,#d35.m61,#review34,.n54) {
+  box-sizing:border-box;inline-size:100%;max-inline-size:100%;min-inline-size:0;
+  margin-inline:0;
+ }
+ /* Normal top-level cards occupy the entire common column. */
+ #page27 > :is(.box27,.h76balance,.e77compact,.workflow71,#quality77Host,.nav61deep,.w71-deep),
+ #page27 > :is(.v69,#d35.m61,#review34) > :is(.v69panel,.m61-panel,.h76balance,.box27),
+ .studio27>main>.panel{
+  box-sizing:border-box;max-inline-size:100%;min-inline-size:0;margin-inline:0;
+ }
+ #page27 .h76balance {
+  box-sizing:border-box;inline-size:100%;max-inline-size:100%;min-inline-size:0;
+  margin-inline:0;
+ }
+ #page27 .h76balance-head{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-inline-size:0;
+ }
+ #page27 .h76balance-head h2{
+  margin:0;min-inline-size:0;overflow-wrap:anywhere;
+  font-size:clamp(16px,1.3vw,19px);line-height:1.35;
+ }
+ #page27 .h76balance-head .h76context{flex:0 0 22px}
+ #page27 .h76balance-head .h76quickhelp{
+  display:flex;flex-wrap:wrap;gap:6px;flex:0 1 auto;min-inline-size:0;
+  margin-inline-start:auto;max-inline-size:100%;
+ }
+ #page27 .h76balance-head .h76quickhelp button{
+  height:auto;min-height:34px;padding:5px 9px;white-space:normal;
+ }
+ #page27 .h76balance-summary>span{min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;}
+ /* Same readable title/controls on manager land, networks, reports. */
+ #page27 .v69head,#page27 .report68-title{
+  flex-wrap:wrap;gap:8px;align-items:flex-start;min-inline-size:0;
+ }
+ #page27 .v69head>div,#page27 .report68-title>div{flex:1 1 200px;min-inline-size:0;}
+ #page27 .v69head>.v69badge,#page27 .report68-role {
+  flex:0 1 auto;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+ }
+ /* Legacy and new work forms must shrink inside their cards. A fieldset has
+    intrinsic min-content width by default; override it so nested grids wrap.
+    Do not give tables a fixed root width or apply overflow:hidden to the body. */
+ .studio27 :is(#page27,main) :is(section,article,details,fieldset){
+  box-sizing:border-box;min-inline-size:0;max-inline-size:100%;
+ }
+ .studio27 :is(#page27,main) :is(legend,summary){
+  min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+ }
+ .studio27 :is(#page27,main) :is(.box27,.panel,.r34cols,.v69facts,.m70-flow,.h76preview-form,.e77grid,.q77-fields,.program76grid,.layout77-grid,.geo76-grid,.point77-grid,.e77-fields,.tep761Form,.report68-grid,.w71-steps)>*{
+  min-inline-size:0;box-sizing:border-box;
+ }
+ .studio27 :is(#page27,main) :is(.scroll,.decision35-scroll,.h50Scroll,.p60scroll,.v69table,.h76table-wrap,.e77scroll,.e77-scroll,.q77-scroll,.layout77-scroll,.geo76-scroll,.tep761Scroll,.o49-scroll,.k64table){
+  min-inline-size:0;max-inline-size:100%;overflow-x:auto;overscroll-behavior-inline:contain;
+ }
+ /* Keep explicit line breaks/legends and source text readable, including long
+    project names, cadastral numbers and document titles. */
+ .studio27 :is(#page27,main) :is(.v69fact,.h76balance-summary,.q77-item,.e77kpis,.layout77-note,.layout77-scheme,.server77 article,.tep761Doc,.program76context,.program76warn,.decision35-tag){
+  overflow-wrap:anywhere;min-inline-size:0;
+ }
+ .studio27 :is(#page27,main) :is(.h76quickhelp,.r34actions,.geo76-buttons,.point77-actions,.layout77-actions,.e77actions,.e77-actions,.tep761Actions,.server77Actions,.v69actions,.d35-acts,.report68-title,.actions27){
+  flex-wrap:wrap;min-inline-size:0;max-inline-size:100%;
+ }
+ .studio27 :is(#page27,main) :is(.h76quickhelp,.r34actions,.geo76-buttons,.point77-actions,.layout77-actions,.e77actions,.e77-actions,.tep761Actions,.server77Actions,.v69actions,.d35-acts,.actions27) button {
+  max-inline-size:100%;min-inline-size:0;white-space:normal;height:auto;overflow-wrap:anywhere;
+ }
+ /* Wide data tables still have their intrinsic widths, contained by their
+    dedicated scroll region. Table wrappers retain the ability to scroll. */
+ .studio27 :is(#page27,main) :is(.v69table,.e77scroll,.e77-scroll,.q77-scroll,.layout77-scroll,.geo76-scroll,.h76table-wrap,.tep761Scroll) table{
+  max-inline-size:none;
+ }
+}
+@media screen and (max-width:780px){
+ /* Keep the same side gutters as the page in compact nav; no negative margins. */
+ #ng27 :is(.bar27,.tabs27,.sub27){padding-inline:var(--ng62-gutter,3%);}
+ #ng27 .switch27 {box-sizing:border-box;min-inline-size:0;max-inline-size:100%;width:100%;}
+ #ng27 .switch27 button{flex:1 1 0;min-inline-size:0;max-inline-size:100%;height:auto;white-space:normal;overflow-wrap:anywhere;}
+ #ng27 .nav61actions{min-inline-size:0;max-inline-size:100%;}
+ #ng27 .nav61actions button{height:auto;white-space:normal;overflow-wrap:anywhere;min-inline-size:0;}
+ .studio27 :is(#page27,main) :is(.v69panel,.h76balance,.report68,.program76,.quality77,.e77){max-inline-size:100%;}
+}
+@media screen and (max-width:490px){
+ #page27 .h76balance-head .h76quickhelp {flex:1 1 100%;margin-inline-start:0;}
+ #page27 .h76balance-head h2{flex:1 1 130px;}
+ #page27 .h76balance-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+ #page27 .h76balance-summary strong{font-size:16px;}
+ #page27 .h76legend li{grid-template-columns:12px minmax(0,1fr);}
+ #page27 .h76legend li b{grid-column:2;max-inline-size:100%;text-align:left;overflow-wrap:anywhere;}
+ #page27 .report68-title>div{flex:1 1 100%}
+ #page27 .v69head>div{flex:1 1 100%}
+ #page27 .report68-role{align-self:flex-start;text-align:left;}
+ /* The very narrow viewport has insufficient space for two input columns. */
+ .studio27 :is(#page27,main) :is(.layout77-grid,.h76preview-form,.e77grid,.geo76-grid,.point77-grid){grid-template-columns:minmax(0,1fr);}
+}

@@ -270,8 +270,14 @@ function mount({nav,host,read,go,page,mode,content=true}={}){
   if(links.childElementCount)panel.querySelector('.h76balance-head').append(links);
   panel.querySelectorAll('[data-h76help]').forEach(b=>b.onclick=()=>open(b.dataset.h76help));
   if(page==='home')attachPreview(panel,clone(s));
-  const target=page==='home'?(host.querySelector('.m61-scenarios')||host.querySelector('#q55')):null;
-  if(target)target.after(panel);else host.append(panel);
+  // The card belongs to the active view's column, not to an independently
+  // sized sibling. On engineering pages keep the card outside nested
+  // (potentially collapsed or narrower) details sections.
+  const column=!mode&&page==='plot'?host.querySelector(':scope > .v69'):
+   !mode&&page==='home'?host.querySelector(':scope > #d35.m61'):
+   mode&&page==='plot'?host.querySelector(':scope > #review34'):null;
+  const target=!mode&&page==='home'&&column?column.querySelector(':scope > .m61-scenarios'):null;
+  if(target)target.after(panel);else (column||host).append(panel);
  }catch(err){/* Missing/blocked source is reported by the core; never break the main page. */}
 }
 return {terms,search,labelId,balanceModel,renderBalance,explanation,preview,inputValues,previewRows,tutorialExample,mount};

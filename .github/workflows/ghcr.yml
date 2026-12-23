@@ -63,7 +63,7 @@ jobs:
           python tests/print_pdf_browser.py
           shopt -s nullglob
           failed=0
-          for script in tests/*76_browser.py tests/*761_browser.py tests/*77_browser.py; do python "$script" || failed=1; done
+          for script in tests/*76_browser.py tests/*761_browser.py tests/*77_browser.py tests/*771_browser.py; do python "$script" || failed=1; done
           test "$failed" -eq 0
 
       - name: Sign in to GHCR using the job token

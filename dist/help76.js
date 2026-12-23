@@ -137,6 +137,8 @@ function ensureDialog(){
  dialog.innerHTML='<header class="h76dialog-head"><div><small>НОВЫЙ ГОРОД · СПРАВКА</small><h2 id="help76Title">Показатели и расчётные основания</h2></div><button type="button" class="h76close" aria-label="Закрыть справку">Закрыть</button></header><nav class="h76tabs" aria-label="Режим справки"><button type="button" data-h76tab="help" aria-pressed="true">Справочник</button><button type="button" data-h76tab="tour" aria-pressed="false">Учебный тур</button></nav><section id="help76Body" class="h76body"></section>';
  document.body.append(dialog);
  dialog.querySelector('.h76close').addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dialog.close();}},true);
+ dialog.addEventListener('cancel',e=>{e.preventDefault();if(dialog.open)dialog.close();});
  dialog.querySelector('[data-h76tab=help]').addEventListener('click',()=>showSearch(''));
  dialog.querySelector('[data-h76tab=tour]').addEventListener('click',()=>showTour());
  dialog.addEventListener('close',()=>{if(lastFocus?.isConnected)lastFocus.focus();});

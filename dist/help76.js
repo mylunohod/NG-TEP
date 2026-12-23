@@ -259,7 +259,6 @@ function mount({nav,host,read,go,page,mode,content=true}={}){
   panel.innerHTML='<div class="h76balance-head"><h2>Баланс территории'+(b.concept?' · условный':' · по ТЭП')+'</h2><button class="h76context" type="button" data-h76help="balance" aria-label="Пояснение: баланс территории">?</button></div>'+renderBalance(b);
   const links=document.createElement('div');links.className='h76quickhelp';
   for(const [id,label] of [['kz','Кз'],['kpd','КПЗ']]){
-   if([...host.querySelectorAll('[data-h76help="'+id+'"]')].some(e=>e.getClientRects().length))continue;
    const b=document.createElement('button');b.type='button';b.dataset.h76help=id;b.className='h76nav';b.textContent=label+' · ?';b.setAttribute('aria-label','Пояснение: '+byId(id).title);links.append(b);
   }
   if(links.childElementCount)panel.querySelector('.h76balance-head').append(links);

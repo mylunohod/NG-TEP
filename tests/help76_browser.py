@@ -61,7 +61,7 @@ def main():
             print("PASS Help76 browser searchable context and unchanged project", flush=True)
 
             # Contextual question mark is generated from a real KPI/table label.
-            context = page.locator("[data-h76help=kz]").first
+            context = page.locator("#help76Balance .h76quickhelp [data-h76help=kz]")
             expect(context).to_be_visible()
             context.click()
             expect(dialog).to_be_visible()

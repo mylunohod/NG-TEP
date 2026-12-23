@@ -42,6 +42,7 @@ function open({app,paper,table,reg}){
  <label class="mstop"><input type="checkbox" id="m30Stop"> Запрет МКД на всём участке</label>${b('Run','Пересчитать','primary')}${b('Remove','Удалить эскиз')}<p id="m30Error"></p></div></div>
  <div class="mrow">${b('Save','Сохранить в проект','primary')}${b('Geo','Выгрузить доступную территорию')}${b('Drop','Удалить карту из проекта')}<button data-act="go-cad29">Карточки участков →</button></div>
  <details><summary>Как рассчитаны показатели</summary><p>База использует заданный КЗ, базовую этажность и весь участок. Второй сценарий применяет меньшую этажность, вычитает объединение запретов и отступов из зоны размещения зданий. Только режим «Исключить из баланса» дополнительно уменьшает территорию для наземной парковки и благоустройства. Отступ по периметру одинаковый.</p><p>Предел пятна равен меньшей из доступной площади и площади ЗУ × КЗ / 100. Расчёт квартир использует баланс ТЭП для ПД без снижения парковок, 2 жителя на квартиру, 15% территории на проезды, до 30% мест под землёй, 25 м² на наземное место. Только жильё. Расчётное пятно = квартиры × средняя площадь / доля выхода / этажи. Для части регионов баланс неполный. КПЗ, высоту, предельную плотность и обоснование режима проверяйте дополнительно.</p><p>Потеря выручки = потеря площади × цена продажи. Потеря маржинального дохода = потеря площади × (цена − переменные затраты) + расходы на ограничения. Отрицательная потеря означает улучшение. Две стоимости задаются на 1 м² продаваемой площади.</p></details></div></div>`;
+ if(root.Geo76)root.Geo76.attach(app.querySelector('#atlas30'));
  function msg(s,err=false){g('Status').textContent=s;g('Status').className=err?'mwarn':''}
  function guard(fn){try{fn()}catch(err){msg(err.message,true);g('Error').textContent=err.message}}
  function list(){
@@ -125,6 +126,7 @@ function open({app,paper,table,reg}){
   if(!query()||query()!==expected)g('Query').value=expected;
   return panel.load(obj,expected,region(),'file')
  }
+ if(obj.type==='FeatureCollection'&&obj.features?.some(f=>f.properties?.previewOnly===true))throw Error('Это предварительный экспорт геодезического калькулятора, а не проверенный контур. Сверьте его в ГИС / у геодезиста и импортируйте проверенный источник.');
  if(obj.type==='FeatureCollection')return geoPanel.load(obj,file.name);
  const metric=g('Crs').value==='m';
  if(obj.type==='FeatureCollection'&&obj.features.length&&obj.features.every(t=>t.properties?.role==='zone'||t.properties?.kind&&t.properties.role!=='parcel')){

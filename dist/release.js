@@ -1,5 +1,5 @@
 (function(root){
 'use strict';
-const v=Object.freeze({version:'0.75.1'});
+const v=Object.freeze({version:'0.76'});
 if(typeof module==='object')module.exports=v;else root.NGRelease=v;
 })(globalThis);

@@ -61,6 +61,8 @@ jobs:
             python -m playwright install --with-deps chromium
           fi
           python tests/print_pdf_browser.py
+          shopt -s nullglob
+          for script in tests/*76_browser.py; do python "$script"; done
 
       - name: Sign in to GHCR using the job token
         shell: bash

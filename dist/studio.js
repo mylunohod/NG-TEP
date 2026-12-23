@@ -56,6 +56,7 @@ function navigation(){
  top.querySelectorAll('.subNav27 button.active27').forEach(b=>b.setAttribute('aria-current','page'));
  const menu=$('nav61more');if(menu)menu.onchange=e=>{const k=e.target.value;if(k==='edit')click({target:{closest:()=>({dataset:{act:'edit'}})},preventDefault(){}});else if(k.startsWith('go-'))go(k.slice(3))};
  document.body.classList.toggle('pro27',mode);document.body.classList.toggle('manager61-home',!mode&&page==='home');
+ if(window.Help76)Help76.mount({nav:top,host:app,read:()=>state,go,page,mode,content:false});
 }
 function route(k){
  mode=Role69.roleFor(mode,k);page=k;app.innerHTML='';document.body.classList.remove('own27');navigation();
@@ -301,7 +302,7 @@ function saveReadiness53(next,expected){
  state.ready53=next;try{NGSnapshot.validate(state);storeCurrent();const saved=JSON.parse(localStorage.getItem('demo0671-ng-local-v37-current')||'null');if(JSON.stringify(saved?.ready53)!==JSON.stringify(next))throw Error('Не удалось записать отметку. Сохраните резервную копию и проверьте хранилище.')}
  catch(e){if(before===undefined)delete state.ready53;else state.ready53=before;throw e}
 }
-function paint(){paintContent();if(page==='home'&&!mode&&window.Economy75)app.insertAdjacentHTML('beforeend',Economy75.compact(state));if(page==='ready53'&&mode){if(window.Integrity65)app.insertAdjacentHTML('beforeend',Integrity65.view(state,{compact:false}));if(window.Provenance65)app.insertAdjacentHTML('beforeend',Provenance65.view(state));if(window.Kit64)app.insertAdjacentHTML('beforeend',Kit64.view(state));}if(mode&&window.Engineer61&&page!=='home')Engineer61.enhance(app,page,state)}
+function paint(){paintContent();if(page==='home'&&!mode&&window.Economy75)app.insertAdjacentHTML('beforeend',Economy75.compact(state));if(page==='ready53'&&mode){if(window.Integrity65)app.insertAdjacentHTML('beforeend',Integrity65.view(state,{compact:false}));if(window.Provenance65)app.insertAdjacentHTML('beforeend',Provenance65.view(state));if(window.Kit64)app.insertAdjacentHTML('beforeend',Kit64.view(state));}if(mode&&window.Engineer61&&page!=='home')Engineer61.enhance(app,page,state);if(window.Help76)Help76.mount({nav:top,host:app,read:()=>state,go,page,mode,content:true});if(mode&&page==='plot'&&window.Program76){const z=Decision35.models(state).current;Program76.mount(app,state,z,Passport64.amenityRows(state,z))}}
 function paintContent(){
  if(page==='ready53'){if(!mode){Ready69.open({app,read:()=>state});if(window.Workflow71)app.insertAdjacentHTML('beforeend',Workflow71.view(state,{mode:'manager'}));return;}return Readiness53UI.open({app,go,read:()=>state,save:saveReadiness53,download:A.download});}
  if(page==='history50')return History50UI.open({app,download:A.download,read:()=>state,restore:historyRestore,hasPrevious:()=>!!prior,manager:!mode});

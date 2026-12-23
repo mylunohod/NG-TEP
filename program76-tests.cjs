@@ -1,0 +1,10 @@
+'use strict';const a=require('node:assert/strict'),P=require('./dist/program76');
+const b={land:12000,doo:44,school:90,normPop:997,commercial:2907};
+let p=P.model(b,{});a.equal(p.land.total,null);a.equal(p.doo.gap,null);a.equal(p.clinic.need,null);a.equal(p.jobs.value,null);a.equal(p.cost.total,null);
+p=P.model(b,{housing:'8000',social:'2000',public:'1000',other:'1000',dooOn:'20',dooOff:'50',schoolOn:'90',schoolOff:'0',clinicRate:'19',clinicBasis:'Условный тест',jobArea:'2000',jobRate:'30',jobBasis:'Условный тест',vri:'123',socialFee:'456',feeBasis:'Условный тест'});
+a.equal(p.land.delta,0);a.equal(p.doo.gap,-24);a.equal(p.doo.off,50);a.equal(p.school.gap,0);a.equal(p.clinic.need,19);a.equal(p.jobs.value,66);a.equal(p.cost.total,579);
+p=P.model(b,{jobArea:'3000',jobRate:10,jobBasis:'Тест',clinicRate:'19',vri:100,socialFee:0,dooOn:1.5});a.equal(p.jobs.conflict,true);a.equal(p.jobs.value,null);a.equal(p.clinic.need,null);a.equal(p.cost.total,null);a.equal(p.doo.on,null);
+p=P.model(b,{housing:13000,social:0,public:0,other:0,jobArea:0,jobRate:10,jobBasis:'Тест',vri:0,socialFee:0,feeBasis:'Тест'});a.equal(p.land.delta,-1000);a.equal(p.jobs.value,0);a.equal(p.cost.total,0);
+const z={t:{land:12000,commercial:200},m:{c:{pop:500}},quick55:{selected:{name:'Интенсивный',normPop:997,commercial:2907}}};let q=P.base({opt:{name:'Учебный',region:'tver'}},z,[{label:'Детские сады',need:44}]);a.equal(q.normPop,997);a.equal(q.commercial,2907);a.equal(q.doo,44);
+z.quick55={eligible:true,selected:null};q=P.base({},z,[]);a.equal(q.land,null);a.equal(q.normPop,null);a.equal(q.commercial,null);
+console.log('PASS program76: 24 controls; separate external places, unknowns, source gates, land balance, jobs and cost.');

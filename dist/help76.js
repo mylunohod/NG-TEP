@@ -59,8 +59,8 @@ function explanation(s,id,d=deps()){
   case 'social':rows=[v('Детский сад · потребность',concept?q?.doo:c.doo,'мест'),v('Школа · потребность',concept?q?.school:c.school,'мест'),v('Детский сад · по введённым ТЭП',concept?null:r.doo,'мест'),v('Школа · по введённым ТЭП',concept?null:r.school,'мест'),['Расположение и доступность','На ЗУ, вне ЗУ и свободные места подтверждаются отдельно.']];break;
   case 'balance': {const b=balanceModel(s,d);rows=[v('Площадь ЗУ',b.land,'м²'),v('Остаток известных площадей',b.remaining,'м²')];source=b.source;break;}
   case 'power':case 'water':case 'sewer':case 'heat':case 'rain':case 'fire':case 'gas':case 'comms':case 'network':{
-   if(typeof root.Decision35?.models==='function'){
-    const z=root.Decision35.models(s).current,key=id==='comms'?'tel':id;
+   if(typeof root.Decision35?.model==='function'){
+    const z=root.Decision35.model(clone(s)),key=id==='comms'?'tel':id;
     const g=z.systems?.find(x=>x.k===key);
     if(g){
      rows=[v('Расчёт на вводе / часть',g.estimate,g.calcUnit),v('Запрос',g.requested,g.unit),v('Лимит ТУ',g.limit,g.unit),v('Сопоставимый резерв',g.delta,g.unit),['Статус',g.status54||'Не проверено']];

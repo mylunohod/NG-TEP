@@ -105,13 +105,14 @@ def main():
             assert "18000" in re.sub(r"\s+", "", page.locator(".geo76-stats").inner_text())
             assert not page.locator("#geo76-dxf").is_disabled()
             # Area mismatch remains visible and blocks both geometry exports.
-            file2.write_text(sample_xml("69:99:9999999:102", 80, 12000), encoding="utf-8")
-            page.locator("#geo76-files").set_input_files([file1, file2])
-            page.wait_for_function("document.querySelector('#geo76-xmlInfo').textContent.includes('69:99:9999999:102')")
+            conflict_file = Path(tmp) / "conflict.xml"
+            conflict_file.write_text(sample_xml("69:99:9999999:103", 80, 12000), encoding="utf-8")
+            page.locator("#geo76-files").set_input_files([file1, conflict_file])
+            page.wait_for_function("document.querySelector('#geo76-xmlInfo').textContent.includes('69:99:9999999:103') && document.querySelector('#geo76-table').disabled")
             page.locator("#geo76-units").select_option("m")
             page.locator("#geo76-axis").select_option("yx")
             page.locator("#geo76-run").click()
-            assert "Экспорт геометрии заблокирован" in page.locator("#geo76-result").inner_text()
+            assert "Экспорт геометрии заблокирован" in page.locator("#geo76-result").inner_text(), (page.locator("#geo76-status").inner_text(), page.locator("#geo76-result").inner_text())
             assert page.locator("#geo76-dxf").is_disabled()
             assert page.evaluate("JSON.stringify(state)") == before
             page.locator("#geo76-clear").click()

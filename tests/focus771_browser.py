@@ -64,7 +64,7 @@ def main():
    p.locator('#area27').fill('12000')
    assert p.locator('#focus77Field-area [data-focus77-status=yellow]').count()==1
    assert p.evaluate('JSON.stringify(state)')==snap
-   assert p.locator('#form27 details summary').first.is_visible()
+   assert p.locator('#form27 summary').filter(has_text='Дополнительно · зоны').is_visible()
    # Full mode and GIP are both reachable without mutating project.
    p.evaluate('Studio.go("home")')
    p.locator('button[data-act=pro]').first.click()

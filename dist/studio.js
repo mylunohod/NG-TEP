@@ -404,9 +404,9 @@ function click(e){
  if(k==='cancel')go('home');
  if(k==='docs')commit(true);
  if(k==='tu'){try{const next=JSON.parse(JSON.stringify(state));patchTU(next);state.gip.normative.limits=next.gip.normative.limits;render();storeCurrent();paint()}catch(e){alert(e.message)}}
- if(k==='d35pdf')return window.Studio.paper(Decision35.printable(Decision35.models(state)),'@page{size:A4 portrait;margin:15mm}');
+ if(k==='d35pdf')return window.Studio.paper(Decision35.printable(Decision35.models(state)),'@page{size:auto;margin:12mm 0}');
  if(k==='d35book')return A.download(NGExcel.write(Decision35.excel(Decision35.models(state))),'Инженерный_' + NGRelease.version + '.xlsx');
- if(k==='review34pdf'){$('pageStyle27').textContent='@page{size:A4 portrait;margin:15mm}';return paper(Review34UI.print(state,C.snapshot(state)))}
+ if(k==='review34pdf'){$('pageStyle27').textContent='@page{size:auto;margin:12mm 0}';return paper(Review34UI.print(state,C.snapshot(state)))}
  if(k==='one'||k==='long'){const small=k==='one';$('pageStyle27').textContent=PrintLayout67.pageCSS;paper(brief(C.snapshot(state),!small))}
  if(k==='portpdf')paper('<h1>Сравнение ЖК</h1>'+table(records));
  if(k==='portxlsx')A.download(NGExcel.write({'Сравнение ЖК':records}),'Сравнение_ЖК.xlsx');

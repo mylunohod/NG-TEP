@@ -142,7 +142,7 @@ function plot({app,paper,m}){
    if(k==='delete'){if(confirm('Удалить эту запись из матрицы?')){ensure().sources.splice(+v,1);refresh()}return}
    if(k==='area'){if(geo.g&&!(d.land>0)&&confirm('Записать площадь по карте как исходную, без подтверждения по ЕГРН?')){state.shared.land=Math.round(geo.g.land*100)/100;refresh()}return}
    if(k==='xls'){AuditUI.download(NGExcel.write({...sheets(s,m)}),'Проверка участка '+NGRelease.version+'.xlsx');return}
-   if(k==='pdf'){$('pageStyle27').textContent='@page{size:A4 portrait;margin:15mm}';paper(print(s,m));return}
+   if(k==='pdf'){$('pageStyle27').textContent='@page{size:auto;margin:12mm 0}';paper(print(s,m));return}
    if(k==='tep'){state.gip.normative.quick.passportMode='tep';storeCurrent();RSOUI.jump();return}
    if(k==='case'){
     if(d.hasTEP&&!d.concept&&!confirm('Посмотреть нагрузки по выбранной концепции вместо проектного ТЭП? ТЭП домов не изменятся.'))return;

@@ -47,6 +47,21 @@ jobs:
           find dist -maxdepth 1 -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
           for test in *-tests.cjs; do node "$test"; done
 
+      - name: Render and verify A4 / A3 PDFs in Chromium
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/ng-pdf-check"
+          source "$RUNNER_TEMP/ng-pdf-check/bin/activate"
+          pip install "playwright==1.56.0" "PyMuPDF==1.26.6"
+          if command -v google-chrome >/dev/null; then
+            export CHROME_EXECUTABLE="$(command -v google-chrome)"
+          else
+            python -m playwright install --with-deps chromium
+          fi
+          python tests/print_pdf_browser.py
+
       - name: Sign in to GHCR using the job token
         shell: bash
         env:

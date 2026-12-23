@@ -1,7 +1,6 @@
-/* A4 print contract. The screen layout is intentionally unaffected.
-   Relative layout + a physical maximum (not fixed width) keep content inside A4
-   even when the browser's print viewport reports a wider paper size. */
-@page { size: A4 portrait; margin: 15mm; }
+/* Respect paper size selected in the print dialog. Horizontal padding protects
+   printers that override CSS page margins, and follows the sheet width. */
+@page { size: auto; margin: 12mm 0; }
 @media print {
  html, body, body.studio27 {
   display:block!important; width:auto!important; min-width:0!important; max-width:100%!important;
@@ -14,8 +13,8 @@
  #printReport {
   display:block!important; position:static!important; float:none!important;
   box-sizing:border-box!important; width:100%!important; min-width:0!important;
-  max-width:180mm!important; height:auto!important; max-height:none!important;
-  margin:0!important; padding:0 2mm!important; border:0!important;
+  max-width:none!important; height:auto!important; max-height:none!important;
+  margin:0 auto!important; padding:3mm 12mm!important; border:0!important;
   overflow:visible!important; transform:none!important; zoom:1!important;
   overflow-wrap:anywhere!important; word-break:normal; background:#fff!important;
   color:#17273b!important; font:9.5pt/1.26 var(--ng-font);
@@ -108,4 +107,17 @@
   font-size:8pt!important; line-height:1.25!important;
   break-inside:avoid; page-break-inside:avoid; color:#34495e!important;
  }
+}
+
+/* Large sheets should use their extra width and remain readable. */
+@media print and (min-width: 240mm) {
+ #printReport {font-size:12pt!important;line-height:1.28!important;}
+ #printReport .p64, #printReport .r65appendix {font-size:12pt!important;line-height:1.28!important;}
+ #printReport table, #printReport .p64 table, #printReport .r65appendix table {font-size:11pt!important;line-height:1.25!important;}
+ #printReport :is(td,th) {padding:4pt 5pt!important;}
+ #printReport h1, #printReport .p64 h1, #printReport .r65appendix h1 {font-size:20pt!important;}
+ #printReport h2, #printReport .p64 h2 {font-size:15pt!important;margin:9pt 0 4pt!important;}
+ #printReport h3, #printReport .r65appendix h3 {font-size:13pt!important;}
+ #printReport .p64 .p64name, #printReport header strong {font-size:12pt!important;}
+ #printReport .p64 .p64note, #printReport .p64 small, #printReport .p64 footer {font-size:10pt!important;}
 }

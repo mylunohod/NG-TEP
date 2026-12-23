@@ -1,7 +1,7 @@
 /* Read-only preparation of the isolated print DOM: one page contract, safe column percentages. */
 (function(root){
 'use strict';
-const pageCSS='@page{size:A4 portrait;margin:15mm}';
+const pageCSS='@page{size:auto;margin:12mm 0}';
 function normalizeWidths(widths){
  const values=widths.map(v=>typeof v==='string'&&/^\s*\d+(?:\.\d+)?%\s*$/.test(v)?Number(v.trim().slice(0,-1)):typeof v==='number'&&Number.isFinite(v)&&v>0?v:null);
  const count=values.length;if(!count)return [];

@@ -434,7 +434,7 @@ document.addEventListener('click',e=>{
   if(k==='package'||k==='book'||k==='pdf'){
    const v=models(state),fn=state.opt.name.replace(/[^а-яА-ЯёЁa-zA-Z0-9 _.-]/g,'').slice(0,55)||'Участок';
    if(k!=='pdf')A.download(NGExcel.write(excel(v)),fn+' · инженерный ' + NGRelease.version + '.xlsx');
-   if(k!=='book')Studio.paper(printable(v),'@page{size:A4 portrait;margin:15mm}');
+   if(k!=='book')Studio.paper(printable(v),'@page{size:auto;margin:12mm 0}');
   }
   if(k==='copy42'){
    const v=models(state),z=v.current,q=z.quick55?.selected,name=v.list.find(r=>r.current)?.name||docName(state),text=q?exec42.digest({...z,t:{...z.t,sales:q.area,apartments:q.q}},name+' · '+q.name+' (условная оценка)'):exec42.digest(z,name);

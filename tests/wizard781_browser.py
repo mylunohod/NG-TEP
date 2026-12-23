@@ -16,6 +16,7 @@ def main():
    browser=pw.chromium.launch(**op);p=browser.new_page(viewport={'width':1476,'height':942})
    errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('dialog',lambda d:d.accept())
    p.goto(f'http://127.0.0.1:{srv.server_port}/');p.wait_for_function('window.Studio && window.Focus77')
+   p.evaluate("Studio.setWorkView('legacy')")
    p.evaluate('Studio.go("home")')
    p.locator('#focus77Root [data-focus77-mode=short]').click()
    p.locator('#ng27 button[data-act=new]').first.click()

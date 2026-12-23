@@ -46,6 +46,7 @@ def main():
      c=b.new_context(ignore_https_errors=True,http_credentials={'username':USER,'password':PASSWORD},viewport={'width':1500,'height':1000})
      p=c.new_page();p.on('dialog',lambda d:d.accept())
      p.goto(cfg.origin+'/');wait_for(p,'window.Studio && window.Server77')
+     p.evaluate("Studio.setWorkView('legacy')")
      p.evaluate('Studio.go("wizard")');p.locator('#area27').fill(str(area));p.locator('#form27 button[type=submit]').click()
      p.locator('button[data-act=pro]').first.click();return c,p
     def open_panel(p):

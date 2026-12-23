@@ -75,6 +75,7 @@ def main():
             page.on("dialog", lambda d: d.accept())
             page.goto(f"http://127.0.0.1:{server.server_port}/")
             page.wait_for_function("window.Studio && window.Role69 && window.Help76")
+            page.evaluate("Studio.setWorkView('legacy')")
             page.evaluate("Studio.go('wizard')")
             page.locator("#area27").fill("12000")
             page.locator("#name27").fill("Новый ЖК · контроль выравнивания с длинным названием")

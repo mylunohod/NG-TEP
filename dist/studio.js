@@ -19,6 +19,7 @@ const top=document.createElement('div');top.id='ng27';$('auditNav').before(top);
 const app=document.createElement('div');app.id='page27';document.querySelector('main').before(app);
 document.body.classList.add('studio27');
 let mode=false,page='home',wizard='A',freshStart=false,restore=null,records=[],printHTML='',prior=null;
+let work79Legacy=false,work79Draft=null;
 const reg=()=>Object.entries(R.profiles).map(([k,v])=>[k,v.region+' · '+v.city]);
 const table=rows=>'<div class="scroll"><table>'+rows.map((r,i)=>'<tr>'+r.map(v=>i?'<td>'+H(typeof v==='number'?N(v,Number.isInteger(v)?0:2):v??'—')+'</td>':'<th>'+H(v)+'</th>').join('')+'</tr>').join('')+'</table></div>';
 const box=(title,body)=>'<section class="box27"><h2>'+title+'</h2>'+body+'</section>', grid=s=>'<div class="grid27">'+s+'</div>';
@@ -37,7 +38,7 @@ function basis51(){
  const q=state.planning?.optimization49,ref=q?.settings,land=state.shared?.land;
  const id=state.gip?.land?.cad||state.planning?.site?.cad;
  let d;try{d=PlanningEngine.study(state)}catch(e){d=null}
- info.hidden=page==='wizard'||!q&&!id&&!land&&!d?.hasTEP&&!state.rso32;
+ info.hidden=page==='wizard'||!!work79Draft||!q&&!id&&!land&&!d?.hasTEP&&!state.rso32;
  info.className=q?'scenario51 context62':'context62';
  const source=[q?'ТЭП и ТУ требуют подтверждения':id||land?'Исходные данные проекта':'Исходные данные уточняются',id||'ЗУ не указан',land?String(land)+' м²':null,state.opt?.stage==='dpt'?'ДПТ':'ПД',q&&ref?.doc51?[ref.doc51,ref.date51,ref.zone51,ref.expert51].filter(Boolean).join(' · '):null,q?.basis51?.applied?'Карта сохранена для повторной сверки':null].filter(Boolean).join(' / ');
  const scenario=Context62.scenario(state,d);
@@ -49,7 +50,7 @@ function navigation(){
  const visible=opts.filter(([k])=>k!=='electric').slice(0,3);if(group&&!visible.some(([k])=>k===page)&&page!=='electric'){const match=opts.find(([k])=>k===page);if(match)visible.push(match)}
  const more=opts.filter(([k])=>!visible.some(([a])=>a===k));
  const sub=page==='home'&&!mode?'':visible.map(([k,t])=>B(act61(k),H(t),k===page?'active27':'')).join('')+(more.length?'<label class="nav61more"><span class="sr61">Все страницы раздела</span><select id="nav61more" aria-label="Все страницы раздела"><option value="">Другие задачи раздела</option>'+more.map(([k,t])=>'<option value="'+H(act61(k))+'" '+(k===page?'selected':'')+'>'+H(t)+'</option>').join('')+'</select></label>':'');
- top.innerHTML='<div class="bar27"><div class="brand27">'+document.querySelector('header img').outerHTML+'<div class="nav61brand"><strong>Оценка ЖК <small>'+NGRelease.version+'</small></strong><span class="alpha63" aria-label="Альфа-версия программы, предварительное тестирование">АЛЬФА-ВЕРСИЯ</span></div></div><div class="nav61project"><small>Текущий проект</small><b title="'+H(state.opt.name)+'">'+H(state.opt.name)+'</b></div><div class="switch27" role="group" aria-label="Режим работы">'+B('boss','Руководитель',!mode?'on':'')+B('pro','Инженер / ГИП',mode?'on':'')+'</div><div class="nav61actions">'+(mode?B('go-home','Рабочий стол',page==='home'?'on61':''):'')+B('go-registry','Реестр ЖК')+B(page==='wizard'?'go-home':'new',page==='wizard'?'Текущий проект':'Новый проект','primary')+'</div></div><div class="tabs27" aria-label="Рабочие разделы">'+tabs.map(g=>B(g.main,g.title,g===group?'sel':'')).join('')+'</div><div class="sub27"><div class="subNav27">'+(sub||'<span class="nav61crumb">'+H(pageName61(page))+'</span>')+'</div><div class="quick27"><span class="projectName27" title="'+H(state.opt.name)+'">'+H(state.opt.name)+'</span><div class="export27">'+(mode?B('d35book','Excel ↓')+B('go-reports','Отчёты ↗'):'')+'</div></div></div>';
+ top.innerHTML='<div class="bar27"><div class="brand27">'+document.querySelector('header img').outerHTML+'<div class="nav61brand"><strong>Оценка ЖК <small>'+NGRelease.version+'</small></strong><span class="alpha63" aria-label="Альфа-версия программы, предварительное тестирование">АЛЬФА-ВЕРСИЯ</span></div></div><div class="nav61project"><small>'+(work79Draft?'Новый проект · черновик':'Текущий проект')+'</small><b title="'+H(work79Draft?'Предыдущий проект не изменён':state.opt.name)+'">'+H(work79Draft?'Предыдущий проект не изменён':state.opt.name)+'</b></div><div class="switch27" role="group" aria-label="Режим работы">'+B('boss','Руководитель',!mode?'on':'')+B('pro','Инженер / ГИП',mode?'on':'')+'</div><div class="nav61actions">'+(mode?B('go-home','Рабочий стол',page==='home'?'on61':''):'')+B('go-registry','Реестр ЖК')+B(page==='wizard'?'go-home':'new',page==='wizard'?'Текущий проект':'Новый проект','primary')+'</div></div><div class="tabs27" aria-label="Рабочие разделы">'+tabs.map(g=>B(g.main,g.title,g===group?'sel':'')).join('')+'</div><div class="sub27"><div class="subNav27">'+(sub||'<span class="nav61crumb">'+H(pageName61(page))+'</span>')+'</div><div class="quick27"><span class="projectName27" title="'+H(state.opt.name)+'">'+H(state.opt.name)+'</span><div class="export27">'+(mode?B('d35book','Excel ↓')+B('go-reports','Отчёты ↗'):'')+'</div></div></div>';
  basis51();
  top.querySelectorAll('.switch27 button').forEach(button=>button.setAttribute('aria-pressed',String(button.classList.contains('on'))));
  top.querySelectorAll('.tabs27 button').forEach(b=>{if(b.classList.contains('sel'))b.setAttribute('aria-current','page')});
@@ -68,14 +69,14 @@ function intake781(target,open=false){
  Intake781.mount(host,{read:()=>state,go,openTep:()=>{mode=true;go('reports')}});
 }
 function route(k){
- removeIntake781();mode=Role69.roleFor(mode,k);page=k;app.innerHTML='';document.body.classList.remove('own27');navigation();
+ work79Draft=null;removeIntake781();mode=Role69.roleFor(mode,k);page=k;app.innerHTML='';document.body.classList.remove('own27');navigation();
  if(k==='compare')P.render();
  if(k==='norms')sources();
  if(mode&&window.Engineer61)queueMicrotask(()=>{if(page!==k)return;const host=document.querySelector('[data-module="'+k+'"]');if(host)Engineer61.enhance(host,k,state)});
  if(k==='gipland')queueMicrotask(()=>{if(page===k)intake781(document.querySelector('[data-module="gipland"]'),true)});
 }
 function go(k){
- if(!Role69.known(k))return;mode=Role69.roleFor(mode,k);
+ if(!Role69.known(k))return;if(k!=='home')work79Draft=null;mode=Role69.roleFor(mode,k);
  if(!Role69.ownPage(k)){A.go(k);return}
  page=k;document.body.classList.add('own27');navigation();paint();window.scrollTo(0,0)
 }
@@ -128,6 +129,49 @@ function patchTU(s){for(const [k] of tus)s.gip.normative.limits[k]=value('tu'+k)
 function replace(s){
  if(hasCurrent()&&!confirm('Открыть проект вместо текущего? Предыдущий можно вернуть до перезагрузки или следующей замены. Важный вариант сохраните в реестре.'))return false;
  prior=state;state=s;window.Focus77?.resetRoute?.();return true
+}
+// Single-entry 0.79. New project creation is explicit, never copies a previous site's
+// evidence/engineering data, and uses the same Core27 synchronization as the wizard.
+function setWorkView(kind){
+ if(kind!=='legacy'&&kind!=='main')return;
+ work79Legacy=kind==='legacy';work79Draft=null;
+ if(work79Legacy&&!hasCurrent()){freshStart=true;wizard='A';go('wizard');return;}
+ go('home')
+}
+function openWorkDraft(){work79Legacy=false;work79Draft=initial();go('home')}
+function quickStart79(payload={}){
+ if(recoveryBlocked)throw Error('Предыдущая запись защищена от перезаписи. Сохраните резервную копию и восстановите проект.');
+ const areaRaw=String(payload.area??'').trim().replace(',','.');
+ const documents=payload.documents===true;
+ if(!areaRaw&&!documents)throw Error('Введите площадь участка или выберите создание по документам.');
+ if(areaRaw&&!/^\d+(?:\.\d+)?$/.test(areaRaw))throw Error('Укажите положительную площадь участка, м².');
+ const area=areaRaw?Number(areaRaw):'';
+ if(areaRaw&&(!Number.isFinite(area)||area<.01||area>1e10))throw Error('Укажите площадь участка от 0,01 м² до 10 млрд м².');
+ const region=String(payload.region??'');if(!Object.hasOwn(R.profiles,region))throw Error('Выберите регион из списка.');
+ const cad=String(payload.cad??'').trim();
+ if(cad&&!/^\d{2}:\d{2}:\d{1,12}:\d{1,12}$/.test(cad))throw Error('Проверьте кадастровый номер (один участок).');
+ const draft=initial();draft.opt.region=region;draft.opt.name=String(payload.name??'').trim().slice(0,140)||'Новый ЖК';
+ Object.assign(draft.opt,{reduction:'none',vMode:'ordinary',sarMode:'noDpt',nnMode:'ordinary',ev:'no'});
+ draft.shared.land=area;draft.stage27='A';delete draft.link27;draft.linkLand27=true;
+ draft.planning??={};draft.planning.site={cad,zone:'',vri:''};draft.gip??={};draft.gip.land??={};
+ if(cad)draft.gip.land.cad=cad;
+ const next=A.normalize(NGSnapshot.validate(draft));
+ if(!replace(next))throw Error('Создание отменено. Текущий проект не изменён.');
+ freshStart=false;work79Draft=null;work79Legacy=false;wizard='A';
+ C.sync(state);render();storeCurrent();go(documents?'gipland':'home')
+}
+function mountWork79(){
+ // Previewing a new project is read-only. Files cannot be attached to a previous project.
+ const pending=!!work79Draft;
+ wizard=state.stage27||'A';freshStart=false;app.innerHTML='';
+ const host=document.createElement('div');host.id='work79Host';app.append(host);
+ Work79.mount(host,{read:()=>work79Draft||state,mode,draft:pending,isDraft:pending,go,
+  quickStart:quickStart79,showLegacy:()=>setWorkView('legacy'),cancelDraft:()=>{work79Draft=null;go('home')},
+  edit:()=>{work79Draft=null;freshStart=false;wizard=state.stage27||(PlanningEngine.study(state).hasTEP?'B':'A');if(wizard!=='A')mode=true;go('wizard')},
+  newProject:()=>{work79Draft=null;freshStart=true;wizard='A';go('wizard')},
+  openTep:()=>{mode=true;go('reports')},
+  selectCase:index=>{if(work79Draft||!Number.isInteger(index)||index<0||index>2)return;try{Quick55.choose(state,index);render();storeCurrent();paint()}catch(e){alert(e.message||'Вариант недоступен. Проверьте исходные данные.')}},
+  attachIntake:pending?undefined:el=>Intake781.mount(el,{read:()=>state,go,openTep:()=>{mode=true;go('reports')}})});
 }
 function commit(docs){
  try{
@@ -312,7 +356,7 @@ function saveReadiness53(next,expected){
  state.ready53=next;try{NGSnapshot.validate(state);storeCurrent();const saved=JSON.parse(localStorage.getItem('demo0671-ng-local-v37-current')||'null');if(JSON.stringify(saved?.ready53)!==JSON.stringify(next))throw Error('Не удалось записать отметку. Сохраните резервную копию и проверьте хранилище.')}
  catch(e){if(before===undefined)delete state.ready53;else state.ready53=before;throw e}
 }
-function paint(){removeIntake781();paintContent();if(page==='home'&&!mode&&window.Economy75)app.insertAdjacentHTML('beforeend',Economy75.compact(state));if(page==='home'&&!mode&&window.Econ77){const compact=Econ77.compact(state);if(compact)app.insertAdjacentHTML('beforeend',compact)}if(page==='ready53'&&mode){if(window.Integrity65)app.insertAdjacentHTML('beforeend',Integrity65.view(state,{compact:false}));if(window.Provenance65)app.insertAdjacentHTML('beforeend',Provenance65.view(state));if(window.Kit64)app.insertAdjacentHTML('beforeend',Kit64.view(state));if(window.Quality77){app.insertAdjacentHTML('beforeend','<div id="quality77Host"></div>');Quality77.mount($('quality77Host'),{read:()=>state,navigate:go})}}if(mode&&window.Engineer61&&page!=='home')Engineer61.enhance(app,page,state);if(window.Help76)Help76.mount({nav:top,host:app,read:()=>state,go,page,mode,content:true});if(mode&&page==='plot'&&window.Program76){const z=Decision35.models(state).current;Program76.mount(app,state,z,Passport64.amenityRows(state,z))}if(window.Focus77){if(page==='home')Focus77.mount(app,{read:()=>state,mode});else if(page==='wizard')Focus77.decorateWizard(app,{read:()=>state,mode})}if(page==='home'||page==='reports'||page==='wizard'&&!freshStart)intake781(app,false)}
+function paint(){removeIntake781();if(page==='home'&&!work79Legacy&&window.Work79){mountWork79();if(window.Help76)Help76.mount({nav:top,host:app,read:()=>state,go,page,mode,content:false});return}paintContent();if(page==='home'&&!mode&&window.Economy75)app.insertAdjacentHTML('beforeend',Economy75.compact(state));if(page==='home'&&!mode&&window.Econ77){const compact=Econ77.compact(state);if(compact)app.insertAdjacentHTML('beforeend',compact)}if(page==='ready53'&&mode){if(window.Integrity65)app.insertAdjacentHTML('beforeend',Integrity65.view(state,{compact:false}));if(window.Provenance65)app.insertAdjacentHTML('beforeend',Provenance65.view(state));if(window.Kit64)app.insertAdjacentHTML('beforeend',Kit64.view(state));if(window.Quality77){app.insertAdjacentHTML('beforeend','<div id="quality77Host"></div>');Quality77.mount($('quality77Host'),{read:()=>state,navigate:go})}}if(mode&&window.Engineer61&&page!=='home')Engineer61.enhance(app,page,state);if(window.Help76)Help76.mount({nav:top,host:app,read:()=>state,go,page,mode,content:true});if(mode&&page==='plot'&&window.Program76){const z=Decision35.models(state).current;Program76.mount(app,state,z,Passport64.amenityRows(state,z))}if(window.Focus77){if(page==='home')Focus77.mount(app,{read:()=>state,mode});else if(page==='wizard')Focus77.decorateWizard(app,{read:()=>state,mode})}if(page==='home'||page==='reports'||page==='wizard'&&!freshStart)intake781(app,false);if(page==='home'&&window.Work79){const b=document.createElement('button');b.type='button';b.dataset.work79Main='1';b.dataset.act='work79-main';b.className='w79back';b.textContent='Основная оценка участка';app.prepend(b)}}
 function paintContent(){
  if(page==='ready53'){if(!mode){Ready69.open({app,read:()=>state});if(window.Workflow71)app.insertAdjacentHTML('beforeend',Workflow71.view(state,{mode:'manager'}));return;}return Readiness53UI.open({app,go,read:()=>state,save:saveReadiness53,download:A.download});}
  if(page==='history50')return History50UI.open({app,download:A.download,read:()=>state,restore:historyRestore,hasPrevious:()=>!!prior,manager:!mode});
@@ -377,18 +421,18 @@ function click(e){
  }
  if(k==='go-wizard'){freshStart=false;wizard=state.stage27||(PlanningEngine.study(state).hasTEP?'B':'A');return go('wizard')}
  if(k==='w64-input'||k==='w64-concept'){go('eng');const target=$(k==='w64-input'?'input60form':'concept63Settings');if(target){if(target.tagName==='DETAILS')target.open=true;for(let el=target;el&&el!==app;el=el.parentElement){if(el.tagName==='DETAILS')el.open=true}target.scrollIntoView({block:'start'});}return;}
- if(k==='wizard64'){if(!$('wizard64'))go('home');const target=$('wizard64');if(target){for(let el=target;el&&el!==app;el=el.parentElement){if(el.tagName==='DETAILS')el.open=true}target.querySelectorAll('details').forEach(e=>{e.open=true});target.scrollIntoView({block:'start'});}return;}
+ if(k==='wizard64'){work79Legacy=true;if(!$('wizard64'))go('home');const target=$('wizard64');if(target){for(let el=target;el&&el!==app;el=el.parentElement){if(el.tagName==='DETAILS')el.open=true}target.querySelectorAll('details').forEach(e=>{e.open=true});target.scrollIntoView({block:'start'});}return;}
  if(k==='report65'||k==='report65gip'){if(window.Report65){const v=Decision35.models(state);return window.Studio.paper(Report65.html(state,v.current,{detail:k==='report65gip'}),Report65.css)}return;}
  if(k==='provenance65'){if(!$('provenance65'))go('reports');const e=$('provenance65');if(e){if(e.tagName==='DETAILS')e.open=true;for(let p=e;p&&p!==app;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true}e.scrollIntoView({block:'start'})}return;}
  if(k==='passport64'){if(window.Passport64)return (()=>{const v=Decision35.models(state);return window.Studio.paper(Passport64.html(state,v.current),Passport64.css)})();return;}
  if(k==='input61'){const target=$('input60');if(!target)return go('eng');for(let el=target;el&&el!==app;el=el.parentElement){if(el.tagName==='DETAILS')el.open=true}const form=target.querySelector('form');if(form?.parentElement?.tagName==='DETAILS')form.parentElement.open=true;target.scrollIntoView({block:'start'});return;}
  if(k==='w71-task'){
   if(!window.Workflow71)return;
-  Workflow71.goTask(state,t.dataset.task71,{go:page=>{mode=true;go(page)},network:(key,step,index)=>{mode=true;return RSOUI.jump(key,step,index)},document,onError:msg=>{const out=$('w71msg');if(out)out.textContent=msg;else alert(msg)}});return;
+  Workflow71.goTask(state,t.dataset.task71,{go:page=>{mode=true;if(page==='home')work79Legacy=true;go(page)},network:(key,step,index)=>{mode=true;return RSOUI.jump(key,step,index)},document,onError:msg=>{const out=$('w71msg');if(out)out.textContent=msg;else alert(msg)}});return;
  }
- if(k==='norm72-edit'){mode=true;go('home');const item=$('norm72');if(item){item.open=true;item.scrollIntoView({block:'start'})}return}
+ if(k==='norm72-edit'){mode=true;work79Legacy=true;go('home');const item=$('norm72');if(item){item.open=true;item.scrollIntoView({block:'start'})}return}
  if(k==='norm72-clear'){if(!mode||!confirm('Удалить нормативный профиль участка?'))return;state=Norm72.clear(state);render();storeCurrent();paint();return}
- if(k==='lock71-edit'){mode=true;go('home');$('lock71')?.scrollIntoView({block:'start'});return}
+ if(k==='lock71-edit'){mode=true;work79Legacy=true;go('home');$('lock71')?.scrollIntoView({block:'start'});return}
  if(k==='lock71-clear'){if(!mode||!confirm('Снять фиксацию исходных параметров?'))return;state=Locks71.clear(state);render();storeCurrent();paint();return}
  if(k.startsWith('pro-go-')){
   const target=k.slice(7)==='rso'?'gipeng':k.slice(7);
@@ -407,6 +451,8 @@ function click(e){
    }
    go(mode?page:Role69.bossPage(page));return}
 
+ if(k==='work79-main'){setWorkView('main');return}
+ if(k==='new'&&!work79Legacy&&window.Work79){openWorkDraft();return}
  if(k==='new'||k==='edit'){
  if(k==='edit'&&state.opt.scope==='separate')return go('calc');
  if(k==='new'&&page==='wizard'&&freshStart)return;
@@ -429,13 +475,13 @@ function click(e){
 top.onclick=app.onclick=click;
 document.querySelector('main').addEventListener('click',e=>{if(e.target.closest('[data-engineer61] button[data-act],button[data-act^="pro-go-"]'))click(e)});
 $('potential24').addEventListener('change',()=>{if(page==='compare')deviations()});
-window.Studio={route,go,isEngineer:()=>mode,ownPage:Role69.ownPage,basis,refreshContour:refreshContour62,sync:()=>{C.sync(state);basis51()},sheets,brief,read,deviations,paper:(html,css='')=>{style.textContent=PrintLayout67.css(css);paper(html)}};
+window.Studio={route,go,setWorkView,isEngineer:()=>mode,ownPage:Role69.ownPage,basis,refreshContour:refreshContour62,sync:()=>{C.sync(state);basis51()},sheets,brief,read,deviations,paper:(html,css='')=>{style.textContent=PrintLayout67.css(css);paper(html)}};
  const previous=P.render;P.render=()=>{previous();deviations()};
  const refresh=P.refresh;P.refresh=()=>{refresh();deviations()};
  
 $('potential24').addEventListener('change',e=>{if(e.target.dataset.pot==='base'&&e.target.dataset.key==='land'){state.linkLand27=false;storeCurrent()}},true);
  $('bridge26').addEventListener('click',()=>{if(page==='compare')deviations()});
  $('reset').onclick=()=>goNew();
- function goNew(){freshStart=true;wizard='A';go('wizard')}
- if(hasCurrent())go('home');else goNew();
+ function goNew(){if(!work79Legacy&&window.Work79){openWorkDraft();return}freshStart=true;wizard='A';go('wizard')}
+ if(window.Work79)go('home');else if(hasCurrent())go('home');else goNew();
 })();

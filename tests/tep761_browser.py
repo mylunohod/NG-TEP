@@ -16,6 +16,7 @@ def main():
    b=pw.chromium.launch(**opts);p=b.new_page(viewport={'width':1500,'height':1000})
    p.on('dialog',lambda d:d.accept())
    p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Studio && window.Tep761')
+   p.evaluate("Studio.setWorkView('legacy')")
    p.evaluate('Studio.go("wizard")');p.locator('#area27').fill('8000');p.locator('#form27 button[type=submit]').click()
    p.evaluate('Studio.go("reports")');assert p.locator('#tep761').count()==0
    p.locator('button[data-act=pro]').first.click();p.evaluate('Studio.go("reports")')

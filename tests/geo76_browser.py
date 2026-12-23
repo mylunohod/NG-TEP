@@ -47,6 +47,7 @@ def main():
             page = browser.new_page(viewport={"width": 1500, "height": 900}, accept_downloads=True)
             page.goto(f"http://127.0.0.1:{server.server_port}/")
             page.wait_for_function("window.Studio && window.Geo76")
+            page.evaluate("Studio.setWorkView('legacy')")
             page.evaluate("Studio.go('map30')")
             panel = page.locator("#geo76Panel")
             panel.wait_for(state="visible")

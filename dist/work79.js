@@ -1,0 +1,121 @@
+/* Dashboard projection of the existing read-only Work79Engine. No independent calculations or storage. */
+(function(root,factory){const api=factory(root);if(typeof module==='object')module.exports=api;else root.Work79=api})(globalThis,function(root){
+'use strict';
+const H=v=>String(v??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
+const labels=Object.freeze({red:'Нужно',yellow:'Предварительно',green:'Проверено'});
+const status=x=>Object.hasOwn(labels,x)?x:'yellow';
+const badge=x=>'<span class="w79status w79-'+status(x)+'" data-work79-status="'+status(x)+'"><i aria-hidden="true"></i>'+labels[status(x)]+'</span>';
+const dot=x=>'<span class="w79dot w79-'+status(x)+'" data-work79-status="'+status(x)+'" title="'+H(labels[status(x)])+'" aria-label="'+H(labels[status(x)])+'"></span>';
+const N=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+const finite=Number.isFinite;
+const value=(v,u='')=>v===null||v===undefined||v===''||typeof v==='number'&&!finite(v)?'—':H(typeof v==='number'?N.format(v):v)+(u?' '+H(u):'');
+const attr=(k,v)=>v===undefined||v===null||v===''?'':' '+k+'="'+H(v)+'"';
+const allowed=/^(?:go-[a-zA-Z0-9]+|pro-go-[a-zA-Z0-9]+|edit|new|norm72-edit|lock71-edit|w71-task|w64-input|w64-concept|q55case[012]|passport64|report65gip|one)$/;
+function action(a,label,cls='w79link',id=''){
+ const k=typeof a==='string'?a:a?.action;
+ if(typeof k!=='string'||!allowed.test(k))return '';
+ return '<button type="button" class="'+H(cls)+'" data-act="'+H(k)+'"'+attr('id',id)+attr('data-task71',a?.task71)+attr('data-pro-net',a?.proNet)+'>'+H(label||a?.actionLabel||'Уточнить')+'</button>';
+}
+const units=['м²','м³','кВт','м³/сут','чел.','м/м','мест','шт.','эт.','%','м²/м²'];
+function metric(r,extra=''){
+ const x=r?.value,u=r?.unit||'',compact=finite(x)&&(String(N.format(x))+' '+u).length<=13;
+ return '<div class="w79metric" data-work79-metric="'+H(r?.id||'')+'"><dt>'+H(r?.label||'Показатель')+'</dt><dd data-work79-value><span class="'+(compact?'w79number':'')+'">'+value(x,u)+'</span>'+(r?.status==='red'||r?.status==='green'?dot(r.status):'')+'</dd>'+extra+'</div>';
+}
+const netTitles={power:'Электроснабжение',water:'Водоснабжение',sewer:'Бытовые стоки',heat:'Теплоснабжение',rain:'Ливневая канализация',fire:'Пожаротушение',gas:'Газоснабжение',tel:'Связь'};
+const metricIds=[['apartments','Квартиры'],['area','Площадь квартир'],['population','Жители'],['floors','Этажность'],['kz','Кз'],['limit:kz','Предел Кз'],['kpd','КПЗ'],['limit:kpd','Предел КПЗ'],['need:parking','Парковки · потребность'],['need:green','Озеленение · потребность'],['need:kids','Детские площадки'],['need:sport','Спортивные площадки'],['need:school','Школа · потребность'],['need:doo','ДОО · потребность']];
+function mapShape(g){
+ if(!g?.available||!Array.isArray(g.polys)||!g.polys.length)return '';
+ const polys=g.polys,points=polys.flat(2);
+ if(points.length<3||points.length>2200||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(finite)))return '';
+ const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ if(maxX<=minX||maxY<=minY)return '';
+ const scale=Math.min(292/(maxX-minX),148/(maxY-minY)),dx=(320-(maxX-minX)*scale)/2,dy=(176-(maxY-minY)*scale)/2;
+ const xy=p=>[(dx+(p[0]-minX)*scale).toFixed(2),(dy+(maxY-p[1])*scale).toFixed(2)].join(' ');
+ if(polys.some(poly=>!Array.isArray(poly)||poly.some(r=>!Array.isArray(r)||r.length<3)))return '';
+ return '<svg viewBox="0 0 320 176" role="img" aria-label="Схема проверенного контура участка"><defs><pattern id="w79MapGrid" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M18 0H0V18" fill="none" stroke="#e8e5e1" stroke-width=".7"/></pattern></defs><rect width="320" height="176" fill="url(#w79MapGrid)"/>'+polys.map(poly=>'<path d="'+poly.map(r=>'M '+r.map(xy).join(' L ')+' Z').join(' ')+'" fill="#e2ece4" fill-rule="evenodd" stroke="#34664c" stroke-width="1.7" stroke-linejoin="round"/>').join('')+'</svg>';
+}
+function issue(i,engineer=false){
+ return '<li data-work79-issue="'+H(i.id||'')+'"><div>'+dot(i.status)+'<b>'+H(i.label)+'</b>'+(i.detail?'<p>'+H(i.detail)+'</p>':'')+(engineer&&i.origin?'<small>'+H(i.origin)+'</small>':'')+'</div>'+action(i)+'</li>';
+}
+function scenario(s){
+ const available=s.available!==false&&!!s.action,selected=!!s.selected;
+ return '<article class="w79scenario'+(selected?' selected':'')+'" data-work79-scenario="'+H(s.id||'')+'" data-work79-selected="'+selected+'"><div><b>'+H(s.label)+'</b>'+(!available?dot('red'):selected?'<span class="w79chosen">Выбран</span>':dot(s.status))+'</div>'+
+ '<dl>'+((s.metrics||s.outputs||[]).slice(0,3).map(r=>'<div><dt>'+H(r.label)+'</dt><dd>'+value(r.value,r.unit)+'</dd></div>').join(''))+'</dl>'+
+ (!available?'<small>'+H(s.message||s.detail||'Нет допустимого варианта')+'</small>':selected?'':action(s,'Выбрать','w79case'))+'</article>';
+}
+function networkRow(r,k,engineer){
+ const label=netTitles[k]||r?.label||'Сеть',d=r?.calc??r?.demand,req=r?.request??r?.requested,tu=r?.limit??r?.tu,calcUnit=r?.calcUnit||r?.unit,requestUnit=r?.requestUnit||r?.requestedUnit||r?.tuUnit||r?.unit,tuUnit=r?.limitUnit||r?.tuUnit||r?.unit;
+ return '<tr data-work79-network="'+H(k)+'"><th scope="row"><span>'+H(label)+'</span>'+(r?.label&&r.label!==label?'<small>'+H(r.label)+'</small>':'')+(r?.scope?'<small>'+H(r.scope)+'</small>':'')+'</th><td data-label="Потребность" data-work79-demand>'+value(d,calcUnit)+'</td><td data-label="Запрос" data-work79-request>'+value(req,requestUnit)+'</td><td data-label="Лимит ТУ" data-work79-tu>'+value(tu,tuUnit)+'</td><td data-label="Статус">'+(r?.status?badge(r.status):'<small>—</small>')+(r?.na?'<small>Не требуется по основанию</small>':'')+((req!==null&&req!==undefined||tu!==null&&tu!==undefined)&&r?.comparable===false?'<small>Не сопоставлено</small>':'')+(r?.detail&&r.status==='red'?'<small>'+H(r.detail)+'</small>':'')+'</td>'+(engineer?'<td class="w79netDetails" data-label="Подробнее">'+action(r,'Расчёт →')+(r?.origin?'<details><summary>Источник</summary><p>'+H(r.origin)+'</p>'+H(r.detail||'')+'</details>':'')+'</td>':'')+'</tr>';
+}
+function quickMarkup(s,model,draft,cancel){
+ const region=s.opt?.region||'',area=model.plot?.area??'',cad=model.plot?.cad||'';
+ const profiles=root.Regional?.profiles||{};
+ const opts=Object.entries(profiles).map(([id,p])=>'<option value="'+H(id)+'"'+(id===region?' selected':'')+'>'+H([p.region,p.city].filter(Boolean).join(' · ')||id)+'</option>').join('');
+ return '<section class="w79quick" aria-labelledby="w79QuickTitle"><h2 id="w79QuickTitle">Начните с площади участка</h2><p>Если есть только участок, введите площадь и муниципалитет. Кадастровый номер можно добавить позже. Расчёт будет предварительным.</p><form id="work79QuickForm" data-work79-start><label>Название проекта<input name="name" type="text" maxlength="140" value="'+H(draft?'':s.opt?.name==='Новый ЖК'?'':s.opt?.name||'')+'" placeholder="Например, ЖК Северный"></label><label>Регион и муниципалитет<select name="region" aria-label="Регион и муниципалитет">'+(opts||'<option value="'+H(region)+'">'+H(region||'Выберите регион')+'</option>')+'</select></label><label>Площадь ЗУ, м²<input name="area" type="text" inputmode="decimal" autocomplete="off" value="'+H(area)+'" required></label><label>Кадастровый номер · если известен<input name="cad" type="text" value="'+H(cad)+'" autocomplete="off"></label><div class="w79quickActions"><button class="w79primary" type="submit">Рассчитать потенциал</button><button type="button" class="w79outline" data-work79-documents>Создать по документам</button><button type="button" class="w79link" data-work79-wizard>Подробный ввод →</button>'+(draft&&cancel?'<button type="button" class="w79link" data-work79-cancel>Отменить новый проект</button>':'')+'</div></form><p id="work79QuickMessage" role="status" aria-live="polite"></p></section>';
+}
+function render(model,s,{engineer=false,quick=false,draft=false,cancel=false}={}){
+ const plot=model.plot||{},p=model.project||{},g=model.geometry||{},metrics=model.metrics||model.tep?.metrics||[],scenarios=model.scenarios||[],issues=(model.issues||[]).slice(0,3),remaining=model.remainingIssues||[];
+ const name=draft?'Новый проект · черновик':p.name||s.opt?.name||'Новый ЖК',area=plot.area??p.area,cad=plot.cad||p.cad,profile=root.Regional?.profiles?.[s.opt?.region],region=profile?[profile.region,profile.city].filter(Boolean).join(' · '):plot.region||p.region;
+ const map=mapShape(g);
+ const plotItems=(plot.items||plot.metrics||[]).filter(r=>r.id!=='area'&&r.id!=='cad'&&r.id!=='region'&&r.value!==null&&r.value!==undefined&&r.value!=='').slice(0,3);
+ const by=new Map(metrics.map(r=>[r.id,r]));
+ const chosen=metricIds.flatMap(([id,label])=>by.has(id)?[by.get(id)]:id.startsWith('need:')||['kz','kpd'].includes(id)?[{id,label,value:null}]:[]);
+ const extra=metrics.filter(r=>!metricIds.some(([id])=>id===r.id)&&r.id!=='scenario');
+ const nets=model.networks||model.net?.rows||[];
+ const index=new Map(nets.map(r=>[r.id,r]));
+ const statusOverview=model.summary?.status||plot.status;
+ return '<section id="work79" aria-label="Рабочий стол проекта">'+
+ '<header class="w79head"><div><span class="w79eyebrow">Рабочий стол · '+(engineer?'Инженер / ГИП':'Руководитель')+'</span><h1>'+H(name)+'</h1><p>'+H(region||'Муниципалитет не указан')+(cad?' · '+H(cad):' · КН не задан')+' · '+badge(statusOverview)+'</p></div><div class="w79actions"><button type="button" class="w79outline" data-work79-legacy>Подробный рабочий стол</button>'+(!quick?action('passport64','Паспорт PDF','w79primary','work79Report'):'')+'</div></header>'+
+ (quick?quickMarkup(s,model,draft,cancel):'')+
+ '<section id="work79Intake"></section>'+
+ (!quick?'<div class="w79top"><section class="w79plot" aria-labelledby="w79PlotTitle"><div class="w79sectionHead"><h2 id="w79PlotTitle">Участок и ограничения</h2>'+action('go-plot','Сводка →')+'</div><dl class="w79plotMetrics">'+metric({id:'plot-area',label:'Площадь участка',value:area,unit:'м²',status:(plot.items||[]).find(i=>i.id==='area')?.status})+'</dl>'+action('edit','Изменить исходные →')+
+ '<div id="work79Map" data-work79-map="'+(map?'verified':'unavailable')+'">'+(map?map+'<small>Проверенный контур · схема, не геодезический чертёж'+(g.source?' · '+H(g.source):'')+'</small>':'<div class="w79emptyMap"><span>Контур не подтверждён</span><p>'+H(g.detail||'Загрузите границы участка или проверьте карту.')+'</p></div>')+action(g.action||'go-map30','Карта и ограничения →')+'</div>'+
+ (plotItems.length?'<dl class="w79plotMinor">'+plotItems.map(r=>metric(r)).join('')+'</dl>':'')+'</section>'+
+ '<section class="w79tep" aria-labelledby="w79TepTitle"><div class="w79sectionHead"><h2 id="w79TepTitle">ТЭП и потенциал</h2>'+action('go-calc','Расчёты и исходные →')+'</div>'+
+ (scenarios.length?'<div class="w79scenarioGrid">'+scenarios.map(scenario).join('')+'</div>':'<p class="w79note">Варианты появятся после заполнения исходных данных.</p>')+
+ '<dl class="w79metrics">'+chosen.map(r=>metric(r)).join('')+'</dl>'+
+ (extra.length?'<details><summary>Другие показатели · '+extra.length+'</summary><dl class="w79metrics">'+extra.map(r=>metric(r)).join('')+'</dl></details>':'')+
+ '<p class="w79note">Потребность в парковках, площадках и социальных объектах — расчёт, не подтверждение наличия. Пределы и допустимость проверяются по документам.</p></section></div>'+
+ '<div class="w79bottom"><section class="w79network" id="work79Network" aria-labelledby="w79NetTitle"><div class="w79sectionHead"><h2 id="w79NetTitle">Сети и ТУ</h2>'+action('go-eng','Расчёты сетей →')+'</div><table><thead><tr><th>Направление</th><th>Потребность</th><th>Запрос</th><th>Лимит ТУ</th><th>Статус</th>'+(engineer?'<th>Сверка</th>':'')+'</tr></thead><tbody>'+Object.keys(netTitles).map(k=>networkRow(index.get(k)||nets.find(r=>r.id?.endsWith(':'+k)),k,engineer)).join('')+'</tbody></table><p class="w79note">Предварительная нагрузка ≠ запрос РСО ≠ подтверждённый лимит. При отсутствии ТУ запас не определён.</p></section>'+
+ '<section class="w79questions" aria-labelledby="w79QuestionsTitle"><div class="w79sectionHead"><h2 id="w79QuestionsTitle">Что уточнить сейчас</h2>'+action('go-ready53','Вся проверка →')+'</div>'+
+ (issues.length?'<ol id="work79Issues">'+issues.map(i=>issue(i,engineer)).join('')+'</ol>':'<p class="w79note">Нет открытых вопросов для выбранной цели. Это не заключение о соответствии.</p>')+
+ (remaining.length?'<details id="work79Remaining"><summary>Остальные вопросы проверки · '+remaining.length+'</summary><ol>'+remaining.map(i=>issue(i,engineer)).join('')+'</ol></details>':'')+'</section></div>'+
+ (engineer&&model.details?.length?'<details id="work79Sources"><summary>Источники и основания расчётов</summary>'+model.details.map(stage=>'<section><h3>'+H(stage.label||stage.id)+'</h3><dl class="w79sources">'+[...(stage.items||[]),...(stage.outputs||[])].filter(r=>r.origin||r.detail).map(r=>'<div><dt>'+H(r.label)+'</dt><dd>'+H(r.origin||'Источник уточнить')+(r.detail?'<p>'+H(r.detail)+'</p>':'')+action(r)+'</dd></div>').join('')+'</dl></section>').join('')+'</details>':'')+
+ '<p class="w79note w79disclaimer">'+H('Альфа-версия. «Проверено» — сверка конкретного источника или сопоставимого расчёта, а не утверждение проекта.')+'</p>':'<p class="w79note">После ввода появятся карта, ТЭП, сравнение сценариев и восемь направлений сетей.</p>')+'</section>';
+}
+function mount(host,opts={}){
+ if(!host||typeof opts.read!=='function')return;
+ const s=opts.read(),engineer=opts.mode===true||opts.mode==='engineer';
+ let model;try{model=root.Work79Engine.assess(s,{mode:engineer?'engineer':'manager'})}catch(err){host.innerHTML='<section id="work79"><p role="alert">Рабочий стол недоступен. Все данные сохранены.</p><button type="button" data-work79-legacy>Подробный рабочий стол</button></section>';host.querySelector('[data-work79-legacy]').onclick=()=>opts.showLegacy?.();return;}
+ const present=v=>v!==null&&v!==undefined&&String(v).trim()!=='';
+ const hasArea=[model.plot?.area,s.shared?.land,s.gip?.land?.land,s.planning?.site?.demo?null:s.planning?.site?.land,s.decision35?.land?.main?.area].some(present);
+ const hasCad=[model.plot?.cad,s.gip?.land?.cad,s.planning?.site?.demo?'':s.planning?.site?.cad,s.decision35?.land?.main?.cad].some(present);
+ const hasSources=Object.keys(s.gip?.land?.provenance||{}).length>0||['gpzu','egrn','pzz','dpt'].some(k=>present(s.gip?.land?.[k]))||(s.sources75?.docs||[]).length>0||(s.sources75?.cards||[]).length>0;
+ const hasBuildings=(s.houses||[]).some(h=>['area','apartments','gfa','footprint','population','commercial','floors','sales'].some(k=>present(h[k]))||h.method==='mix');
+ const draft=!!(opts.draft||opts.isDraft);
+ const quick=typeof opts.quickStart==='function'&&(draft||(!hasArea&&!hasBuildings&&!hasCad&&!hasSources));
+ host.innerHTML=render(model,s,{engineer,quick,draft,cancel:typeof opts.cancelDraft==='function'});
+ const main=host.querySelector('#work79'),form=main.querySelector('#work79QuickForm');
+ main.querySelector('[data-work79-legacy]')?.addEventListener('click',()=>opts.showLegacy?.());
+ if(form){
+  const msg=form.parentElement.querySelector('#work79QuickMessage');
+  async function submit(documents=false){
+   const fd=new FormData(form),raw=String(fd.get('area')||'').trim(),area=raw===''?'':/^\d+(?:[.,]\d+)?$/.test(raw)?Number(raw.replace(',','.')):NaN,region=String(fd.get('region')||''),cad=String(fd.get('cad')||'').trim(),name=String(fd.get('name')||'').trim();
+   if(!region||(!documents&&(!finite(area)||area<0.01))||(documents&&raw!==''&&(!finite(area)||area<0.01))){msg.textContent='Укажите муниципалитет и площадь не менее 0,01 м² для расчёта.';return;}
+   if(!draft&&opts.read()!==s){msg.textContent='Проект изменился. Откройте рабочий стол заново.';return;}
+   try{const res=await opts.quickStart({area,region,cad,name,documents});if(res===false&&msg.isConnected)msg.textContent='Данные не применены. Проверьте проект.';}catch(err){if(msg.isConnected)msg.textContent=err.message||'Не удалось применить исходные данные.'}
+  }
+  form.addEventListener('submit',e=>{e.preventDefault();submit(false)});
+  form.querySelector('[data-work79-documents]')?.addEventListener('click',()=>submit(true));
+  form.querySelector('[data-work79-wizard]')?.addEventListener('click',()=>draft?opts.newProject?.():opts.edit?.());
+  form.querySelector('[data-work79-cancel]')?.addEventListener('click',()=>opts.cancelDraft?.());
+ }
+ if(typeof opts.selectCase==='function')main.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act^=q55case]');if(!b)return;
+  const match=/^q55case([0-2])$/.exec(b.dataset.act);if(!match)return;
+  e.stopPropagation();opts.selectCase(Number(match[1]));
+ });
+ if(!draft&&typeof opts.attachIntake==='function')opts.attachIntake(main.querySelector('#work79Intake'));
+}
+return Object.freeze({mount,render,mapShape});
+});

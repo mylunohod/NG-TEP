@@ -65,6 +65,7 @@ def main():
             page.on("dialog", lambda d: d.accept())
             page.goto(f"http://127.0.0.1:{server.server_port}/")
             page.wait_for_function("window.Studio && window.Report65")
+            page.evaluate("Studio.setWorkView('legacy')")
             page.evaluate("window.print=()=>{}; Studio.go('wizard')")
             page.locator("#area27").fill("12000")
             page.locator("#name27").fill("Новый ЖК · тест печати")

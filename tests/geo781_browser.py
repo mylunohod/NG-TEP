@@ -35,6 +35,7 @@ def main():
     c=b.new_context(ignore_https_errors=True,http_credentials={'username':USER,'password':PASSWORD},viewport={'width':1500,'height':1000})
     p=c.new_page();p.on('dialog',lambda d:d.accept())
     p.goto(cfg.origin+'/');wait_for(p,'window.Studio && window.Geo781')
+    p.evaluate("Studio.setWorkView('legacy')")
     p.evaluate('Studio.go("wizard")');p.locator('#area27').fill('8000');p.locator('#form27 button[type=submit]').click()
     p.locator('button[data-act=pro]').first.click()
     p.evaluate("""(cad)=>{state.opt.region='tver';state.gip=state.gip||{};state.gip.land=state.gip.land||{};state.gip.land.cad=cad;if(state.decision35?.land?.main)state.decision35.land.main.cad=cad;if(state.planning?.site){state.planning.site.cad=cad;state.planning.site.demo=false;}Studio.go('map30')}""",CAD)

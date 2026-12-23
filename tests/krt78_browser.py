@@ -31,6 +31,7 @@ def main():
             page.on("dialog", lambda d: d.accept())
             page.goto(f"http://127.0.0.1:{srv.server_port}/")
             page.wait_for_function("window.Studio && window.Krt78 && window.Economy75")
+            page.evaluate("Studio.setWorkView('legacy')")
             # Start first project through the visible wizard.
             page.evaluate("Studio.go('wizard')")
             page.locator("#name27").fill("КРТ проверка А")

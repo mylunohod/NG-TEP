@@ -32,6 +32,7 @@ def fixture(browser,port):
     p.on('dialog',lambda d:d.accept())
     p.goto(f'http://127.0.0.1:{port}/')
     p.wait_for_function('window.Studio && window.Focus77 && window.Focus77Engine')
+    p.evaluate("Studio.setWorkView('legacy')")
     p.evaluate("Studio.go('wizard')")
     p.locator('#area27').fill('12000')
     p.locator('#name27').fill(FIXTURE)

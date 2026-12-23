@@ -33,6 +33,7 @@ def main():
    errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('dialog',lambda d:d.accept())
    p.goto(f'http://127.0.0.1:{srv.server_port}/')
    p.wait_for_function('window.Studio && window.Intake781 && window.Intake781Xlsx')
+   p.evaluate("Studio.setWorkView('legacy')")
    p.evaluate('Studio.go("wizard")');p.locator('#area27').fill('12000');p.locator('#s27cad').evaluate('e=>e.closest("details").open=true');p.locator('#s27cad').fill('69:40:0000000:123');p.locator('#form27 button[type=submit]').click()
    p.locator('#intake781Home').wait_for(state='attached')
    if not p.locator('#intake781Home').evaluate('e=>e.open'):p.locator('#intake781Home > summary').click()

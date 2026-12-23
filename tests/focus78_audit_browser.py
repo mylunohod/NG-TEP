@@ -141,12 +141,41 @@ def main():
             no_mutation(before)
             # PDF button uses actual report handler. Observe generated report
             # without opening modal printing in the CI host.
-            p.evaluate('window.__prints78=0;window.print=()=>{window.__prints78++}')
+            p.evaluate('''()=>{
+              window.__prints78=0;window.__trace78={clicks:[],models:0,html:0,paper:0,exceptions:[]};
+              window.print=()=>{window.__prints78++};
+              document.addEventListener('click',e=>{const el=e.target.closest('button[data-act]');if(el)window.__trace78.clicks.push({action:el.dataset.act,target:e.target.tagName})},true);
+              function trace(obj,key,tag){
+                const prior=obj[key];
+                obj[key]=function(...args){
+                  window.__trace78[tag]++;
+                  try{return prior.apply(this,args)}catch(e){window.__trace78.exceptions.push(tag+': '+e.message);throw e}
+                };
+              }
+              trace(Decision35,'models','models');trace(Passport64,'html','html');trace(Studio,'paper','paper');
+            }''')
             button=short().locator('button[data-act=passport64]:visible')
             assert button.count()==1
             button.click()
-            assert p.evaluate('window.__prints78')==1
-            assert '12' in p.locator('#printReport').text_content()
+            report=p.evaluate('''()=>{
+              const el=document.querySelector('#printReport'),trace=window.__trace78;
+              return {prints:window.__prints78,trace,owner:el?.dataset.printOwner,
+               sheets:[...el?.querySelectorAll('.p64sheet h1')||[]].map(n=>n.textContent),
+               text:el?.textContent?.slice(0,600)||''}
+            }''')
+            if report['prints']!=1:
+                # Diagnose the actual click chain without generating a fallback
+                # report or incrementing the print counter. The test still fails.
+                report['directReadOnlyHtmlDiagnostic']=p.evaluate('''()=>{
+                  try{const x=Passport64.html(state,Decision35.models(state).current);return {length:x.length,starts:x.slice(0,180)}}
+                  catch(e){return {error:e.message,stack:e.stack}}
+                }''')
+            assert report['prints']==1,{'report':report,'pageErrors':errors}
+            assert report['trace']['paper']==1 and report['trace']['html']==1,report
+            assert report['owner']=='studio',report
+            assert report['sheets']==['Паспорт земельного участка','Инженерные сети и риски'],report
+            assert '12000м²' in ''.join(report['text'].split()),report
+            assert 'Интенсивный' in report['text'],report
             no_mutation(before)
             # Full view contains same scenario, no duplicate project and no
             # hidden input overwritten by a presentation transition.

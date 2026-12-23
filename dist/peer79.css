@@ -1,0 +1,42 @@
+/* Screen-only restoration of peer component styles overridden by the old
+   #page27 defaults. No data, calculation, visibility or print changes. */
+@media screen {
+ /* Only ordinary, direct text/select controls within documented peer grids.
+    Leave file upload, native checkbox/radio, multi-row select, textarea and
+    their labels untouched. Longer labels may wrap; input bottoms align. */
+ #page27 :is(.i60form,.z57form,.q77-fields,.k78-grid,.k78-cost,.e77-fields,.e77grid,.layout77-grid,.geo76-grid,.geo60grid,.point77-grid,.tep761Form)>label:has(> :is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden],[type=range],[type=color],[type=button],[type=submit],[type=reset]),select:not([multiple],[size]))) {
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;align-self:stretch;
+  min-width:0;max-width:100%;box-sizing:border-box;gap:6px;margin:0;white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+ }
+ #page27 :is(.i60form,.z57form,.q77-fields,.k78-grid,.k78-cost,.e77-fields,.e77grid,.layout77-grid,.geo76-grid,.geo60grid,.point77-grid,.tep761Form)>label> :is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden],[type=range],[type=color],[type=button],[type=submit],[type=reset]),select:not([multiple],[size])) {
+  box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:44px;height:44px;margin:0;flex:0 0 44px;
+ }
+ /* The existing module uses a 3-column action grid. Restore its compact
+    button geometry instead of the legacy shell's 14px horizontal padding. */
+ #page27 .n54card .n54actions>button{margin:0;padding:7px 5px;font-size:.81rem;line-height:1.25;min-height:40px;height:auto;white-space:normal;overflow-wrap:break-word}
+ #page27 .rso32 .n62flow>button{min-width:0;min-height:40px;margin:0;padding:6px;font-size:.82rem;line-height:1.25;white-space:normal;overflow-wrap:break-word}
+ /* Text/document tables: restore the explicitly intended wrapping. Preserve
+    alignment of numeric cells in mixed tables, and keep each local scroller. */
+ #page27 .k64table table{table-layout:fixed;min-width:620px}
+ #page27 .k64table :is(th,td){text-align:left;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+ #page27 .p65scroll :is(th,td):is(:first-child,:nth-child(3),:nth-child(4)),
+ #page27 .tep761Scroll :is(th,td):is(:first-child,:nth-child(3),:nth-child(4)),
+ #page27 .tep761Scroll tr:has(> :is(th,td):nth-child(4))>:is(th,td):nth-child(2),
+ #page27 .q77-scroll :is(th,td):first-child,
+ #page27 .q77-scroll tr:has(> :is(th,td):nth-child(4))>:is(th,td):nth-child(4),
+ #page27 .compare64 .c64status,#page27 .compare64 th[scope=col]:last-child,
+ #page27 .v69table :is(th,td):last-child{
+  text-align:left;white-space:normal;overflow-wrap:anywhere;vertical-align:top;
+ }
+ #page27 .compare64 .c64status>details{margin:0}
+ #page27 .p65scroll td>details{margin:5px 0 0}
+ #page27 .v69table td:last-child>.v69link{display:block;width:100%;margin:4px 0 0;text-align:left;min-height:32px;padding:4px 6px;white-space:normal;overflow-wrap:break-word}
+ #page27 :is(.k64table,.p65scroll,.tep761Scroll,.q77-scroll,.c64scroll,.v69table){min-inline-size:0;max-inline-size:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+ @media(max-width:700px){
+  #page27 .k64table table{min-width:0;table-layout:auto}
+  #page27 .k64table :is(th,td){min-width:0}
+ }
+ @media(max-width:490px){
+  #page27 :is(.k78-cost,.layout77-grid,.e77-fields,.e77grid,.point77-grid){grid-template-columns:minmax(0,1fr)}
+ }
+}

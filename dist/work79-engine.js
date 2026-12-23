@@ -61,12 +61,15 @@ function assess(state={},options={}){
   const request=sameBasis&&!netModel?.issue?n(detail.request):null;
   const limit=sameBasis&&!netModel?.issue?n(detail.limit):null;
   const na=!!detail?.na;
+  const hasTURef=!!detail&&dep('rso-engine','RSOEngine').filled66(detail.limitRef);
+  // Receipt never follows the requested value: an actual document is independent.
+  const tuReceipt=na?'na':limit!==null&&hasTURef?'received':hasTURef?'review':'missing';
   const status=row?.status|| (detail?.tone==='risk'?'red':'yellow');
   const message=row?.detail||detail?.status||'Нет расчётных данных. Уточнить параметры сети.';
   return {id,label,demand:known,unit:row?.unit||detail?.calcUnit||'',calc:known,calcUnit:row?.unit||detail?.calcUnit||'',
     requested:request,request,requestUnit:sameBasis?detail.requestUnit||'':'',requestedUnit:sameBasis?detail.requestUnit||'':'',
     tu:limit,limit,tuUnit:sameBasis?detail.limitUnit||'':'',limitUnit:sameBasis?detail.limitUnit||'':'',
-    status,tuStatus:comparable?'green':detail?.tone==='risk'?'red':'yellow',comparable,na,origin:row?.origin||detail?.source?.join?.(' · ')||'Нет расчётной базы',
+    status,tuStatus:comparable?'green':detail?.tone==='risk'?'red':'yellow',comparable,na,tuReceipt,origin:row?.origin||detail?.source?.join?.(' · ')||'Нет расчётной базы',
     source:row?.origin||detail?.source?.join?.(' · ')||'',detail:message+(row&&row!==rso?' Запрос и лимит не переносятся из другого расчёта или контура.':''),scope:row?.scope||p?.label||'Расчётный контур',
     action:row?.action||'go-eng',actionLabel:row?.actionLabel||'Уточнить сеть',...(row?.proNet?{proNet:row.proNet}:{}),...(row?.task71?{task71:row.task71}:{})};
  });

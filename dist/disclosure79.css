@@ -36,7 +36,7 @@
 @media screen {
  #page27 #work79 .w79network tbody>:not([hidden])>:is(th,td) {vertical-align:middle}
  #page27 #work79 .w79network tbody>tr:has(.w79netDetails>details[open])>:is(th,td) {vertical-align:top}
- #page27 #work79 .w79network thead th:nth-child(6) {text-align:left;padding-left:22px}
+ #page27 #work79 .w79network thead th:nth-child(5) {text-align:left;padding-left:22px}
  #page27 #work79 .w79netDetails {--net-action-indent:14px;text-align:left!important;padding:5px 8px!important;white-space:normal;overflow-wrap:anywhere;min-width:0}
  #page27 #work79 .w79netDetails>.w79link,
  #page27 #work79 .w79netDetails>details>summary {box-sizing:border-box;display:block;width:100%;margin:0!important;min-height:26px;line-height:18px;font-size:13px;font-weight:650;text-align:left;padding:4px 0 4px var(--net-action-indent)!important;white-space:normal;overflow-wrap:normal;word-break:normal}

@@ -83,3 +83,7 @@
 @media print{#work79{display:none!important}}
 .w79network table{table-layout:fixed}
 .w79network thead th:first-child{width:24%}
+
+.w79network .w79-tu-receipt{margin:0 0 3px;font-weight:650;color:#45484a}
+
+@container(max-width:510px){.w79network td[data-label="Статус"]{grid-column:1/-1}}

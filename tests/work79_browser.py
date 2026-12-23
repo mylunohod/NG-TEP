@@ -90,8 +90,12 @@ def main():
                 for n in w['networks']:
                     row=root().locator('[data-work79-network="'+n['id']+'"]')
                     assert row.is_visible(),n['id']
-                    for attr,key in [('demand','demand'),('request','requested'),('tu','tu')]:
+                    for attr,key in [('demand','demand'),('request','requested')]:
                         rendered(row.locator('[data-work79-'+attr+']').inner_text(),n[key],n['id']+' '+key)
+                    assert row.locator('[data-work79-tu]').count()==0
+                    receipt=row.locator('[data-work79-tu-receipt]')
+                    assert receipt.get_attribute('data-work79-tu-receipt')==n['tuReceipt']
+                    assert receipt.inner_text()=={'received':'ТУ получены','missing':'ТУ не получены','review':'ТУ: требуется сверка','na':'ТУ не требуются'}[n['tuReceipt']]
             def issues(w):
                 shown=root().locator('#work79Issues > li')
                 assert shown.count()<=3
@@ -313,3 +317,4 @@ def main():
         srv.shutdown();srv.server_close()
 
 if __name__=='__main__':main()
+

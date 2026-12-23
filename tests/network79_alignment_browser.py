@@ -17,7 +17,11 @@ def main():
             p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Work79 && window.Studio')
             form=p.locator('#work79QuickForm');form.locator('[name=area]').fill('13997');form.locator('[name=cad]').fill('69:99:9999999:10');form.locator('button[type=submit]').click();p.locator('#work79Network').wait_for()
             before=p.evaluate('JSON.stringify(state)');assert p.locator('#work79Network .w79netDetails').count()==0
+            assert p.locator('#work79Network thead th').all_text_contents()==['Направление','Расчётная потребность','Запрос в РСО','Статус']
+            assert p.locator('#work79Network [data-work79-tu]').count()==0
+            assert p.locator('#work79Network [data-work79-tu-receipt=missing]').count()==8
             p.locator('#ng27 button[data-act=pro]').click();p.locator('#work79Network .w79netDetails').first.wait_for();assert p.locator('#work79Network .w79netDetails').count()==8
+            assert p.locator('#work79Network thead th').all_text_contents()==['Направление','Расчётная потребность','Запрос в РСО','Статус','Сверка']
             for w in WIDTHS:
                 p.set_viewport_size({'width':w,'height':942});p.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
                 g=p.locator('#work79Network .w79netDetails').evaluate_all('''els=>els.map(e=>{const r=x=>{const y=x.getBoundingClientRect();return {x:y.left,y:y.top,right:y.right,bottom:y.bottom,h:y.height,w:y.width}};const a=e.querySelector('button'),s=e.querySelector('summary'),d=e.querySelector('details');const text=x=>{const q=document.createRange();q.selectNode(x.firstChild);return r(q)};return {cell:r(e),row:r(e.parentElement),button:r(a),summary:r(s),aText:text(a),sText:text(s),marker:getComputedStyle(s,'::before').width,open:d.open}})''')
@@ -44,3 +48,4 @@ def main():
             assert not err,err;b.close();print('PASS network79: 80 aligned action pairs, compact rows, source toggles, calculation link, manager/engineer, immutable data')
     finally:server.shutdown();server.server_close()
 if __name__=='__main__':main()
+

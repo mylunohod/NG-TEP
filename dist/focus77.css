@@ -1,0 +1,52 @@
+/* Only the opt-in home presentation changes. The hidden siblings remain untouched. */
+#focus77Root{min-inline-size:0;width:100%;margin:0 0 12px}
+.f77switchbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.f77switchbar>span,.f77intro p,.f77disclaimer,.f77source,.f77card small{color:#626466}
+.f77switch{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid #d5d6d6;background:#f6f5f3;border-radius:8px;max-width:100%}
+.f77switch button{min-height:36px;border:0;border-radius:5px;background:transparent;padding:7px 12px;font-weight:650;white-space:normal}
+.f77switch button[aria-pressed=true]{background:#73151b;color:white}
+@media screen{#focus77Root[data-short=true]~*{display:none!important}}
+#focus77Root[data-short=true]{margin-bottom:0}
+.f77short{display:grid;gap:14px;min-width:0}
+.f77intro{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 0 0}
+.f77intro h2,.f77card h3,.f77card h4{margin:0;font-size:1.12rem}
+.f77intro p{margin:5px 0 0}
+.f77legend{display:flex;flex-wrap:wrap;gap:6px}
+.f77badge{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:99px;font-size:.79rem;line-height:1.3;font-weight:700;width:max-content;max-width:100%;white-space:normal}
+.f77badge:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.f77-red{color:#9e201f;background:#fce8e7}
+.f77-yellow{color:#805600;background:#fff2cf}
+.f77-green{color:#20613e;background:#e2f2e7}
+.f77steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.f77steps button{display:flex;flex-wrap:wrap;align-items:center;gap:8px;text-align:left;padding:13px;border:1px solid #d9d4d2;background:white;border-radius:9px;min-width:0;white-space:normal}
+.f77steps button[aria-current=step]{outline:2px solid #73151b;outline-offset:-2px}
+.f77steps button>span:first-child{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#f4e9e9;color:#73151b;font-weight:750;flex:none}
+.f77steps button b{flex:1}
+.f77purpose{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.f77purpose label{font-weight:600}
+.f77purpose select{width:auto;max-width:100%;margin:0}
+.f77card{border:1px solid #d9d4d2;background:white;border-radius:10px;padding:clamp(12px,2vw,22px);display:grid;gap:15px;min-width:0}
+.f77card header{display:flex!important;position:static!important;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;background:none;border:0;padding:0;box-shadow:none;color:inherit}
+.f77metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:9px}
+.f77metric,.f77scenarios article{display:grid;align-content:start;gap:8px;border:1px solid #e3dfdc;border-radius:7px;padding:12px;overflow-wrap:anywhere;min-width:0}
+.f77metric strong{font-size:clamp(1.05rem,2vw,1.43rem);line-height:1.2}
+.f77source{font-size:.77rem;line-height:1.4;overflow-wrap:anywhere}
+.f77scenarios>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:8px;margin-top:8px}
+.f77scenarios article.selected{border-color:#73151b}
+.f77card ol,.f77card ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.f77issue,#focus77Additional li{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #e8e5e3;padding:10px 0;overflow-wrap:anywhere;min-width:0}
+.f77issue>div,#focus77Additional li>div{flex:1 1 270px;min-width:0}
+.f77issue b{display:block;margin:5px 0}
+.f77issue p,#focus77Additional p{margin:4px 0}
+.f77card button{white-space:normal;overflow-wrap:anywhere;min-width:0}
+.f77footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.f77next,.f77chosen{background:#73151b!important;color:white!important}
+#focus77Additional{border-top:1px solid #e8e5e3;padding-top:10px}
+#focus77Additional summary{cursor:pointer;font-weight:650}
+.f77disclaimer{font-size:.87rem;margin:0;line-height:1.5}
+@media(max-width:600px){.f77steps{grid-template-columns:1fr;gap:7px}.f77steps button{padding:10px}.f77switchbar>span{display:none}.f77issue>.f77action,.f77footer>button{width:100%}.f77metric strong{font-size:1.14rem}}
+@media print{#focus77Root{display:none!important}}
+.f77fieldState{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.81rem;line-height:1.35;margin-top:5px;font-weight:400}
+.f77fieldState small{color:#626466}
+.f77wizardExtra{margin:8px 0}
+.f77wizardExtra summary{cursor:pointer}

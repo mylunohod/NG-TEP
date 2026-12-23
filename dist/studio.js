@@ -407,8 +407,9 @@ async function read(e){
  }catch(err){if($('msg27'))$('msg27').textContent=err.message;else alert(err.message)}
  finally{e.target.value=''}
 }
+const handledStudioClicks=new WeakSet();
 function click(e){
- const t=e.target.closest('button[data-act]');if(!t)return;e.preventDefault();let k=t.dataset.act;
+ const t=e.target.closest('button[data-act]');if(!t||handledStudioClicks.has(e))return;handledStudioClicks.add(e);e.preventDefault();let k=t.dataset.act;
  if(k==='report68-run'){
   const group=t.dataset.group,choice=$('report68-'+group)?.value;
   if(!Reports68.allowed(mode,group,choice))return;

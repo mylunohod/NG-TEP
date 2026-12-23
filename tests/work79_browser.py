@@ -210,9 +210,9 @@ def main():
                     p.screenshot(path=str(visual/f'work79-intensive-{width}.png'),full_page=True)
             # Report via real user-facing button. Instrument final print call
             # but require the actual generated two sheets and correct scenario.
-            p.evaluate('window.__prints79=0;window.print=()=>{window.__prints79++}')
+            p.evaluate('window.__prints79=0;window.__printStacks79=[];window.print=()=>{window.__prints79++;window.__printStacks79.push(new Error().stack)}')
             root().locator('#work79Report').click()
-            report=p.evaluate("""()=>{const el=document.querySelector('#printReport');return {prints:window.__prints79,owner:el.dataset.printOwner,sheets:[...el.querySelectorAll('.p64sheet h1')].map(e=>e.textContent),text:el.textContent.slice(0,800)}}""")
+            report=p.evaluate("""()=>{const el=document.querySelector('#printReport');return {prints:window.__prints79,stacks:window.__printStacks79,owner:el.dataset.printOwner,sheets:[...el.querySelectorAll('.p64sheet h1')].map(e=>e.textContent),text:el.textContent.slice(0,800)}}""")
             assert report['prints']==1 and report['owner']=='studio',{'report':report,'errors':errors}
             assert report['sheets']==['Паспорт земельного участка','Инженерные сети и риски'],report
             assert '12000м²' in ''.join(report['text'].split()) and 'Интенсивный' in report['text'],report

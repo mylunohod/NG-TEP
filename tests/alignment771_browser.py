@@ -166,7 +166,7 @@ def main():
             page.on("dialog",lambda d:d.accept())
             page.goto(f"http://127.0.0.1:{srv.server_port}/")
             page.wait_for_function("window.Studio && window.Role69 && window.Help76 && window.Econ77")
-            assert page.evaluate("NGRelease.version")=="0.77.1"
+            assert page.evaluate("NGRelease.version")=="0.78"
             # Precisely reproduce the screenshot: new plot 12 000 m2, Ж5,
             # selected intensive option, manager's land screen.
             page.evaluate("Studio.go('wizard')")

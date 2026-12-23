@@ -23,7 +23,7 @@ def main():
             page.on("dialog",lambda d:d.accept())
             page.goto(f"http://127.0.0.1:{srv.server_port}/")
             page.wait_for_function("window.Studio && window.Layout77 && window.Quality77 && window.Econ77 && window.Envelope77 && window.Point77 && window.Server77")
-            assert page.evaluate("NGRelease.version")=="0.77.1"
+            assert page.evaluate("NGRelease.version")=="0.78"
             page.evaluate("Studio.go('wizard')")
             page.locator("#area27").fill("8000")
             page.locator('#form27 button[type=submit]').click()

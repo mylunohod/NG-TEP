@@ -27,7 +27,7 @@
   display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-inline-size:0;
  }
  #page27 .h76balance-head h2{
-  margin:0;min-inline-size:0;overflow-wrap:anywhere;
+  margin:0;min-inline-size:0;overflow-wrap:break-word;
   font-size:clamp(16px,1.3vw,19px);line-height:1.35;
  }
  #page27 .h76balance-head .h76context{flex:0 0 22px}
@@ -38,14 +38,14 @@
  #page27 .h76balance-head .h76quickhelp button{
   height:auto;min-height:34px;padding:5px 9px;white-space:normal;
  }
- #page27 .h76balance-summary>span{min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;}
+ #page27 .h76balance-summary>span{min-inline-size:0;max-inline-size:100%;overflow-wrap:break-word;}
  /* Same readable title/controls on manager land, networks, reports. */
  #page27 .v69head,#page27 .report68-title{
   flex-wrap:wrap;gap:8px;align-items:flex-start;min-inline-size:0;
  }
  #page27 .v69head>div,#page27 .report68-title>div{flex:1 1 200px;min-inline-size:0;}
  #page27 .v69head>.v69badge,#page27 .report68-role {
-  flex:0 1 auto;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+  flex:0 1 auto;max-inline-size:100%;white-space:normal;overflow-wrap:break-word;
  }
  /* Legacy and new work forms must shrink inside their cards. A fieldset has
     intrinsic min-content width by default; override it so nested grids wrap.
@@ -54,7 +54,7 @@
   box-sizing:border-box;min-inline-size:0;max-inline-size:100%;
  }
  .studio27 :is(#page27,main) :is(legend,summary){
-  min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+  min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:break-word;
  }
  .studio27 :is(#page27,main) :is(.box27,.panel,.r34cols,.v69facts,.m70-flow,.h76preview-form,.e77grid,.q77-fields,.program76grid,.layout77-grid,.geo76-grid,.point77-grid,.e77-fields,.tep761Form,.report68-grid,.w71-steps)>*{
   min-inline-size:0;box-sizing:border-box;
@@ -65,13 +65,13 @@
  /* Keep explicit line breaks/legends and source text readable, including long
     project names, cadastral numbers and document titles. */
  .studio27 :is(#page27,main) :is(.v69fact,.h76balance-summary,.q77-item,.e77kpis,.layout77-note,.layout77-scheme,.server77 article,.tep761Doc,.program76context,.program76warn,.decision35-tag){
-  overflow-wrap:anywhere;min-inline-size:0;
+  overflow-wrap:break-word;min-inline-size:0;
  }
  .studio27 :is(#page27,main) :is(.h76quickhelp,.r34actions,.geo76-buttons,.point77-actions,.layout77-actions,.e77actions,.e77-actions,.tep761Actions,.server77Actions,.v69actions,.d35-acts,.report68-title,.actions27){
   flex-wrap:wrap;min-inline-size:0;max-inline-size:100%;
  }
  .studio27 :is(#page27,main) :is(.h76quickhelp,.r34actions,.geo76-buttons,.point77-actions,.layout77-actions,.e77actions,.e77-actions,.tep761Actions,.server77Actions,.v69actions,.d35-acts,.actions27) button {
-  max-inline-size:100%;min-inline-size:0;white-space:normal;height:auto;overflow-wrap:anywhere;
+  max-inline-size:100%;min-inline-size:0;white-space:normal;height:auto;overflow-wrap:break-word;
  }
  /* Wide data tables still have their intrinsic widths, contained by their
     dedicated scroll region. Table wrappers retain the ability to scroll. */
@@ -83,9 +83,9 @@
  /* Keep the same side gutters as the page in compact nav; no negative margins. */
  #ng27 :is(.bar27,.tabs27,.sub27){padding-inline:var(--ng62-gutter,3%);}
  #ng27 .switch27 {box-sizing:border-box;min-inline-size:0;max-inline-size:100%;width:100%;}
- #ng27 .switch27 button{flex:1 1 0;min-inline-size:0;max-inline-size:100%;height:auto;white-space:normal;overflow-wrap:anywhere;}
+ #ng27 .switch27 button{flex:1 1 0;min-inline-size:0;max-inline-size:100%;height:auto;white-space:normal;overflow-wrap:break-word;}
  #ng27 .nav61actions{min-inline-size:0;max-inline-size:100%;}
- #ng27 .nav61actions button{height:auto;white-space:normal;overflow-wrap:anywhere;min-inline-size:0;}
+ #ng27 .nav61actions button{height:auto;white-space:normal;overflow-wrap:break-word;min-inline-size:0;}
  .studio27 :is(#page27,main) :is(.v69panel,.h76balance,.report68,.program76,.quality77,.e77){max-inline-size:100%;}
 }
 @media screen and (max-width:490px){
@@ -94,10 +94,19 @@
  #page27 .h76balance-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
  #page27 .h76balance-summary strong{font-size:16px;}
  #page27 .h76legend li{grid-template-columns:12px minmax(0,1fr);}
- #page27 .h76legend li b{grid-column:2;max-inline-size:100%;text-align:left;overflow-wrap:anywhere;}
+ #page27 .h76legend li b{grid-column:2;max-inline-size:100%;text-align:left;overflow-wrap:break-word;}
  #page27 .report68-title>div{flex:1 1 100%}
  #page27 .v69head>div{flex:1 1 100%}
  #page27 .report68-role{align-self:flex-start;text-align:left;}
  /* The very narrow viewport has insufficient space for two input columns. */
  .studio27 :is(#page27,main) :is(.layout77-grid,.h76preview-form,.e77grid,.geo76-grid,.point77-grid){grid-template-columns:minmax(0,1fr);}
+}
+
+/* 0.78: readable text rather than shrinking the entire application.
+   Ordinary content wraps at spaces; rare cadastral codes may wrap within the token. */
+@media screen {
+ .studio27 :is(#page27,main) :is(.v69fact,.h76balance-summary,.q77-item,.e77kpis,.layout77-note,.server77 article,.tep761Doc,.program76context,.program76warn,.decision35-tag) {
+  word-break:normal;overflow-wrap:break-word;
+ }
+ #page27 :is(.v69badge,.decision35-tag,.report68-role){line-height:1.35;}
 }

@@ -117,7 +117,7 @@ function value(id){const x=$(id);if(!x.checkValidity()||x.value!==''&&!Number.is
 function patchTU(s){for(const [k] of tus)s.gip.normative.limits[k]=value('tu'+k);s.gip.normative.limits.scheme29=$('scheme29').value.trim()}
 function replace(s){
  if(hasCurrent()&&!confirm('Открыть проект вместо текущего? Предыдущий можно вернуть до перезагрузки или следующей замены. Важный вариант сохраните в реестре.'))return false;
- prior=state;state=s;return true
+ prior=state;state=s;window.Focus77?.resetRoute?.();return true
 }
 function commit(docs){
  try{
@@ -288,7 +288,7 @@ function historyRestore(next, expected){
  localStorage.setItem(key,JSON.stringify(next));
  try{
   state=next;render();C.sync(state);P.render();navigation();
-  localStorage.setItem(key,JSON.stringify(state));prior=expected;
+  localStorage.setItem(key,JSON.stringify(state));prior=expected;window.Focus77?.resetRoute?.();
  }catch(err){
   state=expected;prior=oldPrior;
   try{if(old==null)localStorage.removeItem(key);else localStorage.setItem(key,old);render();navigation()}catch{}

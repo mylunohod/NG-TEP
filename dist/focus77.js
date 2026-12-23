@@ -18,34 +18,79 @@ function action(item,cls=''){
  if(!/^(?:go-[a-zA-Z0-9]+|pro-go-[a-zA-Z0-9]+|edit|norm72-edit|lock71-edit|w71-task|w64-input|w64-concept|q55case[012]|passport64|report65gip|one)$/.test(a))return '';
  return '<button type="button" class="f77action '+H(cls)+'" data-act="'+H(a)+'"'+(item.task71?' data-task71="'+H(item.task71)+'"':'')+(item.proNet?' data-pro-net="'+H(item.proNet)+'"':'')+(item.disabled?' disabled aria-pressed="true"':'')+'>'+H(item.actionLabel||'Уточнить')+'</button>';
 }
-function issue(i,mode){
- return '<li class="f77issue"><div>'+badge(i.status)+'<b>'+H(i.label)+'</b>'+(i.detail?'<p>'+H(i.detail)+'</p>':'')+(mode&&i.origin?'<small>Источник: '+H(i.origin)+'</small>':'')+'</div>'+action(i)+'</li>';
+const dot=x=>'<span class="f77dot f77-'+status(x)+'" data-focus77-status="'+status(x)+'" title="'+H(states[status(x)])+'" aria-label="'+H(states[status(x)])+'"></span>';
+const sr=x=>'<span class="f77sr">'+H(x)+'</span>';
+function issue(i,mode,primary){
+ return '<li class="f77issue" data-focus77-id="'+H(i.id||'')+'"><div>'+dot(i.status)+'<b>'+H(i.label)+'</b>'+sr(states[status(i.status)])+(i.detail?'<p>'+H(i.detail)+'</p>':'')+(mode&&i.origin?'<small>Источник: '+H(i.origin)+'</small>':'')+'</div>'+(i.action===primary?.action&&i.task71===primary?.task71&&i.proNet===primary?.proNet?'':action(i,'f77minor'))+'</li>';
 }
-function output(i,mode){
- return '<div class="f77metric"><div>'+H(i.label)+'</div><strong>'+escapeValue(i.value,i.unit)+'</strong>'+badge(i.status)+(i.origin?'<small class="f77source" title="'+H(i.origin)+'">'+H(i.origin)+'</small>':'')+(mode&&i.detail?'<small>'+H(i.detail)+'</small>':'')+'</div>';
+function output(i,mode,{refs,missing=false,label}={}){
+ const source=i.origin||'';
+ const ref=refs?.get(source);
+ const numericValue=Number.isFinite(i.value),compact=numericValue&&(numeric.format(i.value)+' '+(i.unit||'')).length<=13;
+ const tag=missing?'':(i.status==='red'||i.status==='green'?dot(i.status):sr(states[status(i.status)]));
+ return '<div class="f77metric" data-focus77-metric="'+H(i.id||'')+'" data-focus77-id="'+H(i.id||'')+'"><div>'+H(label||i.label)+(ref?'<sup title="'+H(source)+'">'+ref+'</sup>':'')+'</div><strong><span class="f77value'+(compact?' f77number':'')+(i.id==='cad'?' f77cad':'')+'">'+escapeValue(i.value,i.unit)+'</span>'+tag+'</strong>'+
+ (missing?'<small>'+H(i.detail&&/^(?:не требуется|не применяется)/i.test(i.detail.trim())?i.detail:'Нет расчётного значения')+'</small>':'')+
+ (label&&netKey(i)&&label!==i.label?'<small>'+H(i.label)+(i.scope?' · '+H(i.scope):'')+'</small>':'')+
+ (!ref&&source?'<small>Источник: '+H(source)+'</small>':'')+
+ (mode&&i.detail?'<small>'+H(i.detail)+'</small>':'')+'</div>';
 }
 function optional(i,mode){
- return '<li><div><b>'+H(i.label)+'</b>'+(i.value!==undefined&&i.value!==null?' · '+escapeValue(i.value,i.unit):'')+(i.detail?'<p>'+H(i.detail)+'</p>':'')+(mode&&i.origin?'<small>Источник: '+H(i.origin)+'</small>':'')+'</div>'+action(i)+'</li>';
+ return '<li data-focus77-id="'+H(i.id||'')+'"><div><b>'+H(i.label)+'</b>'+(i.value!==undefined&&i.value!==null?' · '+escapeValue(i.value,i.unit):'')+(i.detail?'<p>'+H(i.detail)+'</p>':'')+(mode&&i.origin?'<small>Источник: '+H(i.origin)+'</small>':'')+'</div>'+action(i,'f77minor')+'</li>';
 }
+const netTitles={power:'Электроснабжение',water:'Водоснабжение',sewer:'Бытовые стоки',heat:'Теплоснабжение',rain:'Ливневая канализация',fire:'Пожаротушение',gas:'Газоснабжение',tel:'Связь'};
+const netKey=i=>/^(?:rso:\d+:|case:|passport:)(power|water|sewer|heat|rain|fire|gas|tel)$/.exec(i.id||'')?.[1];
+const volumeIDs=['apartments','area','sales','population','commercial','floors','gfa','footprint','norm-pop'];
 function render(model,mode){
  const cur=model.current||model.stages?.find(s=>s.id===stage);
  if(!cur)throw Error('Не удалось получить этап.');
- const issues=(cur.issues||[]).slice(0,3);
+ const listed=(cur.issues||[]).slice(0,3),issues=listed.filter(i=>i.status==='red'||i.value===null||i.value===undefined||i.value==='');
+ const filledPreliminary=listed.filter(i=>!issues.includes(i)&&i.status==='yellow');
+ const remaining=(cur.items||[]).filter(i=>i.status!=='green'&&!listed.some(x=>x.id===i.id));
  const allOutputs=[...(cur.items||[]).filter(i=>i.value!==null&&i.value!==undefined&&i.value!==''),...(cur.outputs||[])].filter((i,n,list)=>!i.id||list.findIndex(x=>x.id===i.id)===n);
- const outputs=allOutputs.slice(0,8),overflow=allOutputs.slice(8);
- const opts=cur.optional||[];
+ const opts=cur.optional||[],seen=new Set(),refs=new Map();
+ const primary=issues.find(i=>i.status==='red'&&i.action)||null;
  const scen=cur.id==='tep'?(model.scenarios||[]):[];
+ if(scen.length)allOutputs.filter(i=>i.id==='scenario').forEach(i=>seen.add(i));
+ const pick=(ids,label,allowMissing=false)=>{
+  const i=allOutputs.find(x=>ids.includes(x.id))||(allowMissing?opts.find(x=>ids.includes(x.id)):null);
+  if(!i)return allowMissing?{i:{id:ids[0],label,value:null},missing:true,label}:null;
+  seen.add(i);
+  if(i.origin&&!refs.has(i.origin))refs.set(i.origin,refs.size+1);
+  return {i,missing:!i.status,label};
+ };
+ let groups=[];
+ if(cur.id==='tep'){
+  groups=[{title:'Объём застройки',entries:volumeIDs.map(id=>pick([id],null)).filter(Boolean)},{title:'Территория и инфраструктура',entries:[]}];
+  // Show explicit missing essentials even if the pure model cannot provide a row for them.
+  const essentials={'kz':'Коэффициент застройки (Кз)','kpd':'Коэффициент плотности (КПЗ)','need:parking':'Потребность в парковке','need:green':'Озеленение','need:kids':'Детские площадки','need:sport':'Спортивные площадки','need:school':'Школа · потребность','need:doo':'ДОО · потребность'};
+  groups[1].entries=Object.entries(essentials).flatMap(([id,label])=>{const out=pick([id],label,true);const limit=id==='kz'||id==='kpd'?pick(['limit:'+id],id==='kz'?'Предел Кз':'Предел КПЗ'):null;return limit?[out,limit]:[out];});
+ }else if(cur.id==='net'){
+  groups=[{title:'Потребность по сетям',entries:Object.entries(netTitles).map(([key,label])=>{
+   const matches=allOutputs.filter(x=>netKey(x)===key);
+   const item=matches.find(x=>x.status==='red')||matches[0]||(cur.items||[]).find(x=>netKey(x)===key)||opts.find(x=>netKey(x)===key);
+   if(item){seen.add(item);if(item.origin&&!refs.has(item.origin))refs.set(item.origin,refs.size+1);}
+   return {i:item||{id:'net:'+key,label,value:null},missing:!item?.status,label};
+  })}];
+ }else{
+  groups=[{title:'Исходные данные',entries:allOutputs.slice(0,6).map(i=>pick([i.id],null)).filter(Boolean)}];
+ }
+ const overflow=allOutputs.filter(i=>!seen.has(i)),additional=opts.filter(i=>!seen.has(i)||cur.id==='net');
+ const hasMetrics=groups.some(g=>g.entries.length);
+ const metricMarkup=groups.filter(g=>g.entries.length).map(g=>'<section class="f77group"><h4>'+H(g.title)+'</h4><div class="f77metrics">'+g.entries.map(e=>output(e.i,mode,{...e,refs})).join('')+'</div></section>').join('');
+ const primaryBtn=primary?action(primary.action==='edit'?{...primary,actionLabel:'Ввод / ГПЗУ'}:primary,'f77next'):(nextStage[cur.id]?'<button type="button" class="f77next" data-focus77-step="'+nextStage[cur.id]+'">Далее: '+goLabel[nextStage[cur.id]]+' →</button>':action({action:'passport64',actionLabel:'Паспорт PDF'},'f77next'));
  return '<section id="focus77Short" class="f77short" aria-label="Короткий рабочий маршрут">'+
-  '<div class="f77intro"><div><h2>Оценка в три шага</h2><p>Только ключевые показатели и ближайшие действия. Все подробные расчёты остаются в полном режиме.</p></div><div class="f77legend" aria-label="Значения трёх статусов">'+Object.keys(states).map(badge).join('')+'</div></div>'+
-  '<nav class="f77steps" aria-label="Этапы оценки">'+model.stages.map((s,i)=>'<button type="button" data-focus77-step="'+H(s.id)+'" aria-current="'+(s.id===cur.id?'step':'false')+'"><span>'+Number(i+1)+'</span><b>'+H(labels[s.id]||s.label)+'</b>'+badge(s.status)+'</button>').join('')+'</nav>'+
-  '<div class="f77purpose"><label for="focus77Intent">Цель проверки</label><select id="focus77Intent" aria-label="Цель проверки">'+Object.entries(intents).map(([v,l])=>'<option value="'+H(v)+'"'+(model.intent===v?' selected':'')+'>'+H(l)+'</option>').join('')+'</select></div>'+
-  '<section class="f77card"><header><h3>'+H(goLabel[cur.id]||cur.label)+'</h3>'+badge(cur.status)+'</header>'+
-  (outputs.length?'<div class="f77metrics">'+outputs.map(i=>output(i,mode)).join('')+'</div>':'<p>Для расчёта нужны исходные данные.</p>')+
-  (scen.length?'<div class="f77scenarios"><h4>Вариант застройки</h4><div>'+scen.map(s=>'<article class="'+(s.selected?'selected':'')+'">'+badge(s.status)+'<b>'+H(s.label)+'</b>'+(Array.isArray(s.outputs)?s.outputs.slice(0,2).map(i=>'<small>'+H(i.label)+': '+escapeValue(i.value,i.unit)+'</small>').join(''):'')+(mode&&s.detail?'<small>'+H(s.detail)+'</small>':'')+action({...s,disabled:s.selected,actionLabel:s.selected?'Выбран':'Выбрать'},s.selected?'f77chosen':'')+'</article>').join('')+'</div></div>':'')+
-  '<h4>Что сделать сейчас</h4>'+(issues.length?'<ol id="focus77Issues">'+issues.map(i=>issue(i,mode)).join('')+'</ol>':'<p>В рамках выбранной цели открытых действий на этом этапе нет. Это не заключение о соответствии.</p>')+
-  (opts.length||overflow.length?'<details id="focus77Additional"><summary>Дополнительно</summary>'+(overflow.length?'<div class="f77metrics">'+overflow.map(i=>output(i,mode)).join('')+'</div>':'')+(opts.length?'<ul>'+opts.map(i=>optional(i,mode)).join('')+'</ul>':'')+'</details>':'')+
-  '<div class="f77footer">'+action({action:route[cur.id]||'go-plot',actionLabel:'Открыть подробный раздел'})+(nextStage[cur.id]?'<button type="button" class="f77next" data-focus77-step="'+nextStage[cur.id]+'">Далее: '+goLabel[nextStage[cur.id]]+' →</button>':action({action:'passport64',actionLabel:'Паспорт PDF'},'f77next'))+'</div>'+
-  '</section><p class="f77disclaimer">'+H(model.disclaimer||'Предварительная оценка. Подтверждение применимости норм и расчётов остаётся за специалистом.')+'</p>'+
+  '<div class="f77intro"><nav class="f77steps" aria-label="Этапы оценки">'+model.stages.map((s,i)=>'<button type="button" data-focus77-step="'+H(s.id)+'" aria-current="'+(s.id===cur.id?'step':'false')+'"><span>'+Number(i+1)+'</span><b>'+H(labels[s.id]||s.label)+'</b>'+dot(s.status)+sr(states[status(s.status)])+'</button>').join('')+'</nav>'+
+  '<div class="f77purpose"><label for="focus77Intent">Цель</label><select id="focus77Intent" aria-label="Цель проверки">'+Object.entries(intents).map(([v,l])=>'<option value="'+H(v)+'"'+(model.intent===v?' selected':'')+'>'+H(l)+'</option>').join('')+'</select></div></div>'+
+  '<section class="f77card"><header><div><h3>'+H(goLabel[cur.id]||cur.label)+'</h3>'+badge(cur.status)+'</div><div class="f77headerActions">'+(cur.id==='plot'&&primary?.action!=='edit'?action({action:'edit',actionLabel:'Ввод / ГПЗУ'},'f77minor'):'')+primaryBtn+'</div></header>'+
+  (scen.length?'<div class="f77scenarios"><h4>Вариант застройки</h4><div>'+scen.map(s=>'<article class="'+(s.selected?'selected':'')+'"><b>'+H(s.label)+'</b>'+(Array.isArray(s.outputs)?s.outputs.slice(0,2).map(i=>'<small>'+H(i.label)+': '+escapeValue(i.value,i.unit)+'</small>').join(''):'')+(s.status==='red'?'<small>'+dot(s.status)+H(s.detail||'Нет расчётного варианта')+'</small>':'')+action({...s,disabled:s.selected,actionLabel:s.selected?'Выбран':'Выбрать'},s.selected?'f77chosen':'f77minor')+'</article>').join('')+'</div></div>':'')+
+  (hasMetrics?metricMarkup:'<p>Для расчёта нужны исходные данные.</p>')+
+  (refs.size?'<details class="f77sources"><summary>Источники показателей</summary><ol>'+[...refs].map(([s,n])=>'<li>'+n+'. '+H(s)+'</li>').join('')+'</ol></details>':'')+
+  (cur.id==='net'?'<p class="f77note">Это потребности или ориентиры. Запрос и лимит ТУ сверяются отдельно. Без подтверждённых ТУ запас не определён.</p>':cur.id==='tep'?'<p class="f77note">Расчётная потребность не подтверждает наличие мест или нормативное соответствие.</p>':'')+
+  '<h4>Что уточнить сейчас</h4>'+(issues.length?'<ol id="focus77Issues">'+issues.map(i=>issue(i,mode,primary)).join('')+'</ol>':(!filledPreliminary.length?'<p class="f77note">Нет открытых действий для выбранной цели.</p>':''))+(filledPreliminary.length?'<p class="f77note">Предварительно: '+filledPreliminary.map(i=>H(i.label)).join(' · ')+'. Сверка источников в подробном разделе.</p>':'')+
+  (remaining.length?'<details id="focus77Remaining"><summary>Остальные вопросы проверки · '+remaining.length+'</summary><ol>'+remaining.map(i=>issue(i,mode,null)).join('')+'</ol></details>':'')+
+  (additional.length||overflow.length?'<details id="focus77Additional"><summary>Дополнительно</summary>'+(overflow.length?'<div class="f77metrics">'+overflow.map(i=>output(i,mode)).join('')+'</div>':'')+(additional.length?'<ul>'+additional.map(i=>optional(i,mode)).join('')+'</ul>':'')+'</details>':'')+
+  '<div class="f77footer">'+action({action:route[cur.id]||'go-plot',actionLabel:'Подробный раздел →'},'f77minor')+'</div>'+
+  '</section><p class="f77disclaimer">Проверено — сверка конкретного источника или расчёта; не заключение о соответствии. Без отдельной отметки расчётные значения предварительные. Красное — требуется уточнение.</p>'+
  '</section>';
 }
 function mount(app,{read,mode=false}={}){
@@ -55,7 +100,7 @@ function mount(app,{read,mode=false}={}){
  app.prepend(host);
  function draw(focusTarget=''){
   host.dataset.short=String(short);
-  host.innerHTML='<div class="f77switchbar"><div class="f77switch" role="group" aria-label="Представление рабочего стола"><button type="button" data-focus77-mode="short" aria-pressed="'+short+'">Короткий режим</button><button type="button" data-focus77-mode="full" aria-pressed="'+!short+'">Полный режим</button></div>'+(short?'':'<span>3 шага · только главное</span>')+'</div>';
+  host.innerHTML='<div class="f77switchbar"><strong class="f77switchTitle">Рабочий стол · представление</strong><div class="f77switch" role="group" aria-label="Представление рабочего стола"><button type="button" data-focus77-mode="short" aria-pressed="'+short+'">Короткий режим</button><button type="button" data-focus77-mode="full" aria-pressed="'+!short+'">Полный режим</button></div>'+(short?'':'<span>Короткий: только необходимое · 3 шага</span>')+'</div>';
   if(short){
    try{
     const options={stage};if(intent)options.intent=intent;
@@ -68,7 +113,7 @@ function mount(app,{read,mode=false}={}){
  host.addEventListener('click',e=>{
   const sw=e.target.closest('[data-focus77-mode]');if(sw){short=sw.dataset.focus77Mode==='short';draw('[data-focus77-mode="'+sw.dataset.focus77Mode+'"]');return;}
   const nav=e.target.closest('[data-focus77-step]');if(nav&&Object.hasOwn(labels,nav.dataset.focus77Step)){stage=nav.dataset.focus77Step;draw('.f77steps [data-focus77-step="'+stage+'"]');return;}
-  const a=e.target.closest('button[data-act]');if(a&&['norm72-edit','lock71-edit','go-home'].includes(a.dataset.act)){
+  const a=e.target.closest('button[data-act]');if(a&&(['norm72-edit','lock71-edit','go-home'].includes(a.dataset.act)||(a.dataset.act==='w71-task'&&a.dataset.task71==='tep'))){
     // Existing direct jump may open an element on the original workbench.
     // Restore the original cards before the existing Studio click handler executes.
     short=false;host.dataset.short='false';
@@ -124,5 +169,6 @@ function decorateWizard(app,{read}={}){
  }
  form.addEventListener('input',update);form.addEventListener('change',update);update();
 }
-return Object.freeze({mount,render,decorateWizard});
+function resetRoute(){stage='plot';intent=null;}
+return Object.freeze({mount,render,decorateWizard,resetRoute});
 });

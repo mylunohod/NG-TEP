@@ -100,6 +100,24 @@ function assess(state={},options={}){
   else if(valid)add('tep',k,f.label,'yellow',f.val,f.unit,f.source,usingCase?'Сценарное значение.':'Число известно; методику, источник и охват проверить.',usingCase?null:'go-calc','outputs');
   else optional('tep',k,f.label,null,f.unit,f.source,'Необязательное для выбранной предварительной задачи. Уточняется в проекте.', 'go-calc');
  }
+ // Read only ratios and limits returned by the existing planning solver.
+ // Do not mix a selected concept with project values, nor apply an unrelated floor row.
+ const floorValues=(s.houses||[]).map(h=>M.n(h.floors));
+ const floor=usingCase?numeric(selected.fl):actual&&floorValues.length&&floorValues.every(x=>Number.isSafeInteger(x)&&x>0)?Math.max(...floorValues):null;
+ if(floor!==null)add('tep','floors','Этажность · максимальная','yellow',floor,'эт.',usingCase?'Условный сценарий':'Все дома по исходным ТЭП','Не разрешённая предельная этажность.',null,'outputs');
+ else optional('tep','floors','Этажность · максимальная',null,'эт.','ТЭП домов','Не задана для всех домов; не выводим частичное максимальное значение.','go-calc');
+ for(const [key,label,unit,normKey] of [['kz','Кз','%','normKz'],['kpd','КПЗ','м²/м²','normKpd']]){
+   const check=d[key],val=usingCase?numeric(selected[key]):actual?numeric(check?.current):null;
+   const limit=usingCase?numeric(selected[normKey]):actual?numeric(check?.limit):null;
+   const basis=usingCase?'Условный сценарий '+selected.name:actual?'PlanningEngine · введённые ТЭП':'Нет сопоставимой базы';
+   if(val!==null)add('tep',key,label,'yellow',val,unit,basis,'Фактическое отношение/сценарий, не подтверждение допустимости.',null,'outputs');
+   else optional('tep',key,label,null,unit,basis,'Нужна сопоставимая площадь участка и застройки.','go-calc');
+   // Limit is never green unless verification model explicitly proves this exact basis.
+   if(limit!==null&&!noReg&&!regConflict&&!d.contextError&&!cadIssue&&!split){
+     add('tep','limit:'+key,label+' · известный предел','yellow',limit,unit,check?.source||'Из ограничений сценария','Применимость и редакцию проверяет специалист.',null,'outputs');
+     if(val!==null&&val>limit+1e-7)add('tep','exceed:'+key,label+' · превышение','red',val,unit,check?.source||'Известный предел','Расчётное значение превышает '+limit+' '+unit+'. Сверьте основание и исправьте проект.','go-plot');
+   }else optional('tep','limit:'+key,label+' · предел',null,unit,check?.source||'ГПЗУ / ПЗЗ','Предел не подтверждён для данной базы; не подставлять ноль.','go-plot');
+ }
  // Normative needs and project provisions are separate; use established engine outputs.
  const facts=[['parking','Потребность в парковке','м/м',usingCase?selected.parking:c.total],['green',usingCase?'Озеленение · резерв сценария':'Озеленение · потребность','м²',usingCase?selected.greenArea:c.vegetation],['doo','Детский сад · потребность','мест',usingCase?selected.doo:c.doo],['school','Школа · потребность','мест',usingCase?selected.school:c.school],['kids','Детские площадки · ориентир','м²',usingCase?selected.kids:c.kids],['sport','Спортивные площадки · ориентир','м²',usingCase?selected.sport:c.sport]];
  for(const [k,label,unit,val] of facts){const n=numeric(val);if(n!==null)add('tep','need:'+k,label,'yellow',n,unit,usingCase?'Условный сценарий':'Расчётная потребность по принятой модели','Не подтверждение вместимости или соответствия; отделять факт/потребность.',null,'outputs');else optional('tep','need:'+k,label,null,unit,'Расчётная потребность','Не рассчитано; уточните состав, нормы и основание.','go-calc')}
@@ -179,7 +197,7 @@ function assess(state={},options={}){
  });
  for(const stage of stages){
   stage.items=unique(stage.items);stage.outputs=unique(stage.outputs);stage.optional=unique(stage.optional).filter(x=>!stage.items.some(a=>a.id===x.id)&&!stage.outputs.some(a=>a.id===x.id));
-  stage.issues=stage.items.filter(x=>x.status!=='green').sort((a,b)=>level[a.status]-level[b.status]).slice(0,3);
+  const open=stage.items.filter(x=>x.status!=='green').sort((a,b)=>level[a.status]-level[b.status]);stage.issues=open.slice(0,3);stage.remainingIssues=open.slice(3);
   stage.status=stage.items.some(x=>x.status==='red')?'red':stage.items.some(x=>x.status==='yellow')||stage.outputs.some(x=>x.status==='yellow')||(!stage.items.length&&!stage.outputs.length)?'yellow':'green';
   if(stage.status==='green'&&intent==='quick')stage.status='yellow'; // a preliminary stage never certifies itself
   if(stage.id==='plot'&&stage.status==='green'&&(!['egrn','gpzu','pzz','rngp'].every(id=>docs[id]?.state==='record')||rowGeo?.level!=='record'))stage.status='yellow';

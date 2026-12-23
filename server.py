@@ -17,6 +17,8 @@ from threading import Lock, BoundedSemaphore
 from urllib.parse import urlsplit, unquote
 
 import parcel
+import projects77
+import sqlite3
 
 ROOT = Path(__file__).resolve().parent / "dist"
 API_LIMIT = 5 * 1024 * 1024
@@ -53,6 +55,7 @@ class Config:
         self.api_token = api_token
         self.data = Path(data).resolve() / "backups"
         self.data.mkdir(parents=True, mode=0o700, exist_ok=True)
+        self.projects_path = self.data.parent / "projects" / "projects.sqlite3"
         if not self.data.is_dir():
             raise ValueError("Backup volume not writable")
         probe = self.data / (".write-test-" + secrets.token_hex(8))
@@ -329,7 +332,11 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self.path == "/api/session":
             return self.reply(200, {"session": self.server.nonce, "configured": bool(self.server.config.api_token),
-                                    "demo": parcel.DEMO, "transport": "web74"})
+                                    "demo": parcel.DEMO, "transport": "web74", "pointLookup": True, "projects": True})
+        if self.path == "/api/capabilities":
+            return self.reply(200, projects77.capabilities())
+        if self.path == "/api/projects" or self.path.startswith("/api/projects/"):
+            return self.project_api(False)
         if self.path == "/api/backups":
             try:
                 return self.reply(200, {"backups": self.backup_list(), "limit": BACKUP_COUNT})
@@ -353,13 +360,51 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if not self.authenticated():
             return
-        if self.path not in ("/api/parcel", "/api/backups"):
+        project_route = self.path == "/api/projects" or self.path.startswith("/api/projects/")
+        if self.path not in ("/api/parcel", "/api/parcel/point", "/api/backups") and not project_route:
             return self.reply(404, {"error": "Не найдено"})
         if not self.authorized_post():
             return self.reply(403, {"error": "Недействительный сеанс или адрес страницы. Обновите страницу."})
+        if project_route:
+            return self.project_api(True)
         if self.path == "/api/backups":
             return self.save_backup()
+        if self.path == "/api/parcel/point":
+            return self.request_point_parcel()
         return self.request_parcel()
+
+    def project_api(self, post):
+        path = self.path.split("/")
+        store = self.server.projects
+        try:
+            if path == ["", "api", "projects"]:
+                if post:
+                    return self.reply(201, {"project": store.create(strict_load(self.read_body(projects77.MAX_SNAPSHOT + 512)))})
+                return self.reply(200, {"projects": store.list()})
+            if len(path) < 4:
+                raise projects77.Missing
+            pid = projects77.require_id(path[3])
+            if len(path) == 4:
+                if post:
+                    return self.reply(200, {"project": store.save(pid, strict_load(self.read_body(projects77.MAX_SNAPSHOT + 512)))})
+                return self.reply(200, store.get(pid))
+            if len(path) == 5 and path[4] == "restore" and post:
+                return self.reply(200, {"project": store.restore(pid, strict_load(self.read_body(512)))})
+            if not post and len(path) == 5 and path[4] == "revisions":
+                return self.reply(200, store.revisions(pid))
+            if not post and len(path) == 6 and path[4] == "revisions" and projects77.REVISION.fullmatch(path[5]):
+                return self.reply(200, store.get(pid, int(path[5])))
+            raise projects77.Missing
+        except projects77.Missing:
+            return self.reply(404, {"error": "Проект или ревизия не найдены."})
+        except projects77.Conflict as exc:
+            return self.reply(409, {"error": str(exc)})
+        except projects77.Invalid as exc:
+            return self.reply(422, {"error": str(exc)})
+        except (ValueError, UnicodeError, RecursionError, TypeError):
+            return self.reply(422, {"error": "Некорректный JSON или запрос."})
+        except (OSError, sqlite3.Error):
+            return self.reply(503, {"error": "Хранилище проектов недоступно. Ваш локальный проект не заменён."})
 
     def request_parcel(self):
         try:
@@ -388,6 +433,46 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception:
             # No exception messages from provider or transport may leak credentials.
             return self.reply(502, {"error": "Ответ не получен или не прошёл проверку. Проверьте историю запросов перед повтором."})
+        finally:
+            self.server.busy.release()
+
+    def request_point_parcel(self):
+        try:
+            q = strict_load(self.read_body(512))
+            if not isinstance(q, dict) or set(q) != {"lat", "lon", "consent"} or q["consent"] is not True:
+                raise ValueError
+            lat, lon = parcel.check_point(q["lat"], q["lon"])
+        except (ValueError, UnicodeError, RecursionError, OSError):
+            return self.reply(422, {"error": "Укажите широту и долготу WGS84 числами и подтвердите отдельный запрос."})
+        key = self.server.config.api_token
+        if not key:
+            return self.reply(409, {"error": "Личный серверный ключ не настроен. Запрос не отправлен."})
+        if not self.server.busy.acquire(False):
+            return self.reply(429, {"error": "Дождитесь предыдущего запроса."})
+        try:
+            lookup = getattr(self.server, "lookup_point", None)
+            obj = lookup(lat, lon, key) if lookup else parcel.provider_point(lat, lon, key, limit=API_LIMIT, decode=strict_load)
+            if obj is None:
+                self.send_response(204)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if not isinstance(obj, dict):
+                raise ValueError
+            cn = obj.get("area_number")
+            parcel.check(cn)
+            result = limited(obj, cn)
+            # If provider returned a contour, it must be valid and contain the selected point.
+            source_geom = obj["data"].get("area_geometry")
+            geom = result["data"].get("area_geometry")
+            if source_geom is not None and (geom is None or not parcel.point_in_geometry(geom, lat, lon)):
+                raise ValueError("Provider contour does not contain selected point")
+            raw = dump(result)
+            if len(raw) > API_LIMIT or key.encode() in raw:
+                raise ValueError
+            return self.reply(200, result)
+        except Exception:
+            return self.reply(502, {"error": "Ответ не получен или не прошёл проверку соответствия точке. Проверьте историю запросов перед повтором."})
         finally:
             self.server.busy.release()
 
@@ -461,7 +546,12 @@ class Server(ThreadingHTTPServer):
 
 
 def create_server(config, port=8080, bind="0.0.0.0", lookup=provider_request):
+    try:
+        store = projects77.Store(config.projects_path)
+    except sqlite3.Error:
+        raise OSError("Project database unavailable") from None
     server = Server((bind, port), partial(Handler, directory=str(ROOT)))
+    server.projects = store
     server.config = config
     server.nonce = secrets.token_urlsafe(32)
     server.busy = Lock()

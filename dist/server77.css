@@ -1,0 +1,7 @@
+.server77{padding:1rem;margin:1rem 0;border:1px solid #d5d5d5;border-radius:12px;min-width:0;background:#fff}
+.server77>summary{cursor:pointer;font-weight:700}
+.server77Actions{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin:.5rem 0}
+.server77 article{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;padding:.65rem;border-bottom:1px solid #ddd;overflow-wrap:anywhere}
+.server77 article small{display:block;color:#575757}
+.server77Status,.server77Binding{overflow-wrap:anywhere}
+.server77Status{font-weight:600}

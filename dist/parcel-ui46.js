@@ -22,7 +22,8 @@ const block=`<section class="cp46" aria-label="Кадастровые сведе
  <div id="m30Connection" class="cpHelp" role="status"></div>
  <details><summary>Поиск через сервер Земеля.API</summary>
  <p>Демо-запрос использует общедоступный демонстрационный номер. Личный ключ задаётся только на сервере. Каждый запрос подтверждается отдельно и может расходовать квоту; автоматических повторов нет.</p>
- <p>Поставщику передаётся только кадастровый номер и перечень полей. Проект и документы остаются в вашем браузере. Без ключа доступны импорт JSON, выписка ЕГРН и НСПД.</p></details>
+ <p>При поиске по номеру поставщику передаётся кадастровый номер и перечень полей, при поиске по точке — координаты и перечень полей. Проект и документы остаются в вашем браузере. Без ключа доступны импорт JSON, выписка ЕГРН и НСПД.</p></details>
+ ${root.Point77?.block||''}
  <details id="m30Egrn"><summary>Импорт выписки ЕГРН (XML) · без интернета</summary>
  <p>Распакуйте выписку и выберите XML земельного участка. Обрабатывается в браузере, без отправки файла. Сначала появится карточка; в паспорт значения переносятся только после сверки. Подпись не проверяется.</p>
  <label><input type="checkbox" id="m30Metric"> В выписке проверены метрическая система координат и оси X — север, Y — восток. Импортировать только простой замкнутый контур.</label>
@@ -35,9 +36,9 @@ const block=`<section class="cp46" aria-label="Кадастровые сведе
  <button id="m30NSPDPaste" type="button">Предпросмотр справки</button>
  <small>Без проверенных координат карта не создаётся, зоны не считаются свободными от ограничений. Извлечение не подтверждает нормы.</small></details>
  <div id="m30Unified75" hidden></div><div id="m30Notice" role="status" aria-live="polite"></div><div id="m30Preview" hidden></div></section>`;
-function attach({stateRef,region,query,show,clear,refresh}){
+function attach({stateRef,region,query,show,clear,refresh,getMap=()=>null,armMap=()=>{}}){
  const host=el('Preview'),button=el('Online'),test=el('Try'),note=el('Notice'),saved=el('Cards');
- let serial=0,session=null,active=null;
+ let serial=0,session=null,active=null,requestPending=false,pointPanel=null;
  const valid=()=>state===stateRef&&el('Preview')===host;
  function inform(s,bad=false){note.textContent=s;note.className=bad?'mwarn':'cpInfo'}
  function reset(){
@@ -50,9 +51,10 @@ function attach({stateRef,region,query,show,clear,refresh}){
  el('Compare75').onclick=()=>{try{const cad=P.id(query()),rr=region(),rows=Sources75.compare(stateRef,cad,rr),panel=el('Unified75'); panel.hidden=false;panel.innerHTML='<h3>Единая карточка · '+esc(cad)+'</h3><p>Справочно. Не заменяет паспорт и проверку документов; непривязанные ПЗЗ не участвуют в сравнении.</p><div class="scroll"><table><thead><tr><th>Поле</th><th>Источник / дата / страница</th><th>Значение</th><th>Статус</th></tr></thead><tbody>'+rows.map(r=>r.values.length?r.values.map(v=>'<tr><td>'+esc(r.label)+'</td><td>'+esc([v.source,v.file,v.date||v.received,v.page].filter(Boolean).join(' · '))+(v.quote?'<br><small>'+esc(v.quote)+'</small>':'')+'</td><td>'+esc(v.value??'—')+'</td><td>'+esc(v.bound?r.status:'Не привязан к ЗУ')+'</td></tr>').join(''):'<tr><td>'+esc(r.label)+'</td><td>—</td><td>—</td><td>Нет данных</td></tr>').join('')+'</tbody></table></div><button id="m30UnifiedExcel75" type="button">Excel источников</button><button id="m30UnifiedClose75" type="button">Закрыть сравнение</button>';el('UnifiedClose75').onclick=()=>{panel.hidden=true;panel.innerHTML=''};el('UnifiedExcel75').onclick=()=>AuditUI.download(NGExcel.write({'Источники':[['Поле','Источник','Документ','Дата','Получено / принято','Страница','Цитата','Значение','Статус'],...rows.flatMap(r=>r.values.length?r.values.map(v=>[r.label,v.source,v.file,v.date,v.received,v.page,v.quote,v.value,v.bound?r.status:'Не привязан']):[[r.label,'','','','','','',null,'Нет данных']])]}),'Источники_'+cad.replaceAll(':','_')+'.xlsx')}catch(e){inform(e.message,true)}};
  const status=el('Connection');
  function connection(s){
-  session=s;button.disabled=!s?.configured;test.disabled=!s;
+  session=s;button.disabled=requestPending||!s?.configured;test.disabled=requestPending||!s;pointPanel?.connect(s,requestPending);
   status.textContent=s?.transport==='web74'?(s.configured?'Подключён серверный ключ Земели. Каждый запрос подтверждается отдельно и может расходовать квоту.':'Демо доступно. Личный серверный ключ пока не подключён.') : s?.configured?'Личный ключ подключён до закрытия сервера. Запрос по номеру может расходовать квоту.':s?'Доступна проверка на демо-номере. Для своего участка запустите START_API.bat.':'Для онлайн-поиска нужен настроенный сервер или START_API.bat. Здесь работают сохранённые карты и импорт JSON.';
  }
+ pointPanel=root.Point77?.attach({request:requestPoint,invalidate:reset,getMap,armMap});
  connection(null);
  if(location.protocol==='https:'){
   fetch('/api/session',{cache:'no-store',redirect:'error'}).then(r=>r.ok?r.json():null).then(s=>{if(valid()&&s?.session&&(location.protocol!=='https:'||s.transport==='web74'))connection(s)}).catch(()=>{if(valid())connection(null)});
@@ -66,13 +68,13 @@ function attach({stateRef,region,query,show,clear,refresh}){
   const matches=ids.length===1&&ids[0]===c.cad&&project.opt.region===c.region;
   const planned=matches&&project.opt.scope!=='separate'?Model.n(project.shared?.land):null;
   const otherSource=!!old&&old.channel!==c.channel&&(old.channel==='nspd'||c.channel==='nspd');
-  const can=!stored&&!!c.region&&c.region===project.opt.region&&!result.sample;
+  const can=!stored&&!!c.region&&c.region===project.opt.region&&!result.sample&&!result.pointForeign;
   const pair=(label,value)=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value||'—')+'</dd></div>';
   const sqm=x=>Number.isFinite(x)?number(x)+' м²':'—';
   const content=[...(c.channel==='egrn'?[['Площадь по выписке',sqm(c.egrnArea)],['Система координат',c.crs],['Номер выписки',c.reg]]:[]),[c.channel==='nspd'?'Площадь по справке (не подтверждена)':'Уточнённая площадь',sqm(c.verified)],['Декларированная',sqm(c.declared)],['По контуру ≈',sqm(c.area)],
    ['Контур минус сведения',sqm(ref&&c.area?c.area-ref:null)],['Проектный ЗУ',sqm(planned)],[stored?'Карта проекта':'Прежняя карта',sqm(area)],
    ['Категория земель',c.category],['Статус',c.status],['Кадастровая стоимость',c.cost?number(c.cost)+' ₽':'—'],['ВРИ по документу',c.use],['Зоны ПЗЗ',c.pzz.join(' / ')],['Прежняя карточка',old&&!stored?sqm(old.egrnArea??old.verified??old.declared):'—'],...(old&&!stored&&otherSource?[['Прежний источник',source(old)],['Прежний адрес',old.address],['Прежний ВРИ',old.use]]:[])];
-  active={result,q:query(),rr:region(),before:JSON.stringify([project.parcels46,project.maps30,project.opt.region,project.sources75])};
+  active={result,q:query(),rr:region(),before:JSON.stringify([project.parcels46,project.maps30,project.opt.region,project.sources75]),pointBefore:result.point77?JSON.stringify(project):null};
   host.innerHTML='<div class="cpTitle"><div><small>'+esc(source(c))+' · '+(stored?'сохранённая карточка':'предпросмотр')+'</small><h2>'+esc(c.cad)+'</h2></div><button id="m30Close" type="button">Закрыть</button></div>'+
    '<p>'+esc(c.address||'Адрес не указан')+'</p><div class="cpGrid"><div class="cpImage">'+outline(result.shape,c.cad)+'<small>'+(stored?'Показана карта проекта. При сохранении только карточки контур и зоны могут относиться к другой дате.':'Синим показана граница, фиолетовым — пересечения')+'</small></div><dl>'+content.map(t=>pair(...t)).join('')+'</dl></div>'+
    '<p class="cpHelp">'+((c.channel==='egrn'||c.channel==='nspd')?'Дата документа — '+esc(c.when||'не указана'):'Дата поставщика — '+esc(date(c.when)))+' · Получено — '+esc(date(c.received))+' · Площади пересечений не суммируются.</p>'+
@@ -87,6 +89,7 @@ function attach({stateRef,region,query,show,clear,refresh}){
   function save(wantMap){
    try{
     if(!valid()||active?.result!==result||query()!==active.q||region()!==active.rr||active.before!==JSON.stringify([project.parcels46,project.maps30,project.opt.region,project.sources75]))throw Error('Данные изменились. Откройте свежий ответ.');
+    if(result.pointForeign||result.point77&&(active.pointBefore!==JSON.stringify(project)||!root.Point77.matchesProject(project,query(),c.cad,region())))throw Error('Контекст проекта изменился или номер отличается. Откройте свежий ответ.');
     const next=Sources75.merge(project,result,wantMap);
     if(!confirm((old||wantMap&&oldMap?'Добавить новый источник? Прежняя карточка сохраняется, резервная копия выгружается в JSON. ':'')+'Сохранить '+(wantMap?'карту и карточку ':'карточку ')+c.cad+'? ТЭП не изменятся.'))return;
     if(old||wantMap&&oldMap)AuditUI.download(new Blob([JSON.stringify(NGSnapshot.pack([{id:'current',variant:'До обновления ЗУ',snapshot:project}]))],{type:'application/json'}),'До_обновления_ЗУ_'+c.cad.replaceAll(':','_')+'.json');
@@ -110,11 +113,11 @@ function attach({stateRef,region,query,show,clear,refresh}){
   clear();el('Status').textContent='';paint(result);inform('Сведения получены. Проверьте их перед сохранением.');
  }
  async function request(isDemo){
-  if(!session||!valid())return;
+  if(!session||!valid()||requestPending)return;
   try{
    const q=query(),rr=region(),cn=isDemo?P.demo:P.id(q),snapshot=JSON.stringify(stateRef);
    if(!confirm('Передать номер '+cn+' в Земеля.API? '+(isDemo?'Публичный демонстрационный запрос.':'Возможен расход платной квоты.')))return;
-   reset();const token=serial;test.disabled=button.disabled=true;inform('Получаем сведения по '+cn+'…');
+   requestPending=true;reset();const token=serial;connection(session);inform('Получаем сведения по '+cn+'…');
    const res=await fetch('/api/parcel',{method:'POST',headers:{'X-TEP-Session':session.session,'Content-Type':'application/json'},body:JSON.stringify({cad:cn,demo:isDemo,...(session.transport==='web74'?{consent:true}:{})}),redirect:'error',signal:AbortSignal.timeout(160000)});
    const raw=await res.json();
    if(!valid()||serial!==token)return;
@@ -122,7 +125,25 @@ function attach({stateRef,region,query,show,clear,refresh}){
    if(q!==query()||rr!==region()||snapshot!==JSON.stringify(stateRef))throw Error('Проект или номер изменился. Ответ не применён.');
    load(raw,cn,rr,isDemo?'demo':'api')
   }catch(err){if(valid())inform(err.name==='TimeoutError'||err instanceof TypeError?'Нет ответа. Проверьте сервер и историю запросов перед повтором.':err.message,true)}
-  finally{if(valid())connection(session)}
+  finally{requestPending=false;if(valid())connection(session)}
+ }
+ async function requestPoint(point,report){
+  if(!session?.configured||session.pointLookup!==true||!valid()||requestPending)return;
+  try{
+   const body=root.Point77.payload(point),q=query(),rr=region(),snapshot=JSON.stringify(stateRef);
+   if(!confirm('Передать точку WGS84 (широта '+body.lat+'°, долгота '+body.lon+'°) в Земеля.API? Возможен расход платной квоты.'))return;
+   requestPending=true;reset();const token=serial;connection(session);report('Получаем сведения по точке…');
+   const res=await fetch('/api/parcel/point',{method:'POST',headers:{'X-TEP-Session':session.session,'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(160000)});
+   const raw=res.status===204?null:await res.json();
+   if(!valid())return;if(serial!==token){report('Контекст изменился. Ответ отброшен.');return;}
+   if(q!==query()||rr!==region()||snapshot!==JSON.stringify(stateRef))throw Error('Проект или выбранный участок изменился. Ответ не применён.');
+   if(res.status===204){report('По данным поставщика участок в этой точке не найден. Это не подтверждает отсутствие зарегистрированных прав или ограничений.');return}
+   if(!res.ok)throw Error(raw?.error||'Ошибка сервиса '+res.status);
+   const result=root.Point77.preview(raw,stateRef,q,rr,point);result.point77=true;
+   // Preview only: preserve current query / contour until explicit save or normal selection.
+   paint(result);report('Сведения получены. Сверьте номер, границу и источники. '+(result.pointForeign?'Доступен только просмотр.':'Для переноса данных требуется отдельное сохранение.'));host.scrollIntoView({block:'nearest'});
+  }catch(err){if(valid())report(err.name==='TimeoutError'||err instanceof TypeError?'Нет ответа. Проверьте сервер и историю запросов перед повтором.':err.message,true)}
+  finally{requestPending=false;if(valid())connection(session)}
  }
  el('Metric').onchange=()=>{reset();inform('Для новой настройки импортируйте XML заново.')};
  el('XML').onchange=async ev=>{
@@ -155,7 +176,7 @@ function attach({stateRef,region,query,show,clear,refresh}){
  el('NSPDPaste').onclick=()=>importNSPD(null);
  button.onclick=()=>request(false);test.onclick=()=>request(true);
  el('Copy').onclick=async()=>{try{const cn=P.id(query());await navigator.clipboard.writeText(cn);inform('Номер скопирован. Вставьте его в поиск НСПД.')}catch{el('Query').select();inform('Выделите один номер и нажмите Ctrl+C.',true)}};
- return {reset,load,cards}
+ return {reset,load,cards,point:pointPanel}
 }
 root.ParcelUI46={attach,block}
 })(window);

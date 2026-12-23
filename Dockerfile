@@ -3,7 +3,7 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN groupadd -g 568 ngtep && useradd --no-log-init --home-dir /nonexistent --shell /usr/sbin/nologin -u 568 -g 568 ngtep \
     && install -d -o 568 -g 568 -m 0700 /data
-COPY --chown=0:0 server.py parcel.py ./
+COPY --chown=0:0 server.py parcel.py projects77.py ./
 COPY --chown=0:0 dist ./dist
 USER 568:568
 EXPOSE 8080

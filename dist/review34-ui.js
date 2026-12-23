@@ -79,7 +79,7 @@ function plot({app,paper,m}){
  '<label><span><input name="apply" type="checkbox" '+(geo.applied?'checked':'')+'> Применить отсечение пятна к вариантам</span></label><div class="r34actions"><button type="submit">Сохранить сверку</button></div><p id="r34mapStatus" role="status"></p></form>'+
  (geo.g&&!(d.land>0)?action('area','Принять площадь из карты'):'')+'<p>При расхождении площадей карта не подменяет исходные данные. Рабочий порог сверки: 0,5% или 1 м², что больше; это не нормативный допуск.</p>')+'</section></div>'+
  '<section class="box27 z57"><div id="r57registry"></div>'+btn('map30','Открыть реестр и сверить ограничения',true)+'</section>'+
- '<section class="box27"><div id="layout75host"></div></section>'+
+ '<section class="box27"><div id="layout75host"></div></section>'+'<section class="box27"><div id="envelope77Host"></div></section>'+' <section class="box27"><div id="layout77Host"></div></section>'+
  '<section class="box27"><h2>Варианты на одном участке</h2><p>Сценарии используют одни ограничения и разные допущения по этажности, квартирографии и парковке. '+(geo.applied?'Учтён предел пятна по карте.':'Карта не участвует, пока её не привязали.')+'</p>'+
  (cases.length?rows(['Вариант','Квартир','Квартиры, м²','Пятно, м²','Этажей','Треб. м/м','Что ограничивает','Расчёт нагрузок'],cases.map(a=>[H(a[0]),...a.slice(1,6).map(v=>F(v)),H(a[6]),a[8]==null?'—':action('case:'+a[8],d.idx===a[8]&&d.concept?'Открыть выбранный':'Взять вариант')])):'<p>'+H(d.z?.error||'Недостаточно данных.')+'</p>')+
  (d.hasTEP&&d.concept?action('tep','Вернуть расчёт нагрузок по ТЭП домов'):'')+
@@ -94,6 +94,8 @@ function plot({app,paper,m}){
  const wrapper=$('review34');
  Zone57.render($('r57registry'),geo.p,Zone57.cardFor(s,geo.p),null,{...E.zoneOpts(s),coverageReviewed:geo.reviewed});
  Layout75UI.attach($('layout75host'),s,()=>PlanningEngine.study(state).land);
+ if(window.Envelope77)Envelope77.mount($('envelope77Host'),{read:()=>state});
+ if(window.Layout77)Layout77.attach($('layout77Host'),s,()=>PlanningEngine.study(state).land);
  wrapper.addEventListener('submit',ev=>{
   ev.preventDefault();const f=ev.target,fm=new FormData(f);
   try{

@@ -57,8 +57,8 @@ function open({app,paper,table,reg}){
  }
  function show(obj,tmp=false,reset=true){
  const effective=effectiveDisplay(obj,state);if(tmp)effective.coverageIncomplete=true;const calc=G.analyze(effective);if(!tmp&&!commit([obj]))return;
- if(reset){cam=null;undo=null;hidden.clear();g('Query').value=obj.cad;g('Region').value=obj.region}
- p=obj;r=calc;eff=effective;preview=tmp;dirty=false;g('Error').textContent='';list();g('Work').hidden=false;
+ if(reset){cam=null;undo=null;hidden.clear();g('Query').value=obj.cad;g('Region').value=obj.region;panel.point?.disarm()}
+ p=obj;r=calc;eff=effective;preview=tmp;dirty=false;g('Error').textContent='';list();g('Work').hidden=false;panel.point?.updateMap();
  g('Label').textContent=p.cad+(preview?' · демо':'');
  g('Source').textContent=p.source+(p.origin?' · WGS84, местная проекция':' · координаты в метрах')+(p.geo60?' · '+Geo60.status(p).message:'');
  for(const k in labels)g(k).value=p.opt[k]??'';g('Stop').checked=p.opt.stop;
@@ -83,11 +83,11 @@ function open({app,paper,table,reg}){
  listen('Remove',()=>{ready();if(!G.designs48(p).length)return msg('Эскиз ещё не задан');let o=copy(p);delete o.design;delete o.designPolys;change(o)});
  listen('Undo',()=>{if(dirty)return show(p,preview,false);if(!undo)return msg('Нет правки для отмены');hidden.clear();show(undo,preview,false);undo=null});
  listen('Save',()=>{ready();if(!preview||commit([p],true))show(p,false,false)});
- listen('Drop',()=>{ready();if(preview)return msg('Демонстрационная карта не записана');if(!confirm('Удалить карту этого участка из проекта?'))return;state.maps30=db().filter(t=>t.cad!==p.cad||t.region!==p.region);storeCurrent();list();g('Work').hidden=true;p=null;msg('Карта удалена')});
+ listen('Drop',()=>{ready();if(preview)return msg('Демонстрационная карта не записана');if(!confirm('Удалить карту этого участка из проекта?'))return;state.maps30=db().filter(t=>t.cad!==p.cad||t.region!==p.region);storeCurrent();list();g('Work').hidden=true;p=null;panel.point?.updateMap();msg('Карта удалена')});
  function enter(obj){panel.reset();g('Hits').innerHTML='';show(obj,true);g('Settings').open=false}
  listen('Demo',()=>enter(G.demo()));
- function clear(){g('Work').hidden=true;g('Hits').innerHTML='';msg('Нажмите «Найти» или загрузите контур');g('List').value=''}
- const panel=ParcelUI46.attach({stateRef:current,region:()=>g('Region').value,query:()=>g('Query').value.trim(),show,clear,refresh:list});
+ function clear(){g('Work').hidden=true;g('Hits').innerHTML='';msg('Нажмите «Найти» или загрузите контур');g('List').value='';panel.point?.updateMap()}
+ const panel=ParcelUI46.attach({stateRef:current,region:()=>g('Region').value,query:()=>g('Query').value.trim(),show,clear,refresh:list,getMap:()=>g('Work').hidden?null:p,armMap:armed=>{if(g('Work').hidden||!p)return;if(armed&&draw)throw Error('Сначала завершите или отмените эскиз. Затем выберите точку.');paint();if(armed)g('Svg').scrollIntoView({block:'center'})}});
  g('Query').oninput=g('Region').onchange=()=>{panel.reset();dxfPanel?.invalidate();clear()};
  g('List').onchange=()=>guard(()=>{panel.reset();if(g('List').value!==''){g('Hits').innerHTML='';show(db()[+g('List').value])}});
  const region=()=>g('Region').value,query=()=>g('Query').value.trim(),single=()=>G.number(query(),region());
@@ -168,7 +168,8 @@ function open({app,paper,table,reg}){
  for(const t of pts)if(pts.length<85)html+=`<circle cx="${screen(t)[0]}" cy="${screen(t)[1]}" r="3" fill="white" stroke="#12394b" stroke-width="2"/>`;
  html+=`<g fill="#163a50" font-size="13" font-weight="600"><rect x="14" y="12" width="173" height="28" rx="5" fill="#ffffff" opacity=".92"/><text x="25" y="31">${p.cad}</text><g transform="translate(719,28)"><circle cy="10" r="26" fill="white"/><text text-anchor="middle" y="6">С</text><path d="M0 9L-8 26L0 22L8 26Z"/></g><rect x="16" y="387" width="${space+28}" height="40" fill="white" rx="5"/><path d="M30 409v7h${space}v-7" stroke="#153748" stroke-width="2" fill="none"/><text x="30" y="404">${+scale.toPrecision(4)} м</text></g>`;
  if(points.length)html+=`<polyline points="${points.map(v=>screen(v).join(',')).join(' ')}" fill="#215dbf33" stroke="#174998" stroke-width="2" stroke-dasharray="4 2"/>`+points.map(t=>`<circle cx="${screen(t)[0]}" cy="${screen(t)[1]}" r="4" fill="#134cc3"/>`).join('');
- svg.innerHTML=html;svg.style.cursor=draw?'crosshair':'grab';g('Drawing').hidden=!draw;
+ const mark=panel.point?.marker();if(mark&&p.origin){const at=screen(G.projection(p.origin).in([mark.lon,mark.lat]));if(at.every(Number.isFinite)&&at[0]>=0&&at[0]<=W&&at[1]>=0&&at[1]<=H)html+=`<circle cx="${at[0]}" cy="${at[1]}" r="6" fill="#c71f3e" stroke="white" stroke-width="2"/>`;}
+ svg.innerHTML=html;svg.style.cursor=draw||panel.point?.armed()?'crosshair':'grab';g('Drawing').hidden=!draw;
  g('Step').textContent=(draw==='zone'?'Зона':'Здание')+' · выберите точки на карте · '+points.length;
  }
  function zoom(f,a=[cam.x,cam.y]){let z=Math.max(.25*cam.base,Math.min(cam.s*f,cam.base*150));cam.x=a[0]+(cam.x-a[0])*cam.s/z;cam.y=a[1]+(cam.y-a[1])*cam.s/z;cam.s=z;paint()}
@@ -180,8 +181,8 @@ function open({app,paper,table,reg}){
  if(pan&&pan[4]===ev.pointerId){const scale=Math.min(svg.clientWidth/W,svg.clientHeight/H)*cam.s;cam.x=pan[2]-(ev.clientX-pan[0])/scale;cam.y=pan[3]+(ev.clientY-pan[1])/scale;paint()}
  };
  svg.onpointercancel=()=>pan=null;
- svg.onpointerup=ev=>{if(pan&&draw&&Math.hypot(ev.clientX-pan[0],ev.clientY-pan[1])<4){const point=coord(ev).map(q=>Math.round(q*100)/100);if(!points.length||String(point)!==String(points.at(-1)))points.push(point);paint()}pan=null};
- for(const [id,k] of [['Zone','zone'],['House','building']])listen(id,()=>{ready();points=[];draw=k;paint()});
+ svg.onpointerup=ev=>{if(pan&&Math.hypot(ev.clientX-pan[0],ev.clientY-pan[1])<4){if(draw){const point=coord(ev).map(q=>Math.round(q*100)/100);if(!points.length||String(point)!==String(points.at(-1)))points.push(point);paint()}else if(panel.point?.armed()&&panel.point.select(coord(ev),p.origin)){paint();$('point77Panel')?.scrollIntoView({block:'nearest'})}}pan=null};
+ for(const [id,k] of [['Zone','zone'],['House','building']])listen(id,()=>{ready();panel.point?.disarm();points=[];draw=k;paint()});
  listen('Cancel',()=>{draw='';points=[];paint()});listen('Back',()=>{points.pop();paint()});
  listen('Finish',()=>{ready();if(points.length<3)throw Error('Поставьте минимум три точки');const d=copy(p),pts=points.slice();if(String(pts[0])===String(pts.at(-1)))pts.pop();
  if(draw==='building'){if(d.designPolys&&!confirm('Заменить импортированную группу зданий одним эскизом?'))return;delete d.designPolys;d.design=pts}else d.zones.push({name:g('Name').value.trim()||'Ручная разметка '+(p.zones.length+1),kind:g('Kind').value,mode:g('Mode').value,polys:[[pts]]});change(d);g('Name').value=''});

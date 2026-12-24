@@ -3,3 +3,5 @@
 @media(max-width:500px){.m810bar>div{width:100%}.m810bar button{flex:1;min-width:0;white-space:normal}.m810map{height:310px}}
 
 .m810map>svg{width:100%;height:100%;display:block;max-width:100%;}
+
+.m810bar button:disabled{opacity:.52;cursor:not-allowed;background:#f3f1ef}

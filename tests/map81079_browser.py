@@ -31,7 +31,7 @@ try:
     capable=p.evaluate('()=>{const c=document.createElement("canvas");const gl=c.getContext("webgl2");if(gl)gl.getExtension("WEBGL_lose_context")?.loseContext();return !!gl}')
     if not capable:
       host.locator('.m810map svg').wait_for(timeout=30000)
-      assert not host.locator('[data-map810-tiles]').is_visible() and not calls and not unexpected and not errors
+      assert not host.locator('[data-map810-tiles]').is_visible() and host.locator('[data-map810-top]').is_disabled() and host.locator('[data-map810-3d]').is_disabled() and host.locator('[data-map810-fit]').is_disabled() and not calls and not unexpected and not errors
       host.screenshot(path=str(OUT/'map810-fallback.png'),animations='disabled')
       b.close();print('PASS MapLibre no-WebGL fallback: actual 2D plan and network blocked; WebGL rendering not available')
       raise SystemExit(0)

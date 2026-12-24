@@ -34,7 +34,7 @@
    Only the economics tables use these explicit semantic columns. */
 @media screen {
  :is(#page27,main) #eco75 .e75scroll{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
- :is(#page27,main) #eco75 .e75scroll .e75table{width:100%;min-width:760px;table-layout:fixed!important;margin-bottom:0}
+ :is(#page27,main) #eco75 .e75scroll .e75table{width:100%;min-width:760px!important;table-layout:fixed!important;margin-bottom:0}
  :is(#page27,main) #eco75 .e75table col.e75label{width:32%}
  :is(#page27,main) #eco75 .e75table col.e75unit{width:64px}
  :is(#page27,main) #eco75 .e75table :is(th,td){min-width:0;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;hyphens:none!important;vertical-align:middle}

@@ -62,7 +62,7 @@
   }
   for(const t of document.querySelectorAll('[data-module="'+pane+'"] textarea')){t.style.height='auto';t.style.height=(t.scrollHeight+6)+'px'}
   if(innerWidth<760)for(const tb of document.querySelectorAll('[data-module="'+pane+'"] table')){
-   if(!tb.tHead||!tb.tBodies[0]||tb.closest('#auditTable,#landResult')||pane==='calc'||tb.classList.contains('cards18')||pane!=='planning'&&pane!=='gipreport'&&tb.scrollWidth<=tb.parentElement.clientWidth+2&&tb.tHead.rows[0].cells.length<5)continue;
+   if(!tb.tHead||!tb.tBodies[0]||tb.closest('#auditTable,#landResult,#potResult')||tb.classList.contains('e75table')||pane==='calc'||tb.classList.contains('cards18')||pane!=='planning'&&pane!=='gipreport'&&tb.scrollWidth<=tb.parentElement.clientWidth+2&&tb.tHead.rows[0].cells.length<5)continue;
    const cols=Array.from(tb.tHead.rows[0].cells,x=>x.textContent);
    for(const tr of tb.tBodies[0].rows)for(const td of tr.cells)td.dataset.caption=cols[td.cellIndex]||'';
    tb.classList.add('cards18')

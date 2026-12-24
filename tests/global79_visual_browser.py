@@ -158,6 +158,13 @@ def main():
                 if before!=after:hard.append(key+": read-only inspection changed model")
                 if not data["root"] or not data["checked"]["elements"]:hard.append(key+": no visible page content")
                 if data["scrollWidth"]>data["viewport"]+3:hard.append(key+f": page overflow {data['scrollWidth']}>{data['viewport']}")
+                if route=="compare":
+                    widths=page.evaluate("""()=>[...document.querySelectorAll('#potResult .scroll table')].filter(t=>t.getBoundingClientRect().width>0).map(t=>({width:t.getBoundingClientRect().width,wrapper:t.parentElement.clientWidth,cols:t.tHead?.rows[0]?.cells.length,layout:getComputedStyle(t).tableLayout,cards:t.classList.contains('cards18')}))""")
+                    for t in widths:
+                        target=max(940 if t['cols']>=6 else 320 if t['cols']==2 else 760,t['wrapper'])
+                        if t['layout']!='fixed' or t['cards'] or t['width']>target+3 or t['width']<target-3:
+                            hard.append(key+": scenario table dimensions "+json.dumps(t))
+
                 if os.environ.get("NG_VISUAL_OUT"):
                     desktop=width==1366 and bool(data['findings'] or data['scrollWidth']>data['viewport']+3)
                     mobile=width==390 and route in MOBILE_CAPTURE_ROUTES and phase in ('closed','entry')

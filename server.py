@@ -21,6 +21,7 @@ import parcel
 import projects77
 import normwatch80
 import normregistry80
+import radarsources82
 import sqlite3
 
 ROOT = Path(__file__).resolve().parent / "dist"
@@ -30,6 +31,9 @@ NORM_WATCH_THROTTLE = 15 * 60
 NORM_REGISTRY_ROUTE = "/api/normregistry"
 NORM_WATCH_ROUTE = "/api/normwatch"
 NORM_CHECK_ROUTE = "/api/normwatch/check"
+RADAR_ROUTE = "/api/radar"
+RADAR_CHECK_ROUTE = "/api/radar/check"
+RADAR_INTERVAL = 24 * 60 * 60
 BACKUP_LIMIT = 32 * 1024 * 1024
 BACKUP_COUNT = 30
 BACKUP_ID = re.compile(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{16}")
@@ -422,7 +426,10 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/session":
             return self.reply(200, {"session": self.server.nonce, "configured": bool(self.server.config.api_token),
                                     "demo": parcel.DEMO, "transport": "web74", "pointLookup": True, "projects": True, "context781": True,
-                                    "norm80": True, "norm80Watch": self.server.normwatch is not None})
+                                    "norm80": True, "norm80Watch": self.server.normwatch is not None,
+                                    "radar82": self.server.radar is not None, "radarAuto": self.server.radar_auto})
+        if self.path == RADAR_ROUTE:
+            return self.radar_read(False)
         if self.path == NORM_REGISTRY_ROUTE:
             return self.norm_registry(False)
         if self.path == NORM_WATCH_ROUTE:
@@ -456,7 +463,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
         project_route = self.path == "/api/projects" or self.path.startswith("/api/projects/")
         if self.path not in ("/api/parcel", "/api/parcel/point", "/api/parcel/context", "/api/backups",
-                             NORM_REGISTRY_ROUTE, NORM_CHECK_ROUTE) and not project_route:
+                             NORM_REGISTRY_ROUTE, NORM_CHECK_ROUTE, RADAR_CHECK_ROUTE) and not project_route:
             return self.reply(404, {"error": "Не найдено"})
         if not self.authorized_post():
             return self.reply(403, {"error": "Недействительный сеанс или адрес страницы. Обновите страницу."})
@@ -464,6 +471,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.norm_registry(True)
         if self.path == NORM_CHECK_ROUTE:
             return self.norm_watch(True)
+        if self.path == RADAR_CHECK_ROUTE:
+            return self.radar_read(True)
         if project_route:
             return self.project_api(True)
         if self.path == "/api/backups":
@@ -473,6 +482,30 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/parcel/point":
             return self.request_point_parcel()
         return self.request_parcel()
+
+    def radar_read(self, post):
+        # GET never contacts third parties; POST has already passed authentication
+        # and same-origin nonce verification. No URL/filters are accepted.
+        if self.server.radar is None:
+            return self.reply(503, {"error": "Радар недоступен. Проверьте серверное хранилище."})
+        if post:
+            try:
+                if strict_load(self.read_body(64)) != {}:
+                    raise ValueError
+            except (ValueError, UnicodeError, RecursionError, OSError):
+                return self.reply(400, {"error": "Проверка радара принимает только пустой объект"})
+            if not self.server.radar_check_lock.acquire(False):
+                return self.reply(429, {"error": "Проверка уже выполняется. Доступны последние сохранённые данные."})
+            try:
+                return self.reply(200, self.server.radar.refresh())
+            except (OSError, ValueError):
+                return self.reply(503, {"error": "Радар не обновлён; доступность территорий не подтверждена."})
+            finally:
+                self.server.radar_check_lock.release()
+        try:
+            return self.reply(200, self.server.radar.read())
+        except (OSError, ValueError):
+            return self.reply(503, {"error": "Сохранённые данные радара недоступны."})
 
     def norm_registry(self, post):
         try:
@@ -719,7 +752,8 @@ class Server(ThreadingHTTPServer):
 
 
 def create_server(config, port=8080, bind="0.0.0.0", lookup=provider_request, *,
-                  norm_sources=None, norm_fetcher=normwatch80.fetch):
+                  norm_sources=None, norm_fetcher=normwatch80.fetch,
+                  radar_fetcher=radarsources82.fetch, radar_auto=None):
     try:
         store = projects77.Store(config.projects_path)
     except sqlite3.Error:
@@ -749,6 +783,14 @@ def create_server(config, port=8080, bind="0.0.0.0", lookup=provider_request, *,
         pass
     server.normwatch_lock = Lock()
     server.normwatch_last = None
+    server.radar = None
+    server.radar_check_lock = Lock()
+    try:
+        server.radar = radarsources82.RadarSources(cache_dir=config.data.parent / "radar82", fetcher=radar_fetcher)
+    except (OSError, ValueError, TypeError):
+        # The independent calculator must stay available if radar cache fails.
+        pass
+    server.radar_auto = server.radar is not None and (radar_auto if radar_auto is not None else os.environ.get("NGTEP_RADAR_AUTO", "1") == "1")
     return server
 
 
@@ -768,6 +810,26 @@ def start_normwatch_daily(server):
     return stop
 
 
+def start_radar_daily(server):
+    """Private server only: schedule read-only scans of fixed municipal indexes.
+    First automatic check after 24 hours; authenticated manual refresh is available now.
+    No request from create_server(), so imports and test construction are offline.
+    """
+    stop = Event()
+    def work():
+        while not stop.wait(RADAR_INTERVAL):
+            if server.radar is None or not server.radar_check_lock.acquire(False):
+                continue
+            try:
+                server.radar.refresh()
+            except (OSError, ValueError):
+                pass
+            finally:
+                server.radar_check_lock.release()
+    Thread(target=work, daemon=True, name="radar82").start()
+    return stop
+
+
 def main():
     os.umask(0o077)
     try:
@@ -777,11 +839,14 @@ def main():
         with create_server(config) as server:
             print("NG-TEP is ready", flush=True)
             stop_watch = start_normwatch_daily(server) if os.environ.get("NGTEP_NORMWATCH_AUTO") == "1" and server.normwatch is not None else None
+            stop_radar = start_radar_daily(server) if server.radar_auto else None
             try:
                 server.serve_forever()
             finally:
                 if stop_watch is not None:
                     stop_watch.set()
+                if stop_radar is not None:
+                    stop_radar.set()
     except (ValueError, OSError) as exc:
         # Only deliberately authored validation messages; never print real values.
         if isinstance(exc, ValueError):

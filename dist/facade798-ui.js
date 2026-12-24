@@ -41,10 +41,7 @@ function wall(scene,settings,o,part,face,project,{light=1,selected=false,exporte
     const Q=(u0,u1,v0,v1,fill,attrs='')=>polygon(facePath(l+du*u0,l+du*u1,z0+dz*v0,z0+dz*v1),fill,attrs);
     out+=Q(0,1,0,1,base,'class="f798wall" stroke="none"');
     const detail=detailed&&o.floors<=40&&du*len>=1.15;
-    if(detail&&['brick','clinker'].includes(v.material)){
-     for(const y of [.26,.54,.79])out+=line(at(l,z0+dz*y),at(r,z0+dz*y),dark,'.38','.2');
-     for(const [u,y0,y1] of [[.33,.26,.54],[.68,.54,.79]])out+=line(at(l+du*u,z0+dz*y0),at(l+du*u,z0+dz*y1),dark,'.36','.2');
-    }else if(detail&&v.material==='panel')out+=line(at(l+du*.5,z0),at(l+du*.5,z1),dark,'.55','.22');
+    if(detail){for(const [u0,u1,v0,v1,factor] of E().finishMarks(v.material))out+=Q(u0,u1,v0,v1,shade(base,factor),'class="f798finish" stroke="none"');}
     // Horizontal floor joints and a slightly darker plinth communicate elevation without false construction detail.
     if(isGround)out+=Q(0,1,0,.12,shade(base,.83));
     if(j>0)out+=line(at(l,z0),at(r,z0),dark,'.45','.32');
@@ -88,12 +85,51 @@ function choice(scene,previous={},selected=''){
  return {building:o.id,scope:previous.scope==='all'?'all':'building',previewFace:face,face:scopeFace,floor:previous.floor==='all'||Number.isSafeInteger(previous.floor)&&previous.floor>=1&&previous.floor<=o.floors?previous.floor:'all',section:scopeFace!=='all'&&Number.isSafeInteger(previous.section)&&previous.section>=0&&previous.section<gc?previous.section:'all',groupCount:gc,part};
 }
 function selector(ch,engineer=true){return {building:ch.scope==='all'?'all':ch.building,face:engineer&&ch.scope!=='all'?ch.face:'all',floor:engineer&&ch.scope!=='all'?ch.floor:'all',section:engineer&&ch.scope!=='all'?ch.section:'all'};}
+function materialCards(materials,current){
+ return Object.entries(materials).map(([id,m])=>`<button type="button" class="f798materialCard" data-f798-material="${esc(id)}" aria-pressed="${id===current}"><span class="f798materialSample f798sample-${esc(id)}" style="--finish:${hex(m.color)}" aria-hidden="true"></span><span>${esc(m.label)}</span></button>`).join('');
+}
+function swatches(material,color){
+ const colors=E().materials[material]?.palette||[];
+ return colors.map(c=>`<button type="button" class="f798swatch" data-f798-swatch="${hex(c)}" style="--swatch:${hex(c)}" aria-label="Цвет ${hex(c)}" title="${hex(c)}" aria-pressed="${c.toLowerCase()===color.toLowerCase()}"><span aria-hidden="true"></span></button>`).join('');
+}
+function syncStyleControls(host){
+ const select=host.querySelector('[data-f798-style="material"]'),input=host.querySelector('[data-f798-style="color"]');if(!select||!input)return;
+ const m=E().materials[select.value];if(!m)return;
+ for(const b of host.querySelectorAll('[data-f798-material]'))b.setAttribute('aria-pressed',String(b.dataset.f798Material===select.value));
+ const box=host.querySelector('[data-f798-swatches]');if(box){const focused=host.ownerDocument?.activeElement?.dataset?.f798Swatch;box.innerHTML=swatches(select.value,hex(input.value));if(focused)Array.from(box.querySelectorAll('[data-f798-swatch]')).find(b=>b.dataset.f798Swatch===focused)?.focus({preventScroll:true});}
+ const text=host.querySelector('[data-f798-color-code]');if(text)text.textContent=hex(input.value).toUpperCase();
+}
+function pickStyle(host,button){
+ if(!host||!button)return false;
+ const m=button.dataset.f798Material,c=button.dataset.f798Swatch,select=host.querySelector('[data-f798-style="material"]'),input=host.querySelector('[data-f798-style="color"]');
+ if(!select||!input)return false;
+ if(m&&Object.hasOwn(E().materials,m)){if(select.value!==m){select.value=m;input.value=E().materials[m].color;}syncStyleControls(host);return true;}
+ if(c&&E().materials[select.value]?.palette.includes(c)){input.value=c;syncStyleControls(host);return true;}
+ return false;
+}
+function changeStyle(host,input){
+ if(input?.dataset.f798Style==='material'){const m=E().materials[input.value],color=host.querySelector('[data-f798-style="color"]');if(m&&color)color.value=m.color;}
+ if(input?.dataset.f798Style==='material'||input?.dataset.f798Style==='color')syncStyleControls(host);
+}
+function getPatch(host){
+ const get=k=>host.querySelector('[data-f798-style="'+k+'"]');
+ return {material:get('material').value,color:get('color').value,pattern:get('pattern').value,entrance:get('entrance').checked};
+}
+function alterChoice(scene,current,key,value,selected=''){
+ const ch={...current};
+ if(key==='previewFace')ch.previewFace=Number(value);
+ else if(key==='face'){ch.face=value==='all'?'all':Number(value);ch.section='all';if(ch.face!=='all')ch.previewFace=ch.face;}
+ else if(key==='floor'||key==='section')ch[key]=value==='all'?'all':Number(value);
+ else if(key==='building'){ch.building=value;ch.floor='all';ch.section='all';selected=value;}
+ else if(key==='scope'){ch.scope=value;if(value==='all')ch.face=ch.floor=ch.section='all';}
+ return choice(scene,ch,selected);
+}
 function panel(scene,settings,ch,engineer=true){const os=buildings(scene),o=os.find(x=>x.id===ch.building)||os[0];if(!o)return '';
  const eng=E();if(!eng)return '';const sampleFace=ch.face==='all'?ch.previewFace:ch.face,sampleFloor=ch.floor==='all'?1:ch.floor,sampleSection=ch.section==='all'?0:ch.section,v=look(scene,settings,o,sampleFace,sampleFloor,sampleSection);
  const opt=(value,label,sel)=>`<option value="${esc(value)}"${String(value)===String(sel)?' selected':''}>${esc(label)}</option>`,mat=Object.entries(eng.materials||{}).map(([k,m])=>opt(k,m.label||k,v.material)).join(''),pat=Object.entries(eng.patterns||{}).map(([k,t])=>opt(k,typeof t==='string'?t:t.label||k,v.pattern)).join('');
  const faceOpts=sides.map((s,i)=>opt(i,'Сторона '+s,ch.previewFace)).join(''),scopeFaces=opt('all','Все стороны',ch.face)+sides.map((s,i)=>opt(i,'Сторона '+s,ch.face)).join('');
  const floorOpts=opt('all','Все этажи',ch.floor)+Array.from({length:Math.min(o.floors,200)},(_,i)=>opt(i+1,i+1+' этаж',ch.floor)).join(''),groupOpts=opt('all','Вся сторона',ch.section)+Array.from({length:ch.groupCount},(_,i)=>opt(i,'Визуальная группа '+(i+1),ch.section)).join('');
- return `<div class="f798heading"><div><strong>Внешний вид корпусов</strong><small>Визуальный прототип</small></div><span class="f798pill">УСЛОВНО</span></div><p class="f798note">Материалы, цвет и ритм проёмов меняют только схему. Это не фасадное решение, не планировка и не смета.</p><div class="f798fields"><label>Корпус для просмотра<select data-f798-choice="building">${os.map((x,i)=>opt(x.id,'Корпус '+(i+1)+' · '+x.floors+' эт.',ch.building)).join('')}</select></label><label>Сторона для просмотра<select data-f798-choice="previewFace">${faceOpts}</select></label><label>Применить к<select data-f798-choice="scope">${opt('building','Этому корпусу',ch.scope)}${opt('all','Всем корпусам',ch.scope)}</select></label></div>${engineer?`<details class="f798advanced"${ch.face!=='all'||ch.floor!=='all'||ch.section!=='all'?' open':''}><summary>Детальная настройка инженера</summary><div class="f798fields"><label>Сторона для правки<select data-f798-choice="face"${ch.scope==='all'?' disabled':''}>${scopeFaces}</select></label><label>Этаж для правки<select data-f798-choice="floor"${ch.scope==='all'?' disabled':''}>${floorOpts}</select></label><label>Визуальная группа<select data-f798-choice="section"${ch.scope==='all'||ch.face==='all'?' disabled':''}>${groupOpts}</select></label></div><small>Группы — условное деление поверхности, не секции здания.</small></details>`:''}<div class="f798fields f798style"><label>Материал облицовки<select data-f798-style="material">${mat}</select></label><label>Цвет<input type="color" value="${hex(v.color)}" data-f798-style="color" aria-label="Цвет облицовки"></label><label class="f798wide">Ритм проёмов<select data-f798-style="pattern">${pat}</select></label></div><label class="f798entryControl"><input type="checkbox" data-f798-style="entrance"${v.entrance?' checked':''}> Условные входы на первом этаже</label><p class="f798scopehint">Показаны настройки одного образца выбранной поверхности. Применение заменяет оформление в указанной области.</p><div class="f798actions"><button type="button" class="f798primary" data-c796-action="facadeApply">Применить внешний вид</button><button type="button" data-c796-action="facadeReset">Сбросить весь внешний вид</button></div><p class="f798note">Расчётное ядро, Кз/КПЗ, инженерные нагрузки, площади и стоимость не изменяются.</p>`;
+ return `<div class="f798heading"><div><strong>Внешний вид корпусов</strong><small>Визуальный прототип</small></div><span class="f798pill">УСЛОВНО</span></div><p class="f798note">Материалы, цвет и ритм проёмов меняют только схему. Это не фасадное решение, не планировка и не смета.</p><div class="f798fields"><label>Корпус для просмотра<select data-f798-choice="building">${os.map((x,i)=>opt(x.id,'Корпус '+(i+1)+' · '+x.floors+' эт.',ch.building)).join('')}</select></label><label>Сторона для просмотра<select data-f798-choice="previewFace">${faceOpts}</select></label><label>Применить к<select data-f798-choice="scope">${opt('building','Этому корпусу',ch.scope)}${opt('all','Всем корпусам',ch.scope)}</select></label></div>${engineer?`<details class="f798advanced"${ch.face!=='all'||ch.floor!=='all'||ch.section!=='all'?' open':''}><summary>Детальная настройка инженера</summary><div class="f798fields"><label>Сторона для правки<select data-f798-choice="face"${ch.scope==='all'?' disabled':''}>${scopeFaces}</select></label><label>Этаж для правки<select data-f798-choice="floor"${ch.scope==='all'?' disabled':''}>${floorOpts}</select></label><label>Визуальная группа<select data-f798-choice="section"${ch.scope==='all'||ch.face==='all'?' disabled':''}>${groupOpts}</select></label></div><small>Группы — условное деление поверхности, не секции здания.</small></details>`:''}<div class="f798finishControls"><span class="f798controlLabel">Тип отделки</span><select class="f798materialSelect" aria-hidden="true" tabindex="-1" data-f798-style="material">${mat}</select><div class="f798materialGrid" role="group" aria-label="Выбрать тип облицовки">${materialCards(eng.materials,v.material)}</div><span class="f798controlLabel">Цвет фасада <output data-f798-color-code>${hex(v.color).toUpperCase()}</output></span><div class="f798colorBar"><div class="f798swatchGrid" data-f798-swatches role="group" aria-label="Палитра цвета фасада">${swatches(v.material,v.color)}</div><label class="f798customColor">Свой цвет<input type="color" value="${hex(v.color)}" data-f798-style="color" aria-label="Цвет облицовки, свой цвет"></label></div><div class="f798fields f798style"><label class="f798wide">Ритм проёмов<select data-f798-style="pattern">${pat}</select></label></div></div><label class="f798entryControl"><input type="checkbox" data-f798-style="entrance"${v.entrance?' checked':''}> Условные входы на первом этаже</label><p class="f798scopehint">Показаны настройки одного образца выбранной поверхности. Применение заменяет оформление в указанной области.</p><div class="f798actions"><button type="button" class="f798primary" data-c796-action="facadeApply">Применить внешний вид</button><button type="button" data-c796-action="facadeCancel">Отменить неприменённый выбор</button><button type="button" data-c796-action="facadeReset">Сбросить весь внешний вид</button></div><p class="f798note">Расчётное ядро, Кз/КПЗ, инженерные нагрузки, площади и стоимость не изменяются.</p>`;
 }
-const api={buildings,signature,exposed,shade,prepare,wall,elevation,bounds,choice,selector,panel,height};if(typeof module==='object')module.exports=api;else root.Facade798UI=api;
+const api={buildings,signature,exposed,shade,prepare,wall,elevation,bounds,choice,selector,panel,height,materialCards,swatches,syncStyleControls,pickStyle,changeStyle,getPatch,alterChoice};if(typeof module==='object')module.exports=api;else root.Facade798UI=api;
 })(globalThis);

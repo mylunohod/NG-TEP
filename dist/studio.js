@@ -3,14 +3,14 @@ if(!document.body||!window.Desk)return;
 const C=Core27,A=AuditUI,P=PotentialUI,H=esc,N=(v,d=0)=>Number.isFinite(v)?fmt(v,d):'—',B=(id,t,c='')=>'<button type="button" class="'+c+'" data-act="'+id+'">'+t+'</button>',btn=(id,t)=>B('go-'+id,t),field=(id,t,v='',type='number')=>'<label>'+t+'<input id="'+id+'" type="'+type+'" '+(type==='number'?'min="0" step="any"':'maxlength="140"')+' value="'+H(v)+'"></label>',select=(id,t,items,val)=>'<label>'+t+'<select id="'+id+'">'+items.map(([k,l])=>'<option value="'+H(k)+'" '+(String(k)===String(val)?'selected':'')+'>'+H(l)+'</option>').join('')+'</select></label>';
 const refs=[["СП 10.13130.2020 · ВПВ","Изменение № 1 с 01.09.2026","https://protect.gost.ru/sp/changesdetails/2a55b7f6-0322-4573-9aa0-6a2979e7a130"],["СП 30.13330.2020", "Действует по карточке Росстандарта", "https://protect.gost.ru/sp/details/8cd57a35-8503-4bb8-802a-324b64f3e0e7"], ["СП 32.13330.2018", "Действует по карточке Росстандарта", "https://protect.gost.ru/sp/details/cf3b6ea5-c63b-4aa4-9dd3-4295fcaef945"], ["СП 60.13330.2020", "Действует по карточке Росстандарта", "https://protect.gost.ru/sp/details/b00f766e-b861-4cc7-a448-c65906490262"], ["СП 124.13330.2012", "Действует по карточке Росстандарта", "https://protect.gost.ru/sp/details/3beab279-af2e-4b6f-8fe7-c5886245fbfa"], ["СП 8.13130.2020", "Действует по карточке Росстандарта", "https://protect.gost.ru/sp/details/d1901f3f-07ed-46c2-8d81-65b601772eaa"], ["СП 256.1325800.2016", "Действует по карточке Росстандарта", "https://protect.gost.ru/sp/details/27f20b47-7456-496e-9e1d-8011ddb4a956"]];
 const engineerTabs=[
- {key:'land',title:'1. Участок и исходные',main:'go-plot',items:{plot:'Ограничения и нормы',concept796:'Концепция застройки',gipland:'ГПЗУ и документы',cad29:'Кадастр / ЕГРН',wizard:'Параметры проекта',map30:'Карта участка',geometry:'Генплан'}},
+ {key:'land',title:'1. Участок и исходные',main:'go-plot',items:{plot:'Ограничения и нормы',concept796:'Концепция застройки',radar:'Радар участков',gipland:'ГПЗУ и документы',cad29:'Кадастр / ЕГРН',wizard:'Параметры проекта',map30:'Карта участка',geometry:'Генплан'}},
  {key:'tep',title:'2. ТЭП и варианты',main:'go-calc',items:{calc:'Дома и ТЭП',planning:'Концепции',opt49:'Подбор вариантов',land:'Баланс',compare:'Сравнить контуры',reverse:'Обратный расчёт',economic:'Экономика'}},
  {key:'network',title:'3. Сети и ТУ',main:'go-eng',items:{eng:'Все инженерные сети',gipeng:'Расчёты и заявки',vk31:'ВК по этапам',engineering:'Подробные нагрузки'}},
  {key:'release',title:'4. Проверка и выпуск',main:'go-ready53',items:{ready53:'Готовность к проверке',reports:'Отчёты и комплект РСО',history50:'История версий',audit:'Аудит ТЭП',norms:'Нормативы',giprules:'Свои правила',workflow:'Паспорт и риски',gipreport:'Заключение',registry:'Реестр ЖК',standards:'СТО и портфель'}}
 ];
 const managerTabs=[
  {key:'decision',title:'Решение',main:'go-home',items:{home:'Решение по участку'}},
- {key:'land',title:'Участок',main:'go-plot',items:{plot:'Сводка участка',concept796:'Концепция застройки'}},
+ {key:'land',title:'Участок',main:'go-plot',items:{plot:'Сводка участка',concept796:'Концепция застройки',radar:'Радар участков'}},
  {key:'network',title:'Сети и ТУ',main:'go-eng',items:{eng:'Сводка сетей'}},
  {key:'reports',title:'Отчёты',main:'go-reports',items:{reports:'Отчёты и файлы',ready53:'Готовность к решению',history50:'История версий'}}
 ];
@@ -18,7 +18,8 @@ const top=document.createElement('div');top.id='ng27';$('auditNav').before(top);
 const app=document.createElement('div');app.id='page27';document.querySelector('main').before(app);
 document.body.classList.add('studio27');
 let mode=false,page='home',wizard='A',freshStart=false,restore=null,records=[],printHTML='',prior=null;
-let work79Legacy=false,work79Draft=null;
+let work79Legacy=false,work79Draft=null,radarMount=null;
+function closeRadar(){radarMount?.destroy();radarMount=null;}
 const reg=()=>Object.entries(R.profiles).map(([k,v])=>[k,v.region+' · '+v.city]);
 const table=rows=>'<div class="scroll"><table>'+rows.map((r,i)=>'<tr>'+r.map(v=>i?'<td>'+H(typeof v==='number'?N(v,Number.isInteger(v)?0:2):v??'—')+'</td>':'<th>'+H(v)+'</th>').join('')+'</tr>').join('')+'</table></div>';
 const box=(title,body)=>'<section class="box27"><h2>'+title+'</h2>'+body+'</section>', grid=s=>'<div class="grid27">'+s+'</div>';
@@ -68,6 +69,7 @@ function intake781(target,open=false){
  Intake781.mount(host,{read:()=>state,go,openTep:()=>{mode=true;go('reports')}});
 }
 function route(k){
+ closeRadar();
  work79Draft=null;removeIntake781();mode=Role69.roleFor(mode,k);page=k;app.innerHTML='';document.body.classList.remove('own27');navigation();
  if(k==='compare')P.render();
  if(k==='norms')sources();
@@ -75,7 +77,7 @@ function route(k){
  if(k==='gipland')queueMicrotask(()=>{if(page===k)intake781(document.querySelector('[data-module="gipland"]'),true)});
 }
 function go(k){
- if(!Role69.known(k))return;if(k!=='home')work79Draft=null;mode=Role69.roleFor(mode,k);
+ if(!Role69.known(k))return;closeRadar();if(k!=='home')work79Draft=null;mode=Role69.roleFor(mode,k);
  if(!Role69.ownPage(k)){A.go(k);return}
  page=k;document.body.classList.add('own27');navigation();paint();window.scrollTo(0,0)
 }
@@ -154,6 +156,7 @@ function quickStart79(payload={}){
  draft.shared.land=area;draft.stage27='A';delete draft.link27;draft.linkLand27=true;
  draft.planning??={};draft.planning.site={cad,zone:'',vri:''};draft.gip??={};draft.gip.land??={};
  if(cad)draft.gip.land.cad=cad;
+ if(payload.radarContext){if(document.querySelector('meta[name=ng-public-demo][content=true]'))throw Error('В демоверсии передача недоступна.');draft.radar82=RadarEngine.validateTransfer(payload);}
  const next=A.normalize(NGSnapshot.validate(draft));
  if(!replace(next))throw Error('Создание отменено. Текущий проект не изменён.');
  freshStart=false;work79Draft=null;work79Legacy=false;wizard='A';
@@ -171,6 +174,7 @@ function mountWork79(){
   openTep:()=>{mode=true;go('reports')},
   selectCase:index=>{if(work79Draft||!Number.isInteger(index)||index<0||index>2)return;try{Quick55.choose(state,index);render();storeCurrent();paint()}catch(e){alert(e.message||'Вариант недоступен. Проверьте исходные данные.')}},
   attachIntake:pending?undefined:el=>Intake781.mount(el,{read:()=>state,go,openTep:()=>{mode=true;go('reports')}})});
+ if(!pending&&window.RadarUI&&state.radar82)app.insertAdjacentHTML('beforeend',RadarUI.context(state.radar82));
 }
 function commit(docs){
  try{
@@ -357,7 +361,7 @@ function saveReadiness53(next,expected){
  state.ready53=next;try{NGSnapshot.validate(state);storeCurrent();const saved=JSON.parse(localStorage.getItem('demo0671-ng-local-v37-current')||'null');if(JSON.stringify(saved?.ready53)!==JSON.stringify(next))throw Error('Не удалось записать отметку. Сохраните резервную копию и проверьте хранилище.')}
  catch(e){if(before===undefined)delete state.ready53;else state.ready53=before;throw e}
 }
-function paint(){removeIntake781();if(page==='home'&&!work79Legacy&&window.Work79){mountWork79();if(window.Help76)Help76.mount({nav:top,host:app,read:()=>state,go,page,mode,content:false});return}paintContent();if(page==='home'&&!mode&&window.Economy75)app.insertAdjacentHTML('beforeend',Economy75.compact(state));if(page==='home'&&!mode&&window.Econ77){const compact=Econ77.compact(state);if(compact)app.insertAdjacentHTML('beforeend',compact)}if(page==='ready53'&&mode){if(window.Integrity65)app.insertAdjacentHTML('beforeend',Integrity65.view(state,{compact:false}));if(window.Provenance65)app.insertAdjacentHTML('beforeend',Provenance65.view(state));if(window.Kit64)app.insertAdjacentHTML('beforeend',Kit64.view(state));if(window.Quality77){app.insertAdjacentHTML('beforeend','<div id="quality77Host"></div>');Quality77.mount($('quality77Host'),{read:()=>state,navigate:go})}}if(mode&&window.Engineer61&&page!=='home')Engineer61.enhance(app,page,state);if(window.Help76)Help76.mount({nav:top,host:app,read:()=>state,go,page,mode,content:true});if(mode&&page==='plot'&&window.Program76){const z=Decision35.models(state).current;Program76.mount(app,state,z,Passport64.amenityRows(state,z))}if(window.Focus77){if(page==='home')Focus77.mount(app,{read:()=>state,mode});else if(page==='wizard')Focus77.decorateWizard(app,{read:()=>state,mode})}if(page==='home'||page==='reports'||page==='wizard'&&!freshStart)intake781(app,false);if(page==='home'&&window.Work79){const b=document.createElement('button');b.type='button';b.dataset.work79Main='1';b.dataset.act='work79-main';b.className='w79back';b.textContent='Основная оценка участка';app.prepend(b)}}
+function paint(){removeIntake781();if(page==='radar'){closeRadar();if(window.RadarUI)radarMount=RadarUI.mount(app,{onTransfer:quickStart79});else app.textContent='Радар участков недоступен. Обновите страницу.';return;}if(page==='home'&&!work79Legacy&&window.Work79){mountWork79();if(window.Help76)Help76.mount({nav:top,host:app,read:()=>state,go,page,mode,content:false});return}paintContent();if(page==='plot'&&state.radar82&&window.RadarUI)app.insertAdjacentHTML('beforeend',RadarUI.context(state.radar82));if(page==='home'&&!mode&&window.Economy75)app.insertAdjacentHTML('beforeend',Economy75.compact(state));if(page==='home'&&!mode&&window.Econ77){const compact=Econ77.compact(state);if(compact)app.insertAdjacentHTML('beforeend',compact)}if(page==='ready53'&&mode){if(window.Integrity65)app.insertAdjacentHTML('beforeend',Integrity65.view(state,{compact:false}));if(window.Provenance65)app.insertAdjacentHTML('beforeend',Provenance65.view(state));if(window.Kit64)app.insertAdjacentHTML('beforeend',Kit64.view(state));if(window.Quality77){app.insertAdjacentHTML('beforeend','<div id="quality77Host"></div>');Quality77.mount($('quality77Host'),{read:()=>state,navigate:go})}}if(mode&&window.Engineer61&&page!=='home')Engineer61.enhance(app,page,state);if(window.Help76)Help76.mount({nav:top,host:app,read:()=>state,go,page,mode,content:true});if(mode&&page==='plot'&&window.Program76){const z=Decision35.models(state).current;Program76.mount(app,state,z,Passport64.amenityRows(state,z))}if(window.Focus77){if(page==='home')Focus77.mount(app,{read:()=>state,mode});else if(page==='wizard')Focus77.decorateWizard(app,{read:()=>state,mode})}if(page==='home'||page==='reports'||page==='wizard'&&!freshStart)intake781(app,false);if(page==='home'&&window.Work79){const b=document.createElement('button');b.type='button';b.dataset.work79Main='1';b.dataset.act='work79-main';b.className='w79back';b.textContent='Основная оценка участка';app.prepend(b)}}
 function paintContent(){
  if(page==='concept796'){if(window.Concept796UI?.attach)return Concept796UI.attach(app,state,{engineer:mode,go});app.innerHTML=sub('Концепция застройки')+box('Модуль недоступен','Обновите страницу приложения.');return;}
 

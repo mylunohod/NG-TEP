@@ -8,11 +8,34 @@ copy=x=>JSON.parse(JSON.stringify(x)),finite=Number.isFinite,
 freeze=x=>{if(x&&typeof x==='object'&&!Object.isFrozen(x)){for(const v of Object.values(x))freeze(v);Object.freeze(x)}return x};
 const materials=freeze({
  brick:{label:'Лицевой кирпич',color:'#b77e66',palette:['#b77e66','#a35e4b','#935746','#c59b80','#795648','#ddd1b9'],trim:'#654638',glass:'#97a9ad'},
- plaster:{label:'Штукатурка',color:'#dfd9cf',palette:['#dfd9cf','#e9dfce','#ccb4a0','#b6bac0','#82929a','#9d8b7d'],trim:'#8c8a83',glass:'#879ca1'},
- clinker:{label:'Клинкер',color:'#8d6554',palette:['#8d6554','#ad8267','#815746','#c5a18b','#685b54','#ded2bd'],trim:'#584037',glass:'#93a6aa'},
- panel:{label:'Навесные панели',color:'#9fa9aa',palette:['#9fa9aa','#79828a','#d2cbc0','#4b5c69','#9c796a','#bcb7b0'],trim:'#43545f',glass:'#8da4a9'},
- concrete:{label:'Нейтральный объём',color:'#b9b8b2',palette:['#b9b8b2','#d3d0c8','#92979a','#e4e0da'],trim:'#6b6d6c',glass:'#a6afb1'}
+ mixbrick:{label:'Разнотонный кирпич',color:'#a87963',palette:['#a87963','#9b6b56','#84675e','#bd9c80','#a4a19a','#d2bca4'],trim:'#705448',glass:'#93a6aa'},
+ plaster:{label:'Мокрый фасад',color:'#dfd9cf',palette:['#dfd9cf','#e9dfce','#ccb4a0','#b6bac0','#82929a','#9d8b7d'],trim:'#8c8a83',glass:'#879ca1'},
+ clinker:{label:'Навесной фасад с клинкером',color:'#8d6554',palette:['#8d6554','#ad8267','#815746','#c5a18b','#685b54','#ded2bd'],trim:'#584037',glass:'#93a6aa'},
+ panel:{label:'Вентилируемый фасад (металлокассеты)',color:'#9fa9aa',palette:['#9fa9aa','#79828a','#d2cbc0','#4b5c69','#9c796a','#bcb7b0'],trim:'#43545f',glass:'#8da4a9'},
+ concrete:{label:'Нейтральный объём (макет)',color:'#b9b8b2',palette:['#b9b8b2','#d3d0c8','#92979a','#e4e0da'],trim:'#6b6d6c',glass:'#a6afb1'}
 });
+// Small procedural, non-dimensional material marks, shared by SVG/3D renderers.
+function finishMarks(material){
+ const a=[];
+ if(material==='brick'||material==='clinker'||material==='mixbrick'){
+  const rows=material==='clinker'?4:3,cols=material==='clinker'?4:3;
+  for(let y=0;y<rows;y++){
+   if(y)a.push([0,1,y/rows-.009,y/rows+.009,.83]);
+   for(let x=0;x<cols;x++){
+    const u=(x+.5*(y%2))/cols;if(u>.02&&u<.98)a.push([u-.004,u+.004,y/rows,(y+1)/rows,.82]);
+    if(material==='mixbrick'){
+     const left=Math.max(0,u+.009),right=Math.min(1,u+1/cols-.009);
+     if(right>left&&y%2===x%3)a.push([left,right,y/rows+.019,(y+1)/rows-.019,(x+y)%2?.91:1.10]);
+    }
+   }
+  }
+ }else if(material==='panel'){
+  a.push([.33-.004,.33+.004,0,1,.75],[.66-.004,.66+.004,0,1,.75],[0,1,.49,.51,.73]);
+ }else if(material==='concrete'){
+  a.push([0,1,.96,.98,.90]);
+ }
+ return a;
+}
 const patterns=freeze({blank:'Без условных проёмов',windows:'Обычные окна',lodgias:'Лоджии',mixed:'Окна и лоджии'});
 const keys=['building','floor','face','section'],styleKeys=['material','color','pattern','entrance'],maxRules=512,maxBuildings=150,maxParts=24;
 const defaultStyle=freeze({material:'brick',color:materials.brick.color,pattern:'windows',entrance:true});
@@ -136,5 +159,5 @@ function share(settings,scene){
  const bb=buildings(scene),d=normalize(settings,bb),indexes=new Map(bb.map((b,i)=>[b.id,i]));
  return freeze({kind:'visual-facade-prototype',version:1,notice,rules:d.rules.map(r=>({selector:{...r.selector,building:r.selector.building==='all'?'all':indexes.get(r.selector.building)},patch:copy(r.patch)}))});
 }
-return Object.freeze({materials,patterns,defaultStyle,notice,maxRules,defaults,validate,apply,reset,rebase,sections,resolver,face,share});
+return Object.freeze({materials,finishMarks,patterns,defaultStyle,notice,maxRules,defaults,validate,apply,reset,rebase,sections,resolver,face,share});
 });

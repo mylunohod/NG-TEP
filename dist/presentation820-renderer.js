@@ -20,12 +20,12 @@ function treeLocations(green,limit=96){
 }
 function prepare(scene,styles,preset='architecture',{world:environment=null}={}){
  const C=dep('Context799UI','./context799-ui');if(!C||!scene)throw Error('Нет готовой эскизной сцены.');const palette=palettes[preset]||palettes.architecture;
- const actual=C.projectWorld(scene,styles);
+ const actual=C.projectWorld(scene,styles,preset==='current');
  // Caller supplies only an already loaded and verified local-frame OSM surroundings object.
  // Reject any imported project geometry or parcel, and never overlay a conditional/teaching scene.
  const verified=!scene.demo&&!scene.conditional&&environment&&Array.isArray(environment.building)&&Array.isArray(environment.road)&&Array.isArray(environment.green)&&Array.isArray(environment.parcel)&&!environment.parcel.length&&Array.isArray(environment.other)&&!environment.other.length&&environment.building.every(o=>o?.project===false&&validRing(o.ring)&&finite(o.height)&&o.height>0)&&environment.road.every(o=>validRing(o?.ring)||Array.isArray(o?.line)&&o.line.length>=2&&o.line.every(p=>Array.isArray(p)&&finite(p[0])&&finite(p[1])))&&environment.green.every(o=>validRing(o?.ring));
- const w=scene.demo?C.demoWorld(scene,styles):verified?C.mergeWorld(actual,environment):actual,ids=[...new Set(actual.building.filter(o=>o.project).map(o=>o.id))],n=ids.length;
- const building=w.building.map(o=>{if(!o.project)return {...o,body:'#c8ccca',accent:'#bec4c2',windows:false};const i=Math.max(0,ids.indexOf(o.id))%Math.max(1,palette.body.length);return {...o,body:preset==='current'?(o.color||palette.body[i]):palette.body[i],accent:palette.accent[i%palette.accent.length],glass:palette.glass,windows:palette.windows,rows:preset==='current'?o.facadeRows:null};});
+ const w=scene.demo?C.demoWorld(scene,styles,preset==='current'):verified?C.mergeWorld(actual,environment):actual,ids=[...new Set(actual.building.filter(o=>o.project).map(o=>o.id))],n=ids.length;
+ const building=w.building.map(o=>{if(!o.project)return {...o,body:'#c8ccca',accent:'#bec4c2',windows:false};const i=Math.max(0,ids.indexOf(o.id))%Math.max(1,palette.body.length);return {...o,body:preset==='current'?(o.color||palette.body[i]):palette.body[i],accent:palette.accent[i%palette.accent.length],glass:palette.glass,windows:palette.windows,rows:preset==='current'?o.facadeRows:null,bands:preset==='current'?o.facadeBands:null};});
  const frame=bounds(actual.parcel.length?actual.parcel:actual.building.filter(o=>o.project).map(o=>o.ring));
  const area=bounds(w.parcel.concat(w.building.map(o=>o.ring),w.road.map(o=>o.ring||o.line),w.green.map(o=>o.ring),w.other.map(o=>o.ring)));
  let maxH=1;for(const o of actual.building)if(finite(o.height)&&o.height>0)maxH=Math.max(maxH,o.height);
@@ -50,16 +50,22 @@ function create(T,canvas){
   const winding=o.ring.reduce((s,v,i)=>s+v[0]*o.ring[(i+1)%4][1]-o.ring[(i+1)%4][0]*v[1],0)>=0?1:-1;
   function quad(A,B,z0,z1,col,lit=false){const P=lit?night:p,C=lit?nightC:colors,color=new T.Color(col);for(const q of [[A[0],A[1],z0],[B[0],B[1],z0],[B[0],B[1],z1],[A[0],A[1],z0],[B[0],B[1],z1],[A[0],A[1],z1]]){P.push(...q);C.push(color.r,color.g,color.b);}}
   for(let f=0;f<4;f++){const a=o.ring[f],b=o.ring[(f+1)%4],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<.2)continue;const dx=(b[0]-a[0])/len,dy=(b[1]-a[1])/len,nx=dy*winding,ny=-dx*winding,at=(t,off)=>[a[0]+t*dx+nx*off,a[1]+t*dy+ny*off],columns=Math.min(16,Math.max(1,Math.floor(len/3.3)));
-    for(let j=0;j<count;j++){const row=o.rows?.[f]?.[j],z=j*floorH,body=row?.color||o.body,glass=row?.glass||o.glass;
-      quad(at(0,.026),at(len,.026),z+.025,z+floorH-.03,j===0&&!row?o.accent:body);
-      // The entrance and decorative window rhythm are visual only; no claimed functional access.
-      if(row?.pattern==='blank')continue;
-      for(let k=0;k<columns;k++){const mid=(k+.5)*len/columns,half=Math.min(.95,len/columns*.27),low=j===0?.19:.25,high=j===0?.81:.78;
+    for(let j=0;j<count;j++){const z=j*floorH,defaultRow=o.rows?.[f]?.[j],bands=o.bands?.[f]?.[j]||[{...defaultRow,start:0,end:1}];
+      for(const row of bands){const l=row.start*len,r=row.end*len,span=r-l,body=row.color||o.body,glass=row.glass||o.glass;
+       if(span<=0)continue;const bandAt=(u,off)=>at(l+span*u,off);
+       quad(at(l,.026),at(r,.026),z+.025,z+floorH-.03,j===0&&!row.color?o.accent:body);
+       // Original shallow graphic joints, colour variation and cassette grids. No actual cladding dimensions/quantities.
+       if(row.material&&count<=40&&span>=1.15){const marks=root.Facade798?.finishMarks(row.material)||[];for(const [u0,u1,v0,v1,factor] of marks){
+        const shade=new T.Color(body).multiplyScalar(factor);quad(bandAt(u0,.041),bandAt(u1,.041),z+floorH*v0,z+floorH*v1,shade);}}
+       if(row.pattern==='blank')continue;
+       const n=Math.max(1,Math.min(columns,Math.round(columns*span/len)));
+       for(let k=0;k<n;k++){const mid=l+(k+.5)*span/n,half=Math.min(.95,span/n*.27),low=j===0?.19:.25,high=j===0?.81:.78;
         const A=at(mid-half,.06),B=at(mid+half,.06);
         quad(A,B,z+floorH*low,z+floorH*high,glass);
         if((j+f*7+k*3)%5<=1)quad(at(mid-half,.068),at(mid+half,.068),z+floorH*low,z+floorH*high,0xffd5a0,true);
         const recess=Math.min(.09,half*.12);
         quad(at(mid-recess,.085),at(mid+recess,.085),z+floorH*low,z+floorH*high,j===0?o.accent:body);
+       }
       }
     }
   }

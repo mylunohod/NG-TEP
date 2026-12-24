@@ -11,28 +11,27 @@ on:
         required: true
 
 # Both release and rollback must serialize stable changes. Do not cancel queued
-# pushes: a SHA-tagged build remains valuable even when main advances.
+# pushes: a SHA-tagged build remains valuable even when main advances. Keep the
+# queue at workflow level; jobs within a single run may execute in parallel.
 concurrency:
   group: ng-tep-ghcr-stable
   queue: max
 
+# Only the final publish/rollback job can write package tags.
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/main'
+  backend:
+    name: Python backend and release-flow tests
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      # v7.0.1; pin to the upstream release commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-
-      - name: Validate source and run tests
-        if: github.event_name == 'push'
+      - name: Discover and execute all Python tests
         shell: bash
         run: |
           set -euo pipefail
@@ -44,17 +43,48 @@ jobs:
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           sys.exit(0 if result.wasSuccessful() else 1)
           PY
+
+  source_node:
+    name: JavaScript syntax and Node calculations
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate frontend source and run all Node tests
+        shell: bash
+        run: |
+          set -euo pipefail
           find dist -maxdepth 1 -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
           for test in *-tests.cjs; do node "$test"; done
           node tests/geo781_tests.cjs
 
-      - name: Render and verify A4 / A3 PDFs in Chromium
-        if: github.event_name == 'push'
+  browser:
+    name: Chromium PDF and visual QA (${{ matrix.shard }}/3)
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned browser QA dependencies and run assigned scripts
         shell: bash
+        env:
+          QA_SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/ng-pdf-check"
           source "$RUNNER_TEMP/ng-pdf-check/bin/activate"
+          # Same pinned environment on all Chromium shards; future discovered
+          # tests can rely on either dependency without a hardcoded test list.
           pip install "playwright==1.56.0" "PyMuPDF==1.26.6"
           if command -v google-chrome >/dev/null; then
             export CHROME_EXECUTABLE="$(command -v google-chrome)"
@@ -62,22 +92,51 @@ jobs:
             python -m playwright install --with-deps chromium
           fi
           export NG_VISUAL_OUT="$RUNNER_TEMP/ng-visual781"
-          python tests/print_pdf_browser.py
-          shopt -s nullglob
-          failed=0
-          for script in tests/*76_browser.py tests/*761_browser.py tests/*77_browser.py tests/*771_browser.py tests/*78*_browser.py tests/*79*_browser.py; do python "$script" || failed=1; done
-          test "$failed" -eq 0
-
+          python .github/scripts/ci-browser.py --shard "$QA_SHARD"
       - name: Save synthetic visual QA screenshots
-        if: always() && github.event_name == 'push'
+        if: always()
         # v7.0.0, verified upstream signed release. Only synthetic CI fixtures.
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
         with:
-          name: visual-qa-${{ github.sha }}
+          name: visual-qa-${{ github.sha }}-shard-${{ matrix.shard }}
           path: ${{ runner.temp }}/ng-visual781
           if-no-files-found: warn
           retention-days: 7
 
+  security:
+    name: Isolated container security gate
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # Reuse the standalone scanner at the exact same commit as the caller.
+    # Never inherit secrets or grant package write permission to this job.
+    permissions:
+      contents: read
+    uses: ./.github/workflows/security-scan.yml
+
+  publish:
+    name: Publish verified image or roll back
+    needs: [backend, source_node, browser, security]
+    # A matrix job succeeds only if all 3 shards succeed. On cancellation,
+    # failure, or unexpected skip, publishing a push must not run. The explicit
+    # rollback path intentionally skips source suites, then validates and
+    # smoke-tests the immutable previously published SHA as before.
+    if: >-
+      ${{ always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' &&
+      needs.backend.result == 'success' && needs.source_node.result == 'success' &&
+      needs.browser.result == 'success' && needs.security.result == 'success') ||
+      (github.event_name == 'workflow_dispatch' &&
+      needs.backend.result == 'skipped' && needs.source_node.result == 'skipped' &&
+      needs.browser.result == 'skipped' && needs.security.result == 'skipped')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      # v7.0.1; pin to the upstream release commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Sign in to GHCR using the job token
         shell: bash
         env:
@@ -86,14 +145,12 @@ jobs:
           set -euo pipefail
           docker buildx version
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-
       - name: Release or rollback
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ROLLBACK_SHA: ${{ inputs.rollback_sha }}
         run: bash .github/scripts/publish-ghcr.sh
-
       - name: Disconnect GHCR
         if: always()
         shell: bash

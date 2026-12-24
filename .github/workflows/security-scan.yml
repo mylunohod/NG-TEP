@@ -1,7 +1,8 @@
 name: Isolated container security report
 on:
-  push:
-    branches: [main]
+  # Main pushes invoke this workflow as a required gate in the release DAG.
+  # Keep scheduled/manual scans independent, without a duplicate push scan.
+  workflow_call:
   schedule:
     - cron: "31 4 * * 1"
   workflow_dispatch:

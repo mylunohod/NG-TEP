@@ -45,6 +45,7 @@ if(s.decision35!=null){
  if(z.slots!=null&&(!Array.isArray(z.slots)||z.slots.length>8||new Set(z.slots.map(r=>r?.id)).size!==z.slots.length||!z.slots.every(r=>obj(r)&&typeof r.id==='string'&&r.id.length<=45&&typeof r.name==='string'&&r.name.length<=120&&obj(r.snapshot)&&r.snapshot.decision35?.slots==null&&validate(r.snapshot))||(z.slots.length&&!z.slots.some(r=>r.id===z.active))))throw Error('Повреждён список вариантов 0.40');
 }
 if(s.rso32!=null)(typeof module==='object'?require('./rso-engine.js'):root.RSOEngine).validate(s.rso32);
+if(s.radar82!=null)(typeof module==='object'?require('./radar82-engine.js'):root.RadarEngine).validateContext(s.radar82);
 return s}
 function pack(records){return {schema,version:2,app:(typeof module==='object'?require('./release.js'):root.NGRelease).version,normativeReview:'2026-12-21; применимость не подтверждена',createdAt:new Date().toISOString(),records:records.map(x=>({...copy(x),snapshot:copy(validate(x.snapshot))}))}}
 function unpack(x){safe(x);const rs=Array.isArray(x)?x:x?.schema===schema&&x.version===2?x.records:null;if(!Array.isArray(rs)||!rs.length||rs.length>2000)throw Error('Неподдерживаемый формат резервной копии');return rs.map(r=>{if(!obj(r)||typeof r.variant!=='string')throw Error('Некорректная запись');return {...r,snapshot:validate(r.snapshot)}})}

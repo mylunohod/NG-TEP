@@ -37,3 +37,30 @@
 .c796 .c796layers label i,.c796 .c796layers label input{margin-top:2px}
 .c796 .c796bar button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #c34a4e;font-weight:800}
 @media(max-width:480px){.c796 .c796layers,.c796main.c796expanded .c796layers{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.c796 .c796layers label{font-size:11px}}
+/* Facade prototype view: small controls alongside a large canvas. */
+.c796geometryBlock{min-width:0;display:grid;gap:12px}
+.c796geometryBlock[hidden],.c796 .f798panel[hidden],.c796 .c796layerpanel[hidden]{display:none!important}
+.c796 .f798panel{display:grid;gap:11px;min-width:0;overflow-wrap:anywhere;word-break:normal}
+.f798heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid #e3ddd7;padding:0 0 11px}
+.f798heading strong{display:block;color:#73151b;font-size:16px;line-height:1.3}
+.f798heading small{display:block;margin-top:3px;color:#7e7169;font-size:12px}
+.f798pill{flex-shrink:0;align-self:start;padding:4px 7px;font-size:11px;line-height:1.1;font-weight:700;color:#866026;background:#fff2da;border:1px solid #e7d2a4;border-radius:4px}
+.f798note,.f798scopehint,.f798advanced small{font-size:12px;line-height:1.45;color:#655f58;margin:0}
+.f798fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.f798fields label{min-width:0;display:grid;gap:5px;font-weight:650;font-size:12px;color:#514941}
+.f798fields label:first-child,.f798fields .f798wide{grid-column:1/-1}
+.f798style{padding-top:10px;border-top:1px solid #eee5de;grid-template-columns:minmax(0,1fr) 64px}
+.f798style label:first-child{grid-column:auto}
+.c796 .f798style input[type=color]{height:37px;width:64px;max-width:100%;padding:4px;box-sizing:border-box;border:1px solid #d5cec7;border-radius:6px;cursor:pointer;background:#fff}
+.f798advanced{border:1px solid #e5ddd4;border-radius:8px;padding:8px 10px;background:#fcfaf7}
+.f798advanced summary{font-weight:680;cursor:pointer;color:#73151b;font-size:12px}
+.f798advanced[open] .f798fields{margin-top:10px}
+.f798advanced small{display:block;margin-top:7px}
+.f798entryControl{display:flex;gap:8px;align-items:center;font-size:12px;line-height:1.35;color:#3e372e;cursor:pointer}
+.f798actions{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.c796 .f798actions .f798primary{background:#73151b;color:#fff;border-color:#73151b;font-weight:700}
+.c796 .f798actions .f798primary:hover{background:#8c292b}
+.c796[data-f798-mode=facade] .c796canvas{background-color:#f8f6f1;background-image:linear-gradient(to right,#dbd7d24d 1px,transparent 1px),linear-gradient(to bottom,#dbd7d24d 1px,transparent 1px);background-size:28px 28px}
+.c796 .f798panel .f798fields select:disabled{opacity:.6}
+@media (max-width:520px){.f798fields{gap:7px}.f798heading strong{font-size:15px}.f798heading small{font-size:11px}.f798note,.f798scopehint,.f798advanced small{font-size:11px}.f798style{grid-template-columns:minmax(0,1fr) 60px}.c796 .f798style input[type=color]{width:60px}}
+.c796targetCompare{background:#fff;border:1px solid #e8e2de;border-radius:12px;padding:12px;margin:12px 0;max-width:100%;overflow:auto}.c796targetCompare[hidden]{display:none}.c796targetCompare h4{margin:0 0 8px;font-size:14px;color:#522126}.c796targetCompare table{border-collapse:collapse;width:100%;font-size:12px;table-layout:fixed}.c796targetCompare th,.c796targetCompare td{padding:7px 5px;text-align:right;overflow-wrap:anywhere;border-bottom:1px solid #eee8e2}.c796targetCompare th:first-child{text-align:left;width:36%}.c796targetCompare .c796hint{margin:8px 0 0}

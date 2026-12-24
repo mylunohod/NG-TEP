@@ -75,6 +75,6 @@ try:
         assert p.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth+3')
         canvas.screenshot(path=str(OUT/'concept797-pending.png'),animations='disabled')
         assert not errors,errors
-        b.close();print('PASS 0.79.7 concept: exact floors, independent visible blockers, historical GPZU preview and conditional build, explicit proof, share/internal download, no mutation, five viewport widths')
+        b.close();print('PASS 0.79.8 concept: exact floors, independent visible blockers, historical GPZU preview and conditional build, explicit proof, share/internal download, no mutation, five viewport widths')
 finally:
     server.shutdown();server.server_close()

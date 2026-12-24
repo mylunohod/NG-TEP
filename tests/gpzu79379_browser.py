@@ -59,7 +59,8 @@ try:
         p.wait_for_function("document.querySelector('[data-work79-metric=\"limit:kpd\"] [data-work79-value]')?.innerText.includes('3,22')")
         assert '23' in read('limit:kz')
         for key,num in [('area',10000),('sales',9800),('gfa',18000),('residentialGross',16000),('commercial',1000)]:
-            assert int(''.join(c for c in read(key) if c.isdigit()))==num,(key,read(key))
+            shown=read(key).strip();assert shown.endswith('м²'),(key,shown)
+            assert int(''.join(shown[:-2].split()))==num,(key,shown)
         assert not errors,errors
         b.close();print('PASS GPZU upload → exact coefficient rows on manager dashboard; scenario switch, persistence, six widths')
 finally:

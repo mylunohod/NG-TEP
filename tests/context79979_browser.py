@@ -81,7 +81,7 @@ try:
         # Registered quarter uses the same authentic base plan and actual mixed-height geometry.
         p.evaluate("""()=>{const {proj}=__contextSynthetic;const plan=Quarter800.build(proj,Quarter800.demoInput);
           const h=document.createElement('div');h.id='context-quarter-fixture';document.body.appendChild(h);
-          Context799UI.mount(h,Quarter800.scene(plan,0),null,{plan:plan.basePlan,projectState:proj});
+          window.__q800ContextHandle=Context799UI.mount(h,Quarter800.scene(plan,0),null,{plan:plan.basePlan,projectState:proj});
           window.__q800ContextPlan=plan;}""")
         quarter_fixture=p.locator('#context-quarter-fixture');quarter_fixture.locator('.ctx799sources summary').click()
         assert quarter_fixture.locator('[data-ctx-auto]').is_visible() and len(calls)==2
@@ -90,9 +90,13 @@ try:
         assert 'Проект + справочные объекты OSM' in quarter_fixture.locator('[data-ctx-caption]').inner_text()
         assert len(calls)==2, 'same confirmed frame should use the existing session cache'
         assert p.evaluate("Quarter800.scene(__q800ContextPlan).objects.filter(x=>x.kind==='building').map(x=>x.floors)") == [4,6,4]
+        assert p.evaluate("(()=>{const w=__q800ContextHandle.getPresentationWorld();return !!w&&w.building.length===1&&w.building.every(b=>!b.project)&&w.parcel.length===0&&w.other.length===0})()")
+        assert len(calls)==2,'presentation receives only existing verified context, no new requests'
+
         # Public deployment must not create/use a network client, even if a hidden action is invoked.
         p.evaluate("()=>{const m=document.createElement('meta');m.name='ng-public-demo';m.content='true';document.head.append(m);}")
         btn('top').click();btn('context3d').click();assert 'реальный фон OSM недоступен' in ctx('status').first.inner_text()
+        assert p.evaluate('__q800ContextHandle.getPresentationWorld()===null')
         assert not p.locator('.ctx799').first.locator('[data-ctx-mode=osm]').is_visible()
         p.locator('.ctx799').first.locator('[data-ctx-load]').evaluate('b=>b.click()');assert len(calls)==2
         assert not errors,errors

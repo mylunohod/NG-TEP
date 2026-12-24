@@ -1,0 +1,12 @@
+Local glTF import addons, three@0.180.0 official npm package.
+MIT: existing LICENSE.txt.
+Draco glTF decoders: Apache-2.0, Google Draco; see addons/draco/LICENSE.txt and README.md.
+All files are unmodified except addon bare import from three changed to relative ../../three.module.min.js; no runtime CDN. SHA256 original files below:
+67ac5551fdafa6e349bd80c8f8e5e39c136d6b2fb1ad647db9abb21dc86f9e4a examples/jsm/loaders/GLTFLoader.js
+7a4a51c694a6c9f983be452cc82b365e69ce08424654e3f245b4115e6efef258 examples/jsm/loaders/DRACOLoader.js
+b97879c748170baadeb3fb84cea1ffdf4674e283dc06042f34e2acb95a76042c examples/jsm/controls/OrbitControls.js
+fda7e946b8e0b5ab39b779206589e7a1079a22eb24efb89d7223e03fdfb1f751 examples/jsm/utils/BufferGeometryUtils.js
+8625489da79a805f4f2a7d511c3e52d8b4085608a9d2a4d5f4f9de5db0aea04f examples/jsm/libs/draco/gltf/draco_decoder.js
+a680d927bed9cb864ddbd63521868891af2bfbe755092761b4837487618df8ac examples/jsm/libs/draco/gltf/draco_decoder.wasm
+8bb2952d2ba7d67e1414f8df819410cb0434a666be53f671fff75f68843d76f6 examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js
+8b9d277bf5743f4ce8d85d63c16690071b53f81796e877d4d395af943bde02a0 examples/jsm/libs/draco/README.md

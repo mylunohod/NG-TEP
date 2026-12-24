@@ -23,6 +23,15 @@ try:
         doc='Градостроительный план земельного участка\nКадастровый номер земельного участка: 69:40:0000000:53\nПлощадь земельного участка: 14 000 м²\nДата выдачи 01.01.2026\fЗемельный участок расположен в территориальной зоне многоэтажной жилой застройки до 17 этажей (Ж5). Установлен градостроительный регламент.\n№ Коэффициент застройки Коэффициент плотности застройки\nЭтажность\nп/п земельного участка (Кз) земельного участка (Кпз)\n1 9 0,38 3,42\n2 10 0,30 3,00\n3 11 0,25 2,75\f4 12 0,23 2,76\n5 13 0,23 2,99\n6 14 0,23 3,22\n7 15 0,23 3,45\n8 16 0,15 2,40\n9 17 0,15 2,55\nПри строительстве многоквартирных домов с переменной этажностью.'
         p.locator('#i781Files').set_input_files({'name':'ГПЗУ контроль.txt','mimeType':'text/plain','buffer':doc.encode()})
         p.wait_for_function('state.shared.land===14000 && state.gip?.land?.provenance?.floorTable?.autoRead===true')
+        # Document input opens the engineering workspace. Follow the same
+        # visible role/navigation path as a real manager after import.
+        if p.evaluate('Studio.isEngineer()'):p.locator('[data-act="boss"]').click()
+        p.evaluate("Studio.setWorkView('main'); Studio.go('home')")
+        p.locator('#work79').wait_for(state='visible')
+        model=p.evaluate("Work79Engine.assess(state,{mode:'manager'}).metrics.filter(x=>['floors','limit:kz','limit:kpd'].includes(x.id))")
+        print('GPZU793 browser model after import',model,flush=True)
+        assert any(r['id']=='limit:kpd' and r['value']==3 for r in model),model
+
         p.wait_for_function("document.querySelector('[data-work79-metric=\"limit:kpd\"] [data-work79-value]')?.innerText.includes('3,00')")
         def read(id):return p.locator(f'[data-work79-metric="{id}"] [data-work79-value]').inner_text()
         assert '30' in read('limit:kz') and '3,00' in read('limit:kpd')
@@ -32,7 +41,8 @@ try:
         p.locator('[data-act="q55case2"]').first.click();p.wait_for_function("document.querySelector('[data-work79-metric=\"limit:kpd\"] [data-work79-value]')?.innerText.includes('3,22')")
         assert '23' in read('limit:kz')
         p.reload();p.wait_for_function('window.Studio && state.gip?.land?.provenance?.floorTable?.autoRead===true')
-        if not p.locator('[data-work79-metric="limit:kpd"]').count():p.evaluate("Studio.setWorkView('main'); Studio.go('home')")
+        if p.evaluate('Studio.isEngineer()'):p.locator('[data-act="boss"]').click()
+        p.evaluate("Studio.setWorkView('main'); Studio.go('home')")
         for width in [320,390,768,1024,1366,1920]:
             p.set_viewport_size({'width':width,'height':930});p.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
             assert p.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth+3'),width

@@ -37,7 +37,7 @@ try:
     material(panel,'mixbrick').focus();material(panel,'mixbrick').press('Enter');input_color(panel).fill('#aa3377')
     action(panel,'facadeApply').click();assert '#aa3377' in svg().evaluate('e=>e.outerHTML')
     assert material(panel,'mixbrick').get_attribute('aria-pressed')=='true'
-    btn('presentation').click();present=p.locator('[data-p820-facade]');present.wait_for()
+    btn('presentation').click();p.locator('[data-p820-tab=facade]').click();present=p.locator('[data-p820-facade]');present.wait_for()
     assert material(present,'mixbrick').get_attribute('aria-pressed')=='true'
     assert input_color(present).input_value()=='#aa3377'
     presentation_metrics=p.locator('[data-p820-metrics]').inner_text()

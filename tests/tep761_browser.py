@@ -23,6 +23,7 @@ def main():
    a=p.locator('#tep761');a.locator('summary').first.click();snap=p.evaluate('JSON.stringify(state)')
    for k,v in [('name','ПЗУ-1'),('revision','1'),('section','ТЭП'),('scope','Участок 1'),('basis','Проектная методика А'),('location','лист 1')]:
     a.locator(f'[name="{k}"]').fill(v)
+   assert a.get_by_role('textbox', name='Строки ТЭП для сверки', exact=True).count()==1
    a.locator('[name=table]').fill('Площадь земельного участка;м²;8000\nПлощадь застройки;м²;1600\nОбщая площадь здания;м²;12000\nКоличество квартир;шт.;144\nОбщая площадь квартир;м²;8640\nПлощадь озеленения;м²;2400')
    a.locator('.tep761Add').click()
    assert 'Кз 20%' in a.locator('.tep761Docs').inner_text()

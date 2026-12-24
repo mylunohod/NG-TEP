@@ -139,3 +139,21 @@
 .p820 .f798panel{display:grid;gap:10px;border-top:1px solid #ddd7d2;margin-top:12px;padding-top:12px}
 .p820 .f798fields select{width:100%;max-width:100%;min-width:0}
 @media(max-width:350px){.f798materialGrid{grid-template-columns:minmax(0,1fr)}}
+/* Zone cards: common panel in ordinary and presentation views. */
+.z82panel{min-width:0;display:grid;gap:8px;padding:12px;border:1px solid #ded9d3;border-radius:8px;background:#fff;margin-top:8px;line-height:1.45;overflow-wrap:anywhere;font-size:12px;color:#403c37}
+.z82panel h3,.z82panel p{margin:0}.z82panel h3{font-size:15px;color:#73151b}
+.z82legend{display:flex;flex-wrap:wrap;gap:6px 12px}.z82legend span{display:inline-flex;align-items:center;gap:5px}.z82legend i{width:12px;height:12px;flex-shrink:0;border:1px solid #4445;border-radius:3px}
+.z82panel label{display:grid;min-width:0;gap:4px}.z82panel select,.z82panel input:not([type=checkbox]),.z82panel textarea{width:100%;min-width:0;max-width:100%;box-sizing:border-box;font:inherit}
+.z82detail{display:grid;grid-template-columns:minmax(76px,.7fr) minmax(0,1.3fr);gap:4px 8px;margin:0}.z82detail dt{font-weight:700}.z82detail dd{margin:0;overflow-wrap:anywhere}
+.z82form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0}.z82form label:nth-last-child(-n+3){grid-column:1/-1}.z82form label:last-child{display:flex;align-items:center;gap:5px}
+.z82actions{display:flex;flex-wrap:wrap;gap:6px}.z82actions button{white-space:normal;max-width:100%}.z82panel [data-z82-error]{color:#8f1830;font-weight:650}
+@media(max-width:420px){.z82form,.z82detail{grid-template-columns:minmax(0,1fr)}}
+/* Genplan object analytics shared by the engineering and presentation workspaces. */
+.a82panel{min-width:0;display:grid;gap:8px;margin-top:8px;padding:12px;border:1px solid #ded9d3;border-radius:8px;background:#fff;color:#403c37;line-height:1.45;font-size:12px;overflow-wrap:anywhere}
+.c796 .a82panel>header{display:flex;position:static!important;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;background:none!important;color:#73151b!important;padding:0!important;margin:0!important;border:none!important;box-shadow:none!important;font-size:14px}
+.a82panel>header span{font-size:11px;color:#625b53}
+.a82panel h4,.a82panel p{margin:0}.a82panel h4{font-size:13px;color:#73151b}
+.a82panel label{display:grid;gap:4px;min-width:0}.a82panel select{width:100%;max-width:100%;min-width:0;box-sizing:border-box;font:inherit}
+.a82rows{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:5px 8px;margin:0}.a82rows dt{font-weight:650}.a82rows dd{margin:0;font-variant-numeric:tabular-nums}.a82rows dd small{display:block;color:#716b63;font-size:11px;font-variant-numeric:normal}
+.a82panel details[open]>*:not(summary){margin-top:7px}.a82panel summary{font-weight:700;color:#73151b}
+@media(max-width:420px){.a82rows{grid-template-columns:minmax(0,1fr)}}

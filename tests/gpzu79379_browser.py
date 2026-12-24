@@ -16,7 +16,7 @@ try:
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.route('**/*',lambda r:r.continue_() if r.request.url.startswith((f'http://127.0.0.1:{server.server_port}/','data:','blob:')) else r.abort())
         p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Studio && window.Intake781 && window.Work79')
-        assert p.evaluate('NGRelease.version')=='0.79.3'
+        assert p.evaluate('NGRelease.version')=='0.79.4'
         q=p.locator('#work79QuickForm');q.locator('[name=cad]').fill('69:40:0000000:53');q.locator('[name=region]').select_option('tver');q.locator('[data-work79-documents]').click()
         p.evaluate("Studio.setWorkView('main'); Studio.go('home')")
         if p.locator('#work792IntakeWrap').get_attribute('open') is None:p.locator('#work792IntakeWrap>summary').click()

@@ -25,3 +25,7 @@
 @media(max-width:600px){.e77,.e77compact{padding:12px}.e77 h2,.e77compact h2{font-size:17px}.e77grid{gap:7px}}
 }
 @media print{.e77,.e77compact{display:none!important}}
+
+/* 0.79.4 one-step local profile import */
+.e794profile{padding:14px;border:1px solid #d6b8b7;border-radius:8px;background:#faf7f6;margin:12px 0}.e794profile h4{margin:0 0 8px;font-size:16px}.e794profile>p:first-of-type{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.e794profile label{max-width:100%;min-width:0}.e794profile input[type=file]{max-width:100%;width:min(330px,100%)}.e794profile select{max-width:100%}.e794materials{border:1px solid #ddd6d3;border-radius:8px;margin:12px 0;padding:12px;min-width:0}.e794materials summary{cursor:pointer;font-weight:600;overflow-wrap:normal}
+@media (max-width:600px){.e794profile>p:first-of-type{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}.e794profile button{max-width:100%;width:100%}}

@@ -38,10 +38,11 @@ function mapShape(g){
 function issue(i,engineer=false){
  return '<li data-work79-issue="'+H(i.id||'')+'"><div>'+dot(i.status)+'<b>'+H(i.label)+'</b>'+(i.detail?'<p>'+H(i.detail)+'</p>':'')+(engineer&&i.origin?'<small>'+H(i.origin)+'</small>':'')+'</div>'+action(i)+'</li>';
 }
-function scenario(s){
+function scenario(s,budget){
  const available=s.available!==false&&!!s.action,selected=!!s.selected;
  return '<article class="w79scenario'+(selected?' selected':'')+'" data-work79-scenario="'+H(s.id||'')+'" data-work79-selected="'+selected+'"><div><b>'+H(s.label)+'</b>'+(!available?dot('red'):selected?'<span class="w79chosen">Выбран</span>':dot(s.status))+'</div>'+
  '<dl>'+((s.metrics||s.outputs||[]).slice(0,3).map(r=>'<div><dt>'+H(r.label)+'</dt><dd>'+value(r.value,r.unit)+'</dd></div>').join(''))+'</dl>'+
+ (available&&finite(budget)?'<div class="e794casebudget"><span>Бюджет жилья · оценка</span><strong>'+value(budget,'₽')+'</strong></div>':'')+
  (!available?'<small>'+H(s.message||s.detail||'Нет допустимого варианта')+'</small>':selected?'':action(s,'Выбрать','w79case'))+'</article>';
 }
 function networkRow(r,k,engineer){
@@ -67,11 +68,11 @@ function balanceBrief(s){
   return '<details class="w792balance"><summary>Баланс территории · '+H(label)+'</summary>'+root.Help76.renderBalance(b)+'</details>';
  }catch{return '<details class="w792balance"><summary>Баланс территории · требуется сверка</summary><p class="w79note">Расчёт недоступен. Проверьте исходные ТЭП.</p></details>';}
 }
-function economyBrief(s){
- let m;try{m=root.Economy75?.model?.(s)}catch{}
- const r=m?.results?.[1],complete=!!r&&!r.blocked&&[r.rev,r.cost,r.profit].every(finite);
+function economyBrief(s,m){
+ if(!m)try{m=root.Economy75?.model?.(s)}catch{}
+ const idx=['0','1','2'].includes(String(s.gip?.normative?.quick?.passportCase))?Number(s.gip.normative.quick.passportCase):1,r=m?.results?.[idx],scenario=m?.q?.[idx]?.name||['Осторожный','Базовый','Интенсивный'][idx],complete=!!r&&!r.blocked&&[r.rev,r.cost,r.profit].every(finite);
  return '<section class="w792economy" aria-labelledby="w792EconomyTitle"><div class="w79sectionHead"><h2 id="w792EconomyTitle">Экономика участка</h2>'+action('go-economic','Экономические исходные →')+'</div>'+
- (complete?'<dl class="w79metrics w792headlineMetrics">'+[['Выручка',r.rev,'₽'],['Затраты',r.cost,'₽'],['Разница',r.profit,'₽'],['Маржа',r.margin,'%']].map(([label,v,u])=>metric({id:'economy:'+label,label,value:v,unit:u})).join('')+'</dl><p class="w79note">'+(m.stale?'Нужна повторная сверка ставок и ТЭП. ':'Ставки отмечены пользователем как сверенные. ')+'Базовый условный сценарий, не финансовое решение.</p>':'<p class="w79note"><strong>Недостаточно данных.</strong> Введите себестоимость, исходные цены и затраты. До полной расчётной базы доход и прибыль не показываются.</p>')+'</section>';
+ (complete?'<dl class="w79metrics w792headlineMetrics">'+[['Выручка',r.rev,'₽'],['Затраты',r.cost,'₽'],['Разница',r.profit,'₽'],['Маржа',r.margin,'%']].map(([label,v,u])=>metric({id:'economy:'+label,label,value:v,unit:u})).join('')+'</dl><p class="w79note">'+(m.stale?'Нужна повторная сверка ставок и ТЭП. ':'Ставки отмечены пользователем как сверенные. ')+H(scenario)+' условный сценарий, не финансовое решение.</p>':r?.mode==='realizable'&&finite(r.housingBuild)?'<dl class="w79metrics w792headlineMetrics e794summary">'+metric({id:'economy:housingBuild',label:'Базовый бюджет жилья · оценка',value:r.housingBuild,unit:'₽'})+'</dl><p class="w79note">'+H(scenario)+' · '+value(m.q?.[idx]?.housing,'м²')+' × '+value(m.d?.cases?.[idx]?.realizableRate,'₽/м²')+'. Не полный бюджет; отдельные статьи и коммерция требуют сверки. До полного расчёта прибыль не показывается.</p>':'<p class="w79note"><strong>Недостаточно данных.</strong> Введите себестоимость, исходные цены и затраты. До полной расчётной базы доход и прибыль не показываются.</p>')+'</section>';
 }
 function render(model,s,{engineer=false,quick=false,draft=false,cancel=false}={}){
  const plot=model.plot||{},p=model.project||{},g=model.geometry||{},metrics=model.metrics||model.tep?.metrics||[],scenarios=model.scenarios||[],issues=(model.issues||[]).slice(0,3),remaining=model.remainingIssues||[];
@@ -91,7 +92,8 @@ function render(model,s,{engineer=false,quick=false,draft=false,cancel=false}={}
  const remainingMetrics=chosen.filter(r=>!mainIds.includes(r.id));
  const extraMetrics=extra.filter(r=>!mainIds.includes(r.id));
  const intake='<details class="w792intakeWrap" id="work792IntakeWrap"><summary>Исходные документы и сверка</summary><section id="work79Intake"></section></details>';
- const scenariosBlock=scenarios.length?'<div class="w79scenarioGrid">'+scenarios.map(scenario).join('')+'</div>':'<p class="w79note">Введены ТЭП проекта или исходных данных недостаточно для сравнения автоматических вариантов.</p>';
+ let economic;try{economic=root.Economy75?.model?.(s)}catch{}
+ const scenariosBlock=scenarios.length?'<div class="w79scenarioGrid">'+scenarios.map((r,i)=>scenario(r,economic?.results?.[i]?.housingBuild)).join('')+'</div>':'<p class="w79note">Введены ТЭП проекта или исходных данных недостаточно для сравнения автоматических вариантов.</p>';
  const unverified=[]; if(!cad)unverified.push('кадастровый номер'); if(plot.items?.find(r=>r.id==='reg')?.status!=='green')unverified.push('зона и регламент'); if(!g.available)unverified.push('границы и ЗОУИТ');
  const risksBlock='<section class="w79questions" aria-labelledby="w79QuestionsTitle"><div class="w79sectionHead"><h2 id="w79QuestionsTitle">Что требует внимания</h2>'+action('go-ready53','Вся проверка →')+'</div>'+
  (unverified.length?'<p class="w79note"><strong>Допустимость не подтверждена:</strong> '+H(unverified.join(' · '))+'.</p>':'')+
@@ -109,7 +111,7 @@ function render(model,s,{engineer=false,quick=false,draft=false,cancel=false}={}
  const networksBlock='<section class="w79network" id="work79Network" aria-labelledby="w79NetTitle"><div class="w79sectionHead"><h2 id="w79NetTitle">Сети и ТУ</h2>'+action('go-eng','Расчёты сетей →')+'</div><table><thead><tr><th>Направление</th><th>Расчётная потребность</th><th>Запрос в РСО</th><th>Статус</th>'+(engineer?'<th>Сверка</th>':'')+'</tr></thead><tbody>'+Object.keys(netTitles).map(k=>networkRow(index.get(k)||nets.find(r=>r.id?.endsWith(':'+k)),k,engineer)).join('')+'</tbody></table><p class="w79note">Потребность и запрос показаны отдельно. Статус ТУ определяется по внесённым документам; реквизиты и согласованные нагрузки доступны в карточке сети.</p></section>';
  return '<section id="work79" aria-label="Рабочий стол проекта">'+
  '<header class="w79head"><div><span class="w79eyebrow">Рабочий стол · '+(engineer?'Инженер / ГИП':'Руководитель')+'</span><h1>'+H(name)+'</h1><p>'+H(quick?'Муниципалитет не выбран':region||'Муниципалитет не указан')+(cad?' · '+H(cad):' · КН не задан')+' · '+badge(statusOverview)+'</p></div><div class="w79actions"><button type="button" class="w79link" data-work79-legacy>Подробный рабочий стол</button>'+(!quick?'<button type="button" class="w79outline" data-work792-intake-open aria-controls="work792IntakeWrap" aria-expanded="false">Исходные документы</button>'+action('passport64','Паспорт PDF','w79primary','work79Report'):'')+'</div></header>'+
- (quick?quickMarkup(s,model,draft,cancel)+(!draft?intake:'<section id="work79Intake"></section>'):'<div class="w79top w792resultFirst">'+resultBlock+risksBlock+'</div>'+comparisonBlock+economyBrief(s)+'<div class="w79bottom w792detailRow">'+plotBlock+networksBlock+'</div>'+intake+
+ (quick?quickMarkup(s,model,draft,cancel)+(!draft?intake:'<section id="work79Intake"></section>'):'<div class="w79top w792resultFirst">'+resultBlock+risksBlock+'</div>'+comparisonBlock +economyBrief(s,economic)+'<div class="w79bottom w792detailRow">'+plotBlock+networksBlock+'</div>'+intake+
  (engineer&&model.details?.length?'<details id="work79Sources"><summary>Источники и основания расчётов</summary>'+model.details.map(stage=>'<section><h3>'+H(stage.label||stage.id)+'</h3><dl class="w79sources">'+[...(stage.items||[]),...(stage.outputs||[])].filter(r=>r.origin||r.detail).map(r=>'<div><dt>'+H(r.label)+'</dt><dd>'+H(r.origin||'Источник уточнить')+(r.detail?'<p>'+H(r.detail)+'</p>':'')+action(r)+'</dd></div>').join('')+'</dl></section>').join('')+'</details>':'')+
  '<p class="w79note w79disclaimer">'+H('Альфа-версия. «Проверено» — сверка конкретного источника или сопоставимого расчёта, а не утверждение проекта.')+'</p>')+
  '</section>';

@@ -22,7 +22,7 @@ const finiteField=(x,l,min=0,max=Number.MAX_SAFE_INTEGER/100)=>{const a=number(x
 const cents=x=>{const a=finiteField(x,'Сумма');if(a==null)return null;if(!Number.isSafeInteger(Math.round(a*100))||Math.abs(a*100-Math.round(a*100))>Math.max(1e-6,Math.abs(a*100)*Number.EPSILON*2))throw Error('Суммы вводятся в рублях с точностью до копеек.');return a;};
 const clean=x=>typeof x==='string'?x.trim():'';
 const changes=[['sales','Цена продажи жилья, коммерции и мест','%'],['cost','Строительство, прямые затраты и проектирование','%'],['land','Цена покупки земли','%']];
-const groups={sales:['priceHousing','priceCommercial','priceParking'],cost:['buildRate','extraDirect','soft'],land:['landCost']};
+const groups={sales:['priceHousing','priceCommercial','priceParking'],cost:['buildRate','extraDirect','soft','realizableRate','commercialBuild','designExpense','landscapeExpense','onsiteExpense','offsiteNetworks','rsoFee'],land:['landCost']};
 const statRows=[['Выручка','rev','₽'],['Затраты','cost','₽'],['Разница выручка − затраты','profit','₽'],['Маржа к выручке','margin','%'],['Рентабельность затрат','roi','%'],['Предельная цена земли при целевой марже','maxLand','₽']];
 const flowFields=[['revenue','Поступления от реализации'],['other','Расходы проекта без земли и финансирования'],['land','Покупка земли'],['finance','Расходы финансирования (не principal)'],['draw','Получение заёмного principal'],['repay','Возврат заёмного principal']];
 const fieldsFor=m=>m==='equity'?flowFields:flowFields.slice(0,3);
@@ -57,9 +57,10 @@ function expectations(q,c={},base=E().calc(q,c),mode='project'){
  // Операционные/инвестиционные статьи берутся только из явных статических расходов.
  // Земля и finance выделены, чтобы график не суммировал их второй раз.
  if(base.blocked)return {blocked:true,issues:base.issues||['База заблокирована']};
- const other=sum(base.build,base.extra,base.soft,base.reserve,c.fees,c.tax);
+ if(base.mode==='realizable'&&mode==='project'&&c.coverage?.financing!==false)return {blocked:true,issues:['Для NPV проекта до финансирования подтвердите, что финансирование не включено в итоговую ставку; иначе исключить его невозможно.']};
+ const other=base.mode==='realizable'?base.flowOther:sum(base.build,base.extra,base.soft,base.reserve,c.fees,c.tax);
  const expected={revenue:money(base.rev)?base.rev:null,other,land:money(c.landCost)?c.landCost:null};
- if(mode==='equity')expected.finance=money(c.finance)?c.finance:null;
+ if(mode==='equity')expected.finance=base.mode==='realizable'?base.financeEffective:money(c.finance)?c.finance:null;
  return {expected,blocked:false};
 }
 function emptyRow(period){return {period,revenue:'',other:'',land:'',finance:'',draw:'',repay:''};}
@@ -74,6 +75,7 @@ function auditSchedule(q,c,d,base=E().calc(q,c)){
  if(!ret.basis||ret.basis.length>1500)errors.push('Укажите единую ценовую базу: период цен, рубли, НДС и вид ставки (номинальная/реальная).');
  if(!ret.source||ret.source.length>1500)errors.push('Укажите основание графика потоков (документ, дата, допущения).');
  if(!ret.rateSource||ret.rateSource.length>1500)errors.push('Укажите источник/основание годовой эффективной ставки.');
+ if(base.mode==='realizable'&&!clean(c.realizableSource))errors.push('Не указан источник итоговой ставки на реализуемую площадь.');
  if(!clean(c.source))errors.push('В статических ставках отсутствует источник. Укажите основания цен и затрат.');
  try{ret.rate=finiteField(d.rate,'Годовая эффективная ставка, %',0,1000);if(ret.rate==null)errors.push('Укажите годовую эффективную ставку, 0 допустим только явно.');}catch(x){errors.push(x.message);}
  const rows=d.rows,limit=d.unit==='month'?120:30;
@@ -156,8 +158,10 @@ function printable(s,d=session(s)){
  const z=current(s,d);
  const table=(headers,rows)=>'<table><thead><tr>'+headers.map(h=>'<th scope="col">'+H(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((v,i)=>i===0?'<th scope="row">'+H(typeof v==='number'?F(v):v??'—')+'</th>':'<td>'+H(typeof v==='number'?F(v):v??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  const p=x=>'<p>'+H(x)+'</p>';
+ const budget=E().sheets(s)['Бюджет реализуемой площади'];
+ const budgetHTML=budget?'<section><h2>Бюджет реализуемой площади</h2>'+p(budget[0][0])+p('Жильё × итоговая ставка на реализуемую площадь; дополнительные статьи только при исключении из ставки. Неизвестный состав и неизвестная сумма блокируют полный итог.')+table(budget[1],budget.slice(2))+'</section>':'';
  const head='<h1>Предварительная чувствительность и график денежных потоков · ТЭП 0.77</h1>'+p(disclaimer)+p('Проект: '+(s.opt?.name||'нет названия'))+p(flags(z))+(z.staleSchedule?p('Временные допущения устарели, расчёт заблокирован.'):'')+
- table(['Допущение','Изменение, %'],changes.map(([k,l])=>[l,number(d.shifts[k])]))+table(['Показатель','Ед.',...z.m.q.map(q=>q.name)],statRows.flatMap(([l,k,u])=>[[l+' · база',u,...z.sens.rows.map(x=>x.base?.[k]??null)],[l+' · чувствительность',u,...z.sens.rows.map(x=>x.result?.[k]??null)],[l+' · Δ',u,...z.sens.rows.map(x=>x.delta?.[k]??null)]]))+schedulesHTML(z);
+ table(['Допущение','Изменение, %'],changes.map(([k,l])=>[l,number(d.shifts[k])]))+table(['Показатель','Ед.',...z.m.q.map(q=>q.name)],statRows.flatMap(([l,k,u])=>[[l+' · база',u,...z.sens.rows.map(x=>x.base?.[k]??null)],[l+' · чувствительность',u,...z.sens.rows.map(x=>x.result?.[k]??null)],[l+' · Δ',u,...z.sens.rows.map(x=>x.delta?.[k]??null)]]))+budgetHTML+schedulesHTML(z);
  return '<article class="paperBlock">'+head+z.schedules.map((ar,i)=>{
   const sch=d.schedules[i];
   const inputs=table(['Период',...fieldsFor(sch.mode).map(([,l])=>l+' · ₽')],sch.rows.map(r=>[r.period,...fieldsFor(sch.mode).map(([k])=>{try{return cents(r[k]);}catch{return r[k]}})]));

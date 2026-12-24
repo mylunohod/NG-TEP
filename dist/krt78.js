@@ -74,6 +74,7 @@ function spatial(common={},caseInput={},q={}){
 function evaluate(common={},caseInput={},q={},staticInputs={},flags={}){
  const sp=spatial(common,caseInput,q),errors=[...(sp.errors||[])],missing=[...(sp.missing||[])],warnings=[],base=E().calc(q,staticInputs),items=[];
  if(base.blocked)errors.push(...(base.issues||[]));
+ if(base.mode==='realizable')errors.push('Для скорректированной экономики КРТ требуется отдельно подтвердить себестоимость всего построенного жилья, включая жильё переселения; итоговая ставка на реализуемую площадь не обеспечивает такую проверку. Используйте отдельную базу по надземной площади.');
  if(q.reason)errors.push(q.reason);
  if(flags.contextError)errors.push(flags.contextError);
  if(sp.formKnown===0&&sp.demolished>0)warnings.push('Распределение старого жилья по формам компенсации не введено; полнота и уникальность групп не проверены. Итог остаётся условным.');

@@ -67,7 +67,7 @@ try:
     assert not p.locator('[data-q810-ghost]').count()
     assert section().get_attribute('points')!=edited and floors(export())==5
     btn('q810-drag').click();assert btn('q810-drag').get_attribute('aria-pressed')=='false'
-    btn('context3d').click();canvas=p.locator('.ctx799viewport canvas');assert canvas.is_visible()
+    btn('context3d').click();canvas=p.locator('.ctx799viewport canvas');assert canvas.is_visible();assert not btn('q810-drag').is_visible()
     capable=p.evaluate('()=>{const c=document.createElement("canvas");const gl=c.getContext("webgl2");if(gl)gl.getExtension("WEBGL_lose_context")?.loseContext();return !!gl}')
     if capable:
         p.wait_for_function('document.querySelector("[data-ctx-engine]")?.textContent.includes("WebGL")',timeout=20000)

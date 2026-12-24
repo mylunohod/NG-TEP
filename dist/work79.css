@@ -111,8 +111,15 @@
 .w792intakeWrap>summary{font-size:.9rem!important;font-weight:650;line-height:1.5;color:#73151b}
 .w792intakeWrap[open]>summary{margin-bottom:12px}
 .w792intakeWrap #work79Intake{min-width:0}
-@container(max-width:1120px){.w792headlineMetrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@container(max-width:960px){.w79top.w792resultFirst,.w79bottom.w792detailRow{grid-template-columns:minmax(0,1fr)}}
+/* Reserve the full dashboard width for the 5-column network table at tablet
+   and mid-size desktop widths. The older layout used the same 1120px cutoff;
+   0.79.2's more-specific grid selector accidentally overrode it. */
+@container(max-width:1120px){
+ .w792headlineMetrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .w79bottom.w792detailRow{grid-template-columns:minmax(0,1fr)}
+ #work79Map svg{max-width:560px;max-height:300px;justify-self:start}
+}
+@container(max-width:960px){.w79top.w792resultFirst{grid-template-columns:minmax(0,1fr)}}
 @container(max-width:740px){.w792startSteps{grid-template-columns:minmax(0,1fr);gap:6px}.w792startSteps li{padding:8px 10px}.w792startSteps li>div{grid-template-columns:1fr;gap:1px}}
 @container(max-width:510px){.w792headlineMetrics{grid-template-columns:repeat(2,minmax(0,1fr));padding:5px 8px}.w792intakeWrap{padding:10px}.w79head .w79actions>.w79link{flex:1 1 100%;text-align:left}.w79headlineMetrics .w79metric dd{white-space:normal}}
 .w792scenarioSection{min-width:0;background:#fff;border:1px solid #dedbd8;border-radius:8px;padding:clamp(11px,1.3vw,18px)}

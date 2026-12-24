@@ -4,12 +4,19 @@ const c={...E.profileBudget(profile),priceHousing:2450,saleCommercial:0,salePark
 const q={housing:200,commercial:0,gfa:400,parking:10,name:'Сценарий'};
 let r=E.calc(q,c);
 assert.equal(r.housingBuild,246800);assert.equal(r.build,246800);assert.equal(r.cost,null);assert.equal(r.profit,null);assert(r.issues.some(x=>x.includes('не прибавлена')));assert(r.missing.some(x=>x.includes('Финансирование')));
-const full={...c,coverage:{...c.coverage,financing:false,sales:false,tax:false,reserve:false,other:false},finance:10,salesExpenses:20,tax:30,reservePct:0,otherOut:40};
+const full={...c,coverage:{...c.coverage,financing:false,sales:false,tax:false,reserve:false,other:false,realEstate:false,projectTeam:false},realEstateExpense:0,projectTeamExpense:0,finance:10,salesExpenses:20,tax:30,reservePct:0,otherOut:40};
 r=E.calc(q,full);assert.equal(r.cost,247500);assert.equal(r.rev,490000);assert.equal(r.profit,242500);assert.equal(r.flowOther,247390);
 assert.equal(E.calc({...q,commercial:1},full).cost,null);assert.equal(E.calc({...q,housing:null},full).housingBuild,null);assert.equal(E.calc({...q,commercial:1},{...full,commercialBuild:1000}).build,247800);
 assert.equal(E.calc(q,{...full,landCost:null}).cost,null);
 assert.equal(E.calc(q,{...full,coverage:{...full.coverage,financing:null},finance:0}).cost,null);
 assert.equal(F.expectations(q,full,r,'project').expected.other,247390);
+const split={...full,coverage:{...full.coverage,marketing:false},marketingExpense:999,realEstateExpense:111,projectTeamExpense:222};
+assert.equal(E.calc(q,split).cost,248832);
+assert.equal(E.calc(q,split).housingBuild,246800);
+assert.equal(E.calc(q,{...split,projectTeamExpense:null}).cost,null);
+assert.equal(E.calc(q,{...split,coverage:{...split.coverage,realEstate:null}}).cost,null);
+assert.equal(E.calc(q,{...split,coverage:{...split.coverage,realEstate:true}}).cost,248721);
+
 assert.equal(F.expectations(q,full,r,'equity').expected.finance,10);
 assert(F.expectations(q,c,E.calc(q,c),'project').blocked);
 assert.equal(F.perturb(q,full,{cost:10}).result.housingBuild,271480);

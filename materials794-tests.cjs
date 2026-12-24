@@ -5,6 +5,7 @@ const sample={kind:M.KIND,version:1,profileName:'Учебный профиль',
 const clone=()=>structuredClone(sample);const calc=(inputs={},cl='sample1')=>M.estimate(sample,cl,inputs);const v=(r,k)=>r.rows.find(x=>x.id===k).value;
 let n=0;function test(label,fn){fn();n++;console.log('PASS',label);}
 test('schema and roundtrip',()=>assert.deepEqual(M.parseProfile(JSON.stringify(sample)),M.validateProfile(sample)));
+test('optional sources normalize idempotently and stay usable',()=>{let p=clone();delete p.sources;const v1=M.validateProfile(p);assert.deepEqual(M.validateProfile(v1),v1);assert.equal(v(M.estimate(v1,'sample1',{grossArea:1000,apartmentsArea:600}),'concrete'),321);const st={opt:{name:'source-free'}};M.setProfile(v1,st);assert.deepEqual(M.getProfile(st),v1);});
 test('unknown version',()=>assert.throws(()=>M.validateProfile({...sample,version:33})));
 test('malformed JSON',()=>assert.throws(()=>M.parseProfile('{')));
 test('duplicate class',()=>assert.throws(()=>M.validateProfile({...sample,classes:[sample.classes[0],sample.classes[0]]})));

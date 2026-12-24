@@ -35,7 +35,7 @@ const codes={
  'TARGET-WINDOW-RATIO':{name:'Целевой ориентир остекления (не расчёт)',unit:'м²/м²',basis:'gross',max:100}
 };
 Object.values(codes).forEach(Object.freeze);Object.freeze(codes);
-const includedKeys=['designExpertise','marketing','landscape','onsiteNetworks','land','offsiteNetworks','rso','financing','sales','tax','reserve','other'];
+const includedKeys=['designExpertise','marketing','realEstate','projectTeam','landscape','onsiteNetworks','land','offsiteNetworks','rso','financing','sales','tax','reserve','other'];
 function fail(message){throw Error(message)}
 function validateProfile(raw){
  if(!safeObject(raw,['kind','version','profileName','classes','budget','parameters','sources','notes'])||raw.kind!==KIND||raw.version!==1||!text(raw.profileName,120))fail('Неверный формат локального профиля (версия 1).');
@@ -68,7 +68,7 @@ function validateProfile(raw){
    parameters.push({...p});
   }
  }
- const sources={};
+ const sources={coefficients:{}};
  if(raw.sources!=null){
   if(!safeObject(raw.sources,['coefficients','parameters'])||!object(raw.sources.coefficients)||!Object.keys(raw.sources.coefficients).every(k=>own(codes,k))||!(raw.sources.parameters==null||text(raw.sources.parameters,300)))fail('Некорректные ссылки на исходные нормы.');
   sources.coefficients={};

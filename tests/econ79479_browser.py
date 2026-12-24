@@ -7,7 +7,7 @@ OUT=Path(os.environ.get('NG_VISUAL_OUT','/tmp/ng794'));OUT.mkdir(parents=True,ex
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT)));threading.Thread(target=server.serve_forever,daemon=True).start()
-profile={'kind':'ng-tep-corporate-profile','version':1,'profileName':'Учебный профиль — синтетика','classes':[{'id':'sample','label':'Учебный класс','coefficients':{'MOP-USEFUL':.56,'CONC-RATIO':.321,'REBAR-RATIO':.01234,'MASONRY-RATIO':.093,'WINDOW-RATIO':.113,'MOP-RATIO':.138,'FACADE-RATIO':.67}}],'budget':{'rate':12345,'basis':'realizable','rateIncludesClassCoefficients':True,'included':{'designExpertise':True,'marketing':True,'landscape':True,'onsiteNetworks':True,'land':False,'offsiteNetworks':False,'rso':False,'financing':None,'sales':None,'tax':None,'reserve':None,'other':None},'sourceNote':'Учебная фикстура — не реальные цены'},'parameters':[]}
+profile={'kind':'ng-tep-corporate-profile','version':1,'profileName':'Учебный профиль — синтетика','classes':[{'id':'sample','label':'Учебный класс','coefficients':{'MOP-USEFUL':.56,'CONC-RATIO':.321,'REBAR-RATIO':.01234,'MASONRY-RATIO':.093,'WINDOW-RATIO':.113,'MOP-RATIO':.138,'FACADE-RATIO':.67}}],'budget':{'rate':12345,'basis':'realizable','rateIncludesClassCoefficients':True,'included':{'designExpertise':True,'marketing':False,'realEstate':False,'projectTeam':False,'landscape':True,'onsiteNetworks':True,'land':False,'offsiteNetworks':False,'rso':False,'financing':None,'sales':None,'tax':None,'reserve':None,'other':None},'sourceNote':'Учебная фикстура — не реальные цены'},'parameters':[]}
 try:
     with sync_playwright() as pw:
         op={'headless':True,'args':['--no-sandbox']}
@@ -27,10 +27,12 @@ try:
         p.wait_for_function('state.economy75?.cases?.every(c=>c.realizableRate===12345)')
         qc=p.evaluate('()=>{const m=Economy75.model(state);return [m.q.map(q=>q.housing),m.results.map(r=>[r.housingBuild,r.cost,r.profit]),!!Materials794.getProfile(state)]}')
         assert qc[2] and all(abs(r[0]-qc[0][i]*12345)<0.01 and r[1] is None and r[2] is None for i,r in enumerate(qc[1])),qc
+        assert p.evaluate("state.economy75.cases.every(c=>c.coverage.marketing===false && c.coverage.realEstate===false && c.coverage.projectTeam===false)")
         assert 'Бюджет реализуемой площади' in p.evaluate('Econ77.printable(state)')
         assert 'Бюджет реализуемой площади' in p.evaluate('Object.keys(Economy75.sheets(state))')
         p.locator('#e794materials>summary').click()
         p.locator('[data-m794-key="classId"]').select_option('sample')
+        p.locator('[data-m794-key="apartmentsArea"]').fill('600');p.locator('[data-m794-key="apartmentsArea"]').press('Tab')
         p.locator('[data-m794-key="grossArea"]').fill('1000');p.locator('[data-m794-key="grossArea"]').press('Tab')
         text=p.locator('#materials794').inner_text();assert '321 м³' in text and '12,34 т' in text,text
         # The same project retains budget when navigating; no extra profile import is needed for quantities in this session.

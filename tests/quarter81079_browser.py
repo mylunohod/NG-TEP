@@ -17,7 +17,7 @@ try:
     def route(r):
         if r.request.url.startswith((origin,'data:','blob:')):return r.continue_()
         external.append(r.request.url);return r.abort()
-    p.route('**/*',route);p.goto(origin);p.wait_for_function('window.Studio && window.Quarter810Renderer && window.Quarter800.edit')
+    p.route('**/*',route);p.goto(origin);p.wait_for_function("() => Boolean(window.Studio && window.Quarter810Renderer && typeof window.Quarter800?.edit === 'function')")
     q=p.locator('#work79QuickForm');q.locator('[name=region]').select_option('tver');q.locator('[name=area]').fill('12000');q.locator('[type=submit]').click()
     p.locator('[data-act="go-concept796"]').click();p.locator('[data-c796-root]').wait_for()
     def btn(k):return p.locator(f'[data-c796-action="{k}"]')

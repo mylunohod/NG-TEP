@@ -40,6 +40,14 @@ class RadarAPI(unittest.TestCase):
             return r.status,json.loads(b) if b and r.getheader('Content-Type','').startswith('application/json') else None
         finally:con.close()
 
+    def test_docker_allowlist_includes_radar_module(self):
+        root=Path(__file__).resolve().parents[1]
+        files=(root/".dockerignore").read_text().splitlines()
+        docker=(root/"Dockerfile").read_text()
+        self.assertIn("!radarsources82.py", files)
+        self.assertIn("radarsources82.py", docker)
+        self.assertIn("*", files)  # Keep default deny.
+
     def test_read_only_and_auth(self):
         self.constructor.assert_called_once_with(cache_dir=Path(self.temp.name).resolve()/'radar82',fetcher=self.fetch)
         self.mock.refresh.assert_not_called();self.fetch.assert_not_called()

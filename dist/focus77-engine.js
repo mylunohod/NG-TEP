@@ -78,6 +78,7 @@ function assess(state={},options={}){
  const selected=usingCase?quick.selected:null;
  const scFields=[['q','apartments','Квартиры','шт.'],['area','area','Площадь квартир','м²'],['forecastPop','population','Жители · прогноз','чел.'],['gfa','gfa','Надземная площадь','м²'],['footprint','footprint','Пятно зданий','м²'],['commercial','commercial','Коммерция','м²']];
  const coreFacts=new Map(scFields.map(([sk,k,label,unit])=>[k,{label,unit,val:usingCase?numeric(selected[sk]):numeric(v[k]),source:usingCase?'Условный сценарий: '+selected.name:'Введённые ТЭП / квартирография'}]));
+ if(usingCase&&numeric(selected.area)!==null)add('tep','sales','Продажа жилья · оценка','yellow',numeric(selected.area),'м²','Условный сценарий: '+selected.name,'Расчётное жильё в сценарии; общая реализация с коммерцией не подтверждена.',null,'outputs');
  const docT=docs.tep;
  if(intent==='quick'&&!d.hasTEP){
    const stageBlocked=!!quick.error||(!quick.rows?.some(r=>!r.error&&r.q>0)&&!!quick.eligible);
@@ -106,17 +107,19 @@ function assess(state={},options={}){
  const floor=usingCase?numeric(selected.fl):actual&&floorValues.length&&floorValues.every(x=>Number.isSafeInteger(x)&&x>0)?Math.max(...floorValues):null;
  if(floor!==null)add('tep','floors','Этажность · максимальная','yellow',floor,'эт.',usingCase?'Условный сценарий':'Все дома по исходным ТЭП','Не разрешённая предельная этажность.',null,'outputs');
  else optional('tep','floors','Этажность · максимальная',null,'эт.','ТЭП домов','Не задана для всех домов; не выводим частичное максимальное значение.','go-calc');
- for(const [key,label,unit,normKey] of [['kz','Кз','%','normKz'],['kpd','КПЗ','м²/м²','normKpd']]){
+ for(const [key,label,unit,normKey] of [['kz','Кз','%','normKz'],['kpd','КПЗ','','normKpd']]){
    const check=d[key],val=usingCase?numeric(selected[key]):actual?numeric(check?.current):null;
    const limit=usingCase?numeric(selected[normKey]):actual?numeric(check?.limit):null;
    const basis=usingCase?'Условный сценарий '+selected.name:actual?'PlanningEngine · введённые ТЭП':'Нет сопоставимой базы';
-   if(val!==null)add('tep',key,label,'yellow',val,unit,basis,'Фактическое отношение/сценарий, не подтверждение допустимости.',null,'outputs');
+   const fnum=x=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(x),raw=usingCase?numeric(key==='kz'?selected.footprint:selected.gfa):numeric(check?.value);
+   const detail=val!==null&&raw!==null&&land>0?(key==='kz'?'Площадь застройки / площадь ЗУ × 100%: ':'Надземная площадь для КПЗ / площадь ЗУ: ')+fnum(raw)+' м² / '+fnum(land)+' м²'+(key==='kz'?' × 100%':'')+' = '+fnum(val)+(key==='kz'?'%':'')+'. '+(usingCase?'Сценарная оценка. ':'Фактическое отношение. ')+(limit!==null?'Известный предел '+fnum(limit)+(key==='kz'?'%':'')+'; разница '+fnum(limit-val)+(key==='kz'?' п. п':'')+'. ':'Предел не определён. ')+(check?.source||''):'Нужна сопоставимая площадь участка и застройки.';
+   if(val!==null)add('tep',key,label+' · расчётный','yellow',val,unit,basis,detail,null,'outputs');
    else optional('tep',key,label,null,unit,basis,'Нужна сопоставимая площадь участка и застройки.','go-calc');
    // Limit is never green unless verification model explicitly proves this exact basis.
    if(limit!==null&&!noReg&&!regConflict&&!d.contextError&&!cadIssue&&!split){
-     add('tep','limit:'+key,label+' · известный предел','yellow',limit,unit,check?.source||'Из ограничений сценария','Применимость и редакцию проверяет специалист.',null,'outputs');
+     add('tep','limit:'+key,label+' · нормативный предел','yellow',limit,unit,check?.source||'Из ограничений сценария','Для '+(floor!==null?floor+' эт.':'расчётного контура')+': '+fnum(limit)+(key==='kz'?'%':'')+'. '+(val!==null?'Расчётное значение '+fnum(val)+(key==='kz'?'%':'')+'; разница '+fnum(limit-val)+(key==='kz'?' п. п':'')+'. ':'')+'Применимость и редакцию проверяет специалист.',null,'outputs');
      if(val!==null&&val>limit+1e-7)add('tep','exceed:'+key,label+' · превышение','red',val,unit,check?.source||'Известный предел','Расчётное значение превышает '+limit+' '+unit+'. Сверьте основание и исправьте проект.','go-plot');
-   }else optional('tep','limit:'+key,label+' · предел',null,unit,check?.source||'ГПЗУ / ПЗЗ','Предел не подтверждён для данной базы; не подставлять ноль.','go-plot');
+   }else optional('tep','limit:'+key,label+' · нормативный предел',null,unit,check?.source||'ГПЗУ / ПЗЗ','Предел не подтверждён для данной базы; не подставлять ноль.','go-plot');
  }
  // Normative needs and project provisions are separate; use established engine outputs.
  const facts=[['parking','Потребность в парковке','м/м',usingCase?selected.parking:c.total],['green',usingCase?'Озеленение · резерв сценария':c.vegetationHighRise?'Озеленение · условный ориентир (>17 эт.)':'Озеленение · потребность','м²',usingCase?selected.greenArea:c.vegetation],['doo','Детский сад · потребность','мест',usingCase?selected.doo:c.doo],['school','Школа · потребность','мест',usingCase?selected.school:c.school],['kids','Детские площадки · ориентир','м²',usingCase?selected.kids:c.kids],['sport','Спортивные площадки · ориентир','м²',usingCase?selected.sport:c.sport]];

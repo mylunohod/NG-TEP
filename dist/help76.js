@@ -50,7 +50,7 @@ function explanation(s,id,d=deps()){
  const term=terms.find(t=>t.id===id);if(!term)return {rows,source,tag};
  switch(id){
   case 'land': rows=[v('Площадь для расчёта',p.land,'м²'),v('Исключаемые зоны · сведения',d.P.n(p.site?.excluded),'м²')];source=p.landSource||source;break;
-  case 'kz':case 'kpd':{const k=p[id];rows=[v('Числитель',k?.value,'м²'),v('Площадь расчётного ЗУ',p.land,'м²'),v('Расчётное отношение',k?.current,id==='kz'?'%':'м²/м²'),v('Известный предел',k?.limit,id==='kz'?'%':'м²/м²')];source=k?.source||'Нормативный предел не указан; подтвердите документ.';break;}
+  case 'kz':case 'kpd':{const k=p[id];rows=[v('Числитель',k?.value,'м²'),v('Площадь расчётного ЗУ',p.land,'м²'),v('Расчётное отношение',k?.current,id==='kz'?'%':''),v('Известный предел',k?.limit,id==='kz'?'%':'')];source=k?.source||'Нормативный предел не указан; подтвердите документ.';break;}
   case 'floors': rows=[v('Введённая / сценарная этажность',concept?q?.fl:(s.houses||[]).length&&(s.houses||[]).every(h=>d.M.n(h.floors)>0)?Math.max(...s.houses.map(h=>d.M.n(h.floors))):null,'эт.'),v('Известный предел',p.limits?.floors,'эт.')];source=p.sources?.floors||source;break;
   case 'reg': rows=[['Регламент',p.site?.regStatus||s.gip?.land?.regStatus||'Не указан'],['Зона',p.site?.zone||s.gip?.land?.zone||'Не указана'],['Кадастровый номер',p.site?.cad||s.gip?.land?.cad||'Не указан']];break;
   case 'zones': rows=[v('Площадь известных исключений',d.P.n(p.site?.excluded),'м²')];source=p.sources?.excluded||'Контуры и режимы сверяются отдельно по документам; см. карту.';break;
@@ -123,7 +123,7 @@ function preview(s,overrides={},d=deps()){
  return {baseline:q.rows[i],result:result.selected,assessment:result};
 }
 function previewRows(result,base){
- return [['Квартиры','q','шт.'],['Продаваемая площадь','area','м²'],['Кз','kz','%'],['КПЗ','kpd','м²/м²'],['Места (известные группы)','parking','м/м'],['Озеленение','greenArea','м²'],['Детский сад','doo','мест'],['Школа','school','мест'],['Остаток известных площадей','remaining','м²'],['ЭОМ · квартирный ориентир','loadPower','кВт'],['Вода · жильё','loadWater','м³/сут']].map(([l,k,u])=>[l,unit(base?.[k],u),unit(result?.[k],u)]);
+ return [['Квартиры','q','шт.'],['Продаваемая площадь','area','м²'],['Кз','kz','%'],['КПЗ','kpd',''],['Места (известные группы)','parking','м/м'],['Озеленение','greenArea','м²'],['Детский сад','doo','мест'],['Школа','school','мест'],['Остаток известных площадей','remaining','м²'],['ЭОМ · квартирный ориентир','loadPower','кВт'],['Вода · жильё','loadWater','м³/сут']].map(([l,k,u])=>[l,unit(base?.[k],u),unit(result?.[k],u)]);
 }
 function tutorialExample(area,index,d=deps()){
  if(![12000,18000].includes(area)||![0,1,2].includes(index))throw Error('Укажите учебный участок и вариант.');
@@ -184,7 +184,7 @@ function showTour(){
  if(tourStep===0)html+='<p>Выберите пробный размер участка. Кадастровый номер и сведения о реальном проекте не нужны.</p><fieldset><legend>Площадь условного участка</legend><label><input type="radio" name="h76area" value="12000" '+(tourArea===12000?'checked':'')+'> 12 000 м²</label><label><input type="radio" name="h76area" value="18000" '+(tourArea===18000?'checked':'')+'> 18 000 м²</label></fieldset>';
  let sample;try{sample=tutorialExample(tourArea,tourIndex)}catch(err){html+='<p class="h76alert">'+H(err.message)+'</p>';done=false;}
  if(tourStep===1)html+='<p>Выберите один из трёх сценариев: программа пересчитывает учебный пример через то же ядро, что и рабочий проект.</p><fieldset><legend>Сценарий</legend>'+['Консервативный','Базовый','Интенсивный'].map((l,i)=>'<label><input type="radio" name="h76sample" value="'+i+'" '+(tourIndex===i?'checked':'')+'> '+l+'</label>').join('')+'</fieldset>';
- if(tourStep>=1&&sample?.row&&!sample.row.error){const r=sample.row;html+='<dl><div><dt>Квартиры · оценка</dt><dd>'+H(unit(r.q,'шт.'))+'</dd></div><div><dt>Продаваемая площадь · оценка</dt><dd>'+H(unit(r.area,'м²'))+'</dd></div><div><dt>Кз / КПЗ · расчётные</dt><dd>'+H(unit(r.kz,'%')+' / '+unit(r.kpd,'м²/м²'))+'</dd></div></dl>';}
+ if(tourStep>=1&&sample?.row&&!sample.row.error){const r=sample.row;html+='<dl><div><dt>Квартиры · оценка</dt><dd>'+H(unit(r.q,'шт.'))+'</dd></div><div><dt>Продаваемая площадь · оценка</dt><dd>'+H(unit(r.area,'м²'))+'</dd></div><div><dt>Кз / КПЗ · расчётные</dt><dd>'+H(unit(r.kz,'%')+' / '+unit(r.kpd,''))+'</dd></div></dl>';}
  else if(sample?.row?.error){html+='<p class="h76alert">'+H(sample.row.error)+'</p>';done=false;}
  if(tourStep===2)html+='<p>Расчётные Кз и КПЗ не подтверждают предельные значения. Откройте ГПЗУ, ПЗЗ и проверьте таблицу этажности, ВРИ, ЗОУИТ и карту. Неустановленный регламент не равен разрешению.</p><label><input type="checkbox" class="h76ack"> Понимаю, что условный результат нельзя считать нормативным заключением.</label>';
  if(tourStep===3)html+='<p>По учебному примеру показаны только ориентиры отдельных составляющих.</p><dl><div><dt>ЭОМ · квартирная составляющая</dt><dd>'+H(unit(sample?.row?.loadPower,'кВт'))+'</dd></div><div><dt>Вода · жильё</dt><dd>'+H(unit(sample?.row?.loadWater,'м³/сут'))+'</dd></div><div><dt>Подтверждённые ТУ</dt><dd>Нет данных</dd></div></dl><label><input type="checkbox" class="h76ack"> Понимаю различия расчёта, заявки и подтверждённого лимита ТУ.</label>';

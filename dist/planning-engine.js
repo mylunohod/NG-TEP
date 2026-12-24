@@ -6,6 +6,10 @@ const docs=()=>D||root.LandDocs;
 const n=x=>{const a=M.n(x);return M.known(a)?a:null};
 const div=(a,b,m=1)=>a!=null&&b>0?a/b*m:null, mul=(...a)=>a.every(x=>x!=null)?a.reduce((p,x)=>p*x,1):null;
 const cases=[{name:'Консервативный',kz:22,floors:7,eff:70,avg:52,comm:5,people:1.9,under:0},{name:'Базовый',kz:28,floors:10,eff:74,avg:48,comm:5,people:2,under:30},{name:'Интенсивный',kz:34,floors:14,eff:77,avg:44,comm:7,people:2.1,under:60}];
+// PZZ Tver №71, text edition 25.04.2025, section Ж5, p. 4.2.1, PDF p.158.
+const tverZh5Table='9 эт.: Кз 38%, КПЗ 3.42; 10 эт.: Кз 30%, КПЗ 3; 11 эт.: Кз 25%, КПЗ 2.75; 12 эт.: Кз 23%, КПЗ 2.76; 13 эт.: Кз 23%, КПЗ 2.99; 14 эт.: Кз 23%, КПЗ 3.22; 15 эт.: Кз 23%, КПЗ 3.45; 16 эт.: Кз 15%, КПЗ 2.4; 17 эт.: Кз 15%, КПЗ 2.55';
+const tverZh5Source='ПЗЗ Твери №71 · ред. 25.04.2025 · Ж5, п. 4.2.1, стр. 158 · предварительно, актуальность и зона требуют сверки';
+const isZh5=v=>/^(?:Ж5|Ж-5|многоэтажной жилой застройки до 17 этажей \(Ж5\))$/iu.test(String(v??'').trim());
 function autoCases(site={}){
  if(site.caseMode67==='manual')return false;
  if(site.caseMode67==='auto'||!site.cases)return true;
@@ -203,21 +207,28 @@ function study(s={},config=s.gip?.normative?.quick||{}){
  else if(n(site.excluded)==null||n(site.excluded)+1e-5<geo.g.hard){site.exclusionConflict=true;site.excluded=geo.g.hard;warnings.push('Ручное исключение меньше запретной площади. Применён минимум карты. Сверьте объединение зон до подбора.')}
  else if(n(site.excluded)>geo.g.hard+1e-5)warnings.push('Принята большая площадь исключений. Сверьте объединение, включая все запреты.');}
  if(site.regStatus===docs()?.NOT_SET&&site.regStatus)warnings.push(site.regStatus+' по принятому ГПЗУ. Действующий порядок использования участка нужно подтвердить отдельно.');
+ if(site.floorTable&&o.region==='tver'&&isZh5(g.zone||site.zone)&&JSON.stringify(docs().floorLimits(site.floorTable))!==JSON.stringify(docs().floorLimits(tverZh5Table)))warnings.push('Таблица ГПЗУ отличается от загруженной редакции ПЗЗ Твери 25.04.2025; необходима сверка применимого регламента.');
  if(site.floorTable)warnings.push('Кз и КПЗ берутся для заданной этажности. Для переменной этажности нужны данные секций и отдельная проверка методики ГПЗУ.');
  const tableUnverified=!separate&&(!empty(g.floorTable)||!empty(ctx.site.floorTable))&&empty(site.floorTable);
  const mismatch=site.floorTable&&n(g.land)>0&&Math.abs(land-n(g.land))>.01;
+ // Only an estimate for a single city-Tver plot. Never treat a generic regional
+ // table as a parcel document or a checked regulation. Explicit conflicts win.
+ const zoneConflict=!empty(g.zone)&&!empty(site.zone)&&!(isZh5(g.zone)&&isZh5(site.zone))&&String(g.zone)!==String(site.zone);
+ const pzzFallback=concept&&!hasTEP&&!separate&&o.region==='tver'&&o.contour==='lot'&&!contextError&&!areaError&&!tableUnverified&&!zoneConflict&&!site.floorTable&&!g.regStatus&&!site.regStatus&&isZh5(g.zone||site.zone)&&!(g.vri==='prohibited')&&!(n(g.land)>0&&land>0&&Math.abs(land-n(g.land))>.01);
+ if(pzzFallback){site.floorTable=tverZh5Table;warnings.push(tverZh5Source);}
+
  const stop51=(root.Review34||(typeof module==='object'?require('./review34-engine.js'):null))?.stop51?.(s);
  const err=contextError||areaError||stop51?contextError||areaError||stop51:separate?'Для автоматической концепции необходим один общий расчётный ЗУ.':site.exclusionConflict?'Ручное исключение меньше запретной площади. Уточните баланс.':tableUnverified?'Таблица Кз / КПЗ не сверена для действующего расчётного контура.':mismatch?'Площадь расчётного контура не совпадает с площадью ГПЗУ. Сверьте участок перед применением таблицы Кз / КПЗ.':!(land>0)?'Введите площадь ЗУ в м².':g.vri==='prohibited'||review?.effective(s,'vri')==='no'?'Автоматическая концепция МКД при указанном ВРИ отключена.':geo?.applied&&geo.p.opt.stop?'На проверенной карте указан запрет МКД.':invalid.length?'Исправьте пределы — '+invalid.join(', '):null;
  // For a new, untouched scenario choose explicit available floor rows; no adjacent coefficients.
  const defaultCases=autoCases(site);
- if(defaultCases&&site.floorTable){const allowed=(docs()?.floorLimits(site.floorTable)||[]).filter(r=>r.floor<=(n(site.floors)??Infinity)).sort((a,b)=>a.floor-b.floor);if(allowed.length){const picks=[allowed[0],allowed[Math.floor((allowed.length-1)/2)],allowed[allowed.length-1]];site.cases=cases.map((c,i)=>({...c,floors:picks[i].floor}));warnings.push('Стартовые этажности выбраны из точных строк ГПЗУ: '+picks.map(x=>x.floor).join(' / ')+' этажей; сценарии не являются разрешением.')}}
+ if(defaultCases&&site.floorTable){const allowed=(docs()?.floorLimits(site.floorTable)||[]).filter(r=>r.floor<=(n(site.floors)??Infinity)).sort((a,b)=>a.floor-b.floor);if(allowed.length){const standard=[allowed[0],allowed[Math.floor((allowed.length-1)/2)],allowed[allowed.length-1]],picks=pzzFallback||g.provenance?.floorTable?.autoRead?cases.map((c,i)=>allowed.find(r=>r.floor===c.floors)||standard[i]):standard;site.cases=cases.map((c,i)=>({...c,floors:picks[i].floor}));warnings.push('Стартовые этажности выбраны из точных строк '+(pzzFallback?'ПЗЗ':'ГПЗУ')+': '+picks.map(x=>x.floor).join(' / ')+' этажей; сценарии не являются разрешением.')}}
  const z=err?{error:err}:concepts(s,site),idx=['0','1','2'].includes(String(config.passportCase))?Number(config.passportCase):1;
  const r=z.rows?.[idx],ok=!!(r&&!r.error&&r.q>0),selected=concept&&ok?r:null;
  if(site.floorTable){
   if(selected?.normFloor){
    limits.kz=selected.normKz;limits.kpd=selected.normKpd;
    const pages=[...new Set((g.provenance?.floorTable?.sources||[]).map(x=>x.page))].join(', ');
-   sources.kz=sources.kpd='Таблица ГПЗУ · '+selected.fl+' эт.'+(pages?' · стр. '+pages:'')+'; также учтены более строгие заданные пределы';
+   sources.kz=sources.kpd=(pzzFallback?tverZh5Source:'Таблица ГПЗУ · '+selected.fl+' эт.'+(pages?' · стр. '+pages:'')+(g.provenance?.floorTable?.autoRead?' · считано автоматически; сверить'+(o.region==='tver'&&isZh5(g.zone||site.zone)&&JSON.stringify(docs().floorLimits(site.floorTable))===JSON.stringify(docs().floorLimits(tverZh5Table))?' · совпадает с '+tverZh5Source:''):'')+'; также учтены более строгие заданные пределы');
   }else{
    // Aggregate actual TEP does not contain a verified common floor for the GPZU contour.
    limits.kz=limits.kpd=null;
@@ -266,19 +277,19 @@ function study(s={},config=s.gip?.normative?.quick||{}){
  }).filter(Boolean).join(' ');
  const lockNote=s.locks71?(' Фиксация: '+Locks().summary(s.locks71)+'. Расчёт потребности и фактическая вместимость различаются. '+(s.locks71.surfaceAssumed?'Все места условно считаются наземными. ':'')+(s.locks71.parking!=null?'При балансе зарезервирована площадь всех фиксированных наземных мест; категория и размещение требуют проверки.':'Пятно учитывается в Кз и балансе; поэтажную площадь уточняет архитектор.')):'';
  const assumptions=(balanced?('Проезды '+site.roads+'%, озеленение от '+site.green+'%'+(R.tver(o)?' с проверкой площади на жителя':'')+', наземное место '+site.perPlace+' м². '+(empty(site.publicPark)?'Коммерция условно 1 м/м на '+site.commPer24+' м².':'Резерв коммерции от '+site.publicPark+' м/м, расчёт по 1 м/м на '+site.commPer24+' м².')+' Исключено '+(n(site.excluded)??0)+' м². '+(R.tver(o)?'Площадки учитываются отдельно.':'Дополнительные площадки проверьте отдельно.')+' Геометрия размещения не проверена.'):'Режим без автоматических резервов. Возможен неполный баланс.')+(parkingNotes?' '+parkingNotes:'')+lockNote;
- return {site,areaError,contextError,expired:ctx.expired,land,landSource,hasTEP,concept,balanced,selected,assumed,view,ref,scope,z,idx,kz,kpd,info,limits,sources,warnings,metrics,zones,plots,assumptions};
+ return {site,pzzFallback,areaError,contextError,expired:ctx.expired,land,landSource,hasTEP,concept,balanced,selected,assumed,view,ref,scope,z,idx,kz,kpd,info,limits,sources,warnings,metrics,zones,plots,assumptions};
 }
 function reports(d){
  const b=[['Показатель','Ед.','Значение','Как рассчитано'],['Контур',d.scope,d.ref,d.landSource],
  ['Площадь участка','га',d.land>0?Math.round(d.land/100)/100:null,'Полная площадь в м² / 10 000']];
  for(const [i,m] of d.info.entries()){
-  const key=i?'КПЗ':'КЗ',unit=i?'м²/м²':'%',what=i?'Надземная поэтажная площадь':'Площадь застройки';
-  b.push([what,'м²',m.value,d.ref],[key+' полученный',unit,m.current,what+' / площадь ЗУ'+(i?'':' × 100')],[key+' максимум по ограничениям',unit,m.limit,m.source],[key+' запас коэффициента',i?'м²/м²':'п. п.',m.diff,'Предел − полученное значение'],[key+' предельная площадь','м²',m.maxArea,'По заданному пределу'],[key+' запас площади','м²',m.delta,m.exceed?'Превышение':'Отрицательное значение означает превышение']);
+  const key=i?'КПЗ':'КЗ',unit=i?'':'%',what=i?'Надземная поэтажная площадь':'Площадь застройки';
+  b.push([what,'м²',m.value,d.ref],[key+' полученный',unit,m.current,what+' / площадь ЗУ'+(i?'':' × 100')],[key+' максимум по ограничениям',unit,m.limit,m.source],[key+' запас коэффициента',i?'':'п. п.',m.diff,'Предел − полученное значение'],[key+' предельная площадь','м²',m.maxArea,'По заданному пределу'],[key+' запас площади','м²',m.delta,m.exceed?'Превышение':'Отрицательное значение означает превышение']);
  }
  b.push(['КЗ в долях единицы','доля',d.kz.current==null?null:d.kz.current/100,'Пятно / ЗУ'],['Максимальный КЗ в долях единицы','доля',d.kz.limit==null?null:d.kz.limit/100,d.kz.source]);
- if(d.selected)b.push(['Предел сценария КЗ','%',d.selected.ceilingKz,'С учётом исключений и КЗ'],['КПЗ сценария до баланса','м²/м²',d.selected.ceilingKpd,'С учётом пятна, этажности и КПЗ'],['Сценарий','',d.selected.name,d.assumptions],['Лимитирует','',d.selected.limiting,'Проверка вариантов по целым квартирам'],...d.metrics,...d.zones.map(([l,v])=>['ЗУ · '+l,'м²',v]));
+ if(d.selected)b.push(['Предел сценария КЗ','%',d.selected.ceilingKz,'С учётом исключений и КЗ'],['КПЗ сценария до баланса','',d.selected.ceilingKpd,'С учётом пятна, этажности и КПЗ'],['Сценарий','',d.selected.name,d.assumptions],['Лимитирует','',d.selected.limiting,'Проверка вариантов по целым квартирам'],...d.metrics,...d.zones.map(([l,v])=>['ЗУ · '+l,'м²',v]));
 if(d.site.regStatus)b.push(['Градостроительный регламент','',d.site.regStatus,'По принятому ГПЗУ; не разрешение на строительство']);
- if(d.site.floorTable)for(const r of docs().floorLimits(d.site.floorTable))b.push(['Таблица ГПЗУ · '+r.floor+' эт.','Кз, % / КПЗ',r.kz,r.kpd]);
+ if(d.site.floorTable)for(const r of docs().floorLimits(d.site.floorTable))b.push([(d.pzzFallback?'Таблица ПЗЗ · предварительно · ':'Таблица ГПЗУ · ')+r.floor+' эт.','Кз, % / КПЗ',r.kz,r.kpd]);
  if(d.site.cad)b.push(["Кадастровый номер","",d.site.cad]);
  if(d.plots.length)b.push(['Отдельный участок','Площадь, м²','КЗ, %','КПЗ'],...d.plots);
  b.push(...d.warnings.map(x=>['Проверить','','',x]));
@@ -304,5 +315,5 @@ function excelTrace(s){
  const label=changed?'Проект или контур изменён. Требуется новая сверка.':status==='accepted'?'Совпадает с сохранённой записью импорта.':'Привязка к участку не подтверждена.';
  return {status,source:['Импорт Excel',x.file,x.date,x.name,x.cad||'кадастр не задан',x.project,label].join(' · ')};
 }
-const api={attachExcel,excelIdentity,excelTrace,parcelContext,areaConflict,study,reports,n,div,cases,autoCases,editCase,concepts,utilities,indicators};if(typeof module==='object')module.exports=api;else root.PlanningEngine=api;
+const api={tverZh5Table,tverZh5Source,isZh5,attachExcel,excelIdentity,excelTrace,parcelContext,areaConflict,study,reports,n,div,cases,autoCases,editCase,concepts,utilities,indicators};if(typeof module==='object')module.exports=api;else root.PlanningEngine=api;
 })(typeof window==='undefined'?globalThis:window);

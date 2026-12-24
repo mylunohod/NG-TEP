@@ -6,7 +6,7 @@ const labels=Object.freeze({red:'Нужно',yellow:'Предварительн�
 const status=x=>Object.hasOwn(labels,x)?x:'yellow';
 const badge=x=>'<span class="w79status w79-'+status(x)+'" data-work79-status="'+status(x)+'"><i aria-hidden="true"></i>'+labels[status(x)]+'</span>';
 const dot=x=>'<span class="w79dot w79-'+status(x)+'" data-work79-status="'+status(x)+'" title="'+H(labels[status(x)])+'" aria-label="'+H(labels[status(x)])+'"></span>';
-const N=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+const N=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}),C=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
 const finite=Number.isFinite;
 const value=(v,u='')=>v===null||v===undefined||v===''||typeof v==='number'&&!finite(v)?'—':H(typeof v==='number'?N.format(v):v)+(u?' '+H(u):'');
 const attr=(k,v)=>v===undefined||v===null||v===''?'':' '+k+'="'+H(v)+'"';
@@ -18,8 +18,9 @@ function action(a,label,cls='w79link',id=''){
 }
 const units=['м²','м³','кВт','м³/сут','чел.','м/м','мест','шт.','эт.','%','м²/м²'];
 function metric(r,extra=''){
- const x=r?.value,u=r?.unit||'',compact=finite(x)&&(String(N.format(x))+' '+u).length<=13;
- return '<div class="w79metric" data-work79-metric="'+H(r?.id||'')+'"><dt>'+H(r?.label||'Показатель')+'</dt><dd data-work79-value><span class="'+(compact?'w79number':'')+'">'+value(x,u)+'</span>'+(r?.status==='red'||r?.status==='green'?dot(r.status):'')+'</dd>'+extra+'</div>';
+ const x=r?.value,coef=r?.id==='kpd'||r?.id==='limit:kpd',u=coef?'':r?.unit||'',compact=finite(x)&&(String(N.format(x))+' '+u).length<=13;
+ const explain=['kz','kpd','limit:kz','limit:kpd','sales'].includes(r?.id),hint=[r?.detail,r?.origin].filter(Boolean).join('\n'),help=explain&&hint?'<span class="w793hint" tabindex="0" role="note" title="'+H(hint)+'" aria-label="'+H(hint)+'">?</span>':'';
+ return '<div class="w79metric" data-work79-metric="'+H(r?.id||'')+'"><dt>'+H(r?.label||'Показатель')+help+'</dt><dd data-work79-value><span class="'+(compact?'w79number':'')+'">'+(coef&&finite(x)?H(C.format(x)):value(x,u))+'</span>'+(r?.status==='red'||r?.status==='green'?dot(r.status):'')+'</dd>'+(finite(r?.delta)?'<small class="w793difference">'+H((r.delta<0?'Превышение: ':'Запас: ')+C.format(Math.abs(r.delta))+(coef?'':' п. п.'))+'</small>':'')+((r?.id==='limit:kz'||r?.id==='limit:kpd')&&x==null?'<small class="w793missing">Нужен источник</small>':'')+extra+'</div>';
 }
 const netTitles={power:'Электроснабжение',water:'Водоснабжение',sewer:'Бытовые стоки',heat:'Теплоснабжение',rain:'Ливневая канализация',fire:'Пожаротушение',gas:'Газоснабжение',tel:'Связь'};
 const metricIds=[['apartments','Квартиры'],['area','Площадь квартир'],['population','Жители'],['floors','Этажность'],['kz','Кз'],['limit:kz','Предел Кз'],['kpd','КПЗ'],['limit:kpd','Предел КПЗ'],['need:parking','Парковки · потребность'],['need:green','Озеленение · потребность'],['need:kids','Детские площадки'],['need:sport','Спортивные площадки'],['need:school','Школа · потребность'],['need:doo','ДОО · потребность']];
@@ -78,12 +79,13 @@ function render(model,s,{engineer=false,quick=false,draft=false,cancel=false}={}
  const map=mapShape(g);
  const plotItems=(plot.items||plot.metrics||[]).filter(r=>r.id!=='area'&&r.id!=='cad'&&r.id!=='region'&&r.value!==null&&r.value!==undefined&&r.value!=='').slice(0,3);
  const by=new Map(metrics.map(r=>[r.id,r]));
+ for(const k of ['kz','kpd']){let rr=by.get('limit:'+k),actual=by.get(k);if(finite(rr?.value)&&finite(actual?.value))by.set('limit:'+k,{...rr,delta:rr.value-actual.value});}
  const chosen=metricIds.flatMap(([id,label])=>by.has(id)?[by.get(id)]:id.startsWith('need:')||['kz','kpd'].includes(id)?[{id,label,value:null}]:[]);
  const extra=metrics.filter(r=>!metricIds.some(([id])=>id===r.id)&&r.id!=='scenario');
  const nets=model.networks||model.net?.rows||[];
  const index=new Map(nets.map(r=>[r.id,r]));
  const statusOverview=model.summary?.status||plot.status;
- const mainIds=['sales','area','apartments','population','floors','kz','kpd'];
+ const mainIds=['sales','area','apartments','population','kz','kpd','floors'];
  const sales=by.get('sales')||{id:'sales',label:'Реализуемая площадь',value:null,unit:'м²'};
  const mainMetrics=mainIds.flatMap(id=>id==='sales'?[sales]:chosen.filter(r=>r.id===id));
  const remainingMetrics=chosen.filter(r=>!mainIds.includes(r.id));

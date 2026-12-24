@@ -37,7 +37,7 @@ function draw(){
   return '<article class="doc44Card"><div class="doc44Head"><label class="doc44Check"><input type="checkbox" aria-label="Принять '+label+' · стр. '+page+'" data-doc23="'+i+'" '+(selected.has(i)?'checked':'')+'><span>'+label+'</span></label>'+badge44(status,conflict||different?'warn':'check')+'</div>'+
    '<div class="doc44Body"><div class="doc44Data"><span class="doc44Caption">'+(table?'Кз и КПЗ · стр. '+page:'Найдено в документе')+'</span><div class="doc44Value">'+(r.lookalike51?'<strong>Код не подтверждён</strong><br>OCR · '+safeHtml(r.value)+(r.codeHint52?'<br>Проверьте по листу · '+safeHtml(r.codeHint52):''):tableMarkup43(r))+'</div>'+(hasOld?(table?'<details class="doc44Quote"><summary>Текущая таблица</summary><p>'+safeHtml(old)+'</p></details>':'<p class="doc44Old">Текущее значение: '+safeHtml(old)+'</p>'):'')+'</div>'+
    '<div class="doc44Source"><span class="doc44Caption">Источник</span><p>'+safeHtml(r.source)+(r.page==='XML'?' · XML':' · стр. '+page)+'</p>'+source43(r)+quote44(r.quote).replace('<details','<details data-doc-quote="'+i+'"'+(opened.has(String(i))?' open':''))+'</div></div></article>'
- }).join('')+'</div>':'<p class="hint">После чтения документа здесь появятся предлагаемые значения. До подтверждения расчёт не изменяется.</p>';
+ }).join('')+'</div>':'<p class="hint">После чтения документа появятся значения. Однозначные поля читаемого ГПЗУ автоматически применяются предварительно; спорные поля требуют сверки.</p>';
  $('doc23Warnings').innerHTML=warnings.length?'<div class="audit-note">'+warnings.map(w=>'<p>'+safeHtml(w)+'</p>').join('')+'</div>':'';
  const history=D.provenance(land());
  $('doc23History').innerHTML=history.length?'<div class="doc44List">'+history.map(r=>'<article class="doc44Card"><div class="doc44Head"><strong>'+safeHtml(r[0])+'</strong>'+badge44(r[2],r[2]==='Принято пользователем'?'ok':'warn')+'</div><div class="doc44Body"><div class="doc44Data"><span class="doc44Caption">Принятое значение</span><div class="doc44Value">'+safeHtml(r[1])+'</div></div><div class="doc44Source"><span class="doc44Caption">Источник</span><p>'+safeHtml(r[3])+(r[4]==='XML'?' · XML':' · стр. '+safeHtml(r[4]))+'</p>'+quote44(r[6])+'</div></div></article>').join('')+'</div>':'<p class="hint">Принятых значений пока нет.</p>';
@@ -77,7 +77,7 @@ function append(pages,name,type,file){if(file)originals.set(name,file);for(const
 function textPages(s){return String(s).split('\f').map((text,i)=>({page:i+1,text}))}
 $('doc23File').onchange=async e=>{
  resetOwner();const current=owner,id=++sequence,files=Array.from(e.target.files||[]);if(!files.length)return;
- pending=true;draw();const type=kind();
+ pending=true;draw();const type=kind(),freshDocs=[];
  for(const file of files.slice(0,5)){
   if(owner!==current||sequence!==id)break;
   message('Чтение '+file.name+'…');
@@ -87,9 +87,10 @@ $('doc23File').onchange=async e=>{
    if(/\.pdf$/i.test(file.name)){pages=await D.pdfPages(await file.arrayBuffer(),await pdfLib(),window.NGOCR?.recognize,$('doc24OCRForce')?.value==='all')}
    else if(/\.txt$/i.test(file.name)){const bytes=await file.arrayBuffer();let txt=new TextDecoder().decode(bytes);if(txt.includes('\ufffd'))txt=new TextDecoder('windows-1251').decode(bytes);pages=textPages(txt);source+=' (текстовые фрагменты)'}
    else if(/\.(png|jpe?g)$/i.test(file.name)){if(!window.NGOCR)throw Error('Модуль OCR недоступен.');const result=await window.NGOCR.recognize(file,1);pages=[{page:1,text:result.text,confidence:result.confidence,ocr:true}];source+=' (OCR)'}else throw Error('Неподдерживаемый тип файла.');
-   if(owner===current&&sequence===id)append(pages,unique43(source),type,/\.pdf$/i.test(file.name)?file:null)
+   if(owner===current&&sequence===id){const name=unique43(source);append(pages,name,type,/\.pdf$/i.test(file.name)?file:null);freshDocs.push({name,kind:type,pages})}
   }catch(err){if(owner===current&&sequence===id)warnings.push(file.name+': '+String(err.message||err))}
  }
+ if(owner===current&&sequence===id&&type==='gpzu'&&files.length===1&&freshDocs.length===1){const r=window.Intake781?.autoGpzu?.(state,freshDocs);if(r?.affected?.length){Object.assign(state,r.state);storeCurrent();warnings.push(r.reason);GIPUI.render();}}
  if(owner===current&&sequence===id){if(files.length>5)warnings.push('За один раз читаются не более 5 файлов.');pending=false;draw();message('Обработка завершена. Кандидатов: '+rows.length+(rows.length?'. Сверьте с оригиналом.':'. Откройте просмотр страниц и исправьте распознанный текст или заполните поля вручную.'));e.target.value=''}
 };
 $('doc23Paste').onclick=()=>{resetOwner();const text=$('doc23Text').value;if(!text.trim()){message('Вставьте текст документа.');return}if(text.length>1500000){message('Текст слишком большой. Разделите документ.');return}append(textPages(text),unique43(($('doc23Name').value.trim()||'Вставленный текст')+' (фрагменты)'),kind());};

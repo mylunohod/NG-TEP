@@ -40,7 +40,7 @@ function assess(s){
      else if(a.status==='invalid')add('land:'+key,area,label,scope,a.value,u,'document','invalid',ref,detail,'gipland');
      else{
        const marked=sources.every(x=>docs[x.kind]?.state==='record');
-       add('land:'+key,area,label,scope,a.value,u,'document',stale?'stale':'accepted',ref,(stale?'Кадастровая привязка импорта неактуальна. ':marked?'Есть отдельная отметка сверки вида документа (не подтверждение каждой цифры). ':'Принято пользователем; оригинал и применимость проверить. ')+detail,'gipland');
+       add('land:'+key,area,label,scope,a.value,u,'document',stale?'stale':p.autoRead?'unverified':'accepted',ref,(stale?'Кадастровая привязка импорта неактуальна. ':p.autoRead?'Считано автоматически из ГПЗУ; оригинал и применимость требуют сверки. ':marked?'Есть отдельная отметка сверки вида документа (не подтверждение каждой цифры). ':'Принято пользователем; оригинал и применимость проверить. ')+detail,'gipland');
      }
    }else raw('land:'+key,area,label,scope,value,u,'Паспорт участка','gipland');
  }

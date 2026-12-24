@@ -193,7 +193,7 @@ function executive({current:z,list}){
  const c65=typeof Integrity65==='object'?Integrity65.assess(z.s):null, status65=c65?.counts.block?'conflict':c65?.counts.stale?'estimate':z.status, label65=c65?.counts.block?'Есть блокирующие вопросы':c65?.counts.stale?'Требуется пересверка':conditional?'Условный сценарий':title(z.status);
  const compactQuick=()=>Quick55.view(z.quick55,{compact:true,fullComparison:typeof Compare64==='object'?Compare64.view(z.s):null});
  const val=(v,u='')=>H(exec42.fmt(v,u)), short=(s,t)=>tag(s,t), actualStatus=(v,l,maximum,confirmed=true)=>!Number.isFinite(v)||!Number.isFinite(l)?short('missing','Не проверено'):((maximum?v>l+1e-7:v<l-1e-7)?short('short','Отклонение'):short(confirmed?'confirmed':'estimate',confirmed?'По цифрам':'Оценка'));
- const normRows=[['Коэффициент застройки (Кз)','kz','%',study.kz],['Плотность застройки (КПЗ)','kpd','м²/м²',study.kpd]].map(([l,key,u,p])=>{
+ const normRows=[['Коэффициент застройки (Кз)','kz','%',study.kz],['Плотность застройки (КПЗ)','kpd','',study.kpd]].map(([l,key,u,p])=>{
   const r=matrix.find(m=>m.key===key)||{}, f=r.fact??p.current, limit=study.site.regStatus===LandDocs.NOT_SET?null:p.limit??(q?null:r.limit);
   const status=r.code==='conflict'?short('conflict','Конфликт'):r.code==='na'?short('missing','Не применим'):r.code==='fail'?short('short','Отклонение'):conditional?(Number.isFinite(limit)?short('estimate','Оценка'):short('missing','Не проверено')):r.code==='pass'?short('confirmed','По цифрам'):short('missing','Не проверено');
   return [l,f,limit,u,status,[p.source,r.note].filter(Boolean).join(' · ')||'Нужен подтверждённый регламент','go-plot'];

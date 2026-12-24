@@ -5,7 +5,7 @@ const row=(a,key)=>[...a.current.items,...a.current.outputs,...a.current.optiona
 let s=empty();
 let a=F.assess(s,{intent:'quick',stage:'tep'}),q=Q.assess(s);
 for(const [id,k] of [['kz','kz'],['kpd','kpd'],['floors','fl'],['need:parking','parking'],['need:green','greenArea'],['need:school','school'],['need:doo','doo'],['need:kids','kids'],['need:sport','sport']])A.equal(row(a,id).value,q.selected[k],id);
-A.equal(row(a,'kz').unit,'%');A.equal(row(a,'kpd').unit,'м²/м²');
+A.equal(row(a,'kz').unit,'%');A.equal(row(a,'kpd').unit,'');
 A.notEqual(row(a,'limit:kz').status,'green');A.notEqual(row(a,'limit:kpd').status,'green');
 console.log('PASS 0.78 exact short-mode KPIs match Quick55, all social/green metrics');
 s=empty();s.opt.stage='pd';s.houses=[{name:'Дом A',method:'direct',apartments:100,area:6000,gfa:8500,footprint:1100,population:240,floors:10},{name:'Дом B',method:'direct',apartments:50,area:3000,gfa:4250,footprint:550,population:120,floors:12}];s.gip={land:{cad:'69:99:9999999:10',land:12000,maxKz:12,maxKpd:1}};s.planning={site:{cad:'69:99:9999999:10',land:12000}};

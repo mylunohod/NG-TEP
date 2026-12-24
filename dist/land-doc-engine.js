@@ -327,7 +327,7 @@ function contextError(s,parcel){
  const other=[site?.demo?'':site?.cad,s.decision35?.land?.main?.cad].filter(x=>String(x||'').trim());
  return !!(parcel&&other.some(x=>String(x).trim()!==String(parcel).trim()));
 }
-function provenance(land){return Object.entries(land?.provenance||{}).filter(([k,p])=>Object.hasOwn(fields,k)&&p&&Array.isArray(p.sources)).flatMap(([k,p])=>p.sources.filter(s=>s&&typeof s==='object').map(s=>[fields[k],p.value,stale(land,p)?'Сверьте номер и повторно примите документ':String(land[k]??'')===String(p.value)?'Принято пользователем':'Изменено вручную после импорта',s.file,s.page,s.kind,s.quote,p.acceptedAt]))}
+function provenance(land){return Object.entries(land?.provenance||{}).filter(([k,p])=>Object.hasOwn(fields,k)&&p&&Array.isArray(p.sources)).flatMap(([k,p])=>p.sources.filter(s=>s&&typeof s==='object').map(s=>[fields[k],p.value,stale(land,p)?'Сверьте номер и повторно примите документ':String(land[k]??'')===String(p.value)?(p.autoRead?'Считано автоматически · сверить':'Принято пользователем'):'Изменено вручную после импорта',s.file,s.page,s.kind,s.quote,p.acceptedAt]))}
 function transfer(s){const x=s.gip?.land||{},p=s.planning?.site||{},next={...p},keys={land:'land',minArea:'minArea',maxArea:'maxArea',maxKz:'kz',maxKpd:'kpd',maxHeight:'height',maxFloors:'floors',cad:'cad',address:'address',zone:'zone',vriText:'vri',regStatus:'regStatus',floorTable:'floorTable'},skipped=[],applied=[];
  // Min/max area are retained in passport; planning engine does not use them to change capacity.
  for(const [key,target] of Object.entries(keys)){if(['minArea','maxArea'].includes(key))continue;const a=x.provenance?.[key];if(!a||String(x[key]??'')!==String(a.value))continue;

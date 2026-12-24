@@ -97,7 +97,7 @@ function html(s,z,options={}){
   row('Жители'+(concept?' · прогноз заселения':''),num(pop,'чел.'),sign(delta(pop,validBase?concept?b.forecastPop:b.people:null))),
   row('Жители · нормативная модель',num(chosen(q?.normPop,z.m?.c?.pop),'чел.'),'—')
  ];
- const krows=[row('Кз, %',num(blocked?null:kd.kz),num(blocked?null:kd.normKz),blocked?'Не проверено':kstate(kd.kz,kd.normKz)),row('КПЗ, м²/м²',num(blocked?null:kd.kpd),num(blocked?null:kd.normKpd),blocked?'Не проверено':kstate(kd.kpd,kd.normKpd))];
+ const krows=[row('Кз, %',num(blocked?null:kd.kz),num(blocked?null:kd.normKz),blocked?'Не проверено':kstate(kd.kz,kd.normKz)),row('КПЗ',num(blocked?null:kd.kpd),num(blocked?null:kd.normKpd),blocked?'Не проверено':kstate(kd.kpd,kd.normKpd))];
  const amenities=amenityRows(s,z).map(r=>[esc(r.label),esc(num(r.need,r.unit)),esc(num(r.actual,r.unit))+(r.credit?'<small>Зачтено на ЗУ; всего: '+esc(num(r.physical))+' · вне: '+esc(num(r.off))+'</small>':f(r.on)||f(r.off)?'<small>В ЗУ: '+esc(num(r.on))+' · вне: '+esc(num(r.off))+'</small>':''),esc(r.status)]);
  const network=networkRows(z).map(g=>[val(g.label,60),esc(num(g.concept,g.conceptUnit)),esc(num(g.estimate,g.calcUnit))+(g.calcLabel&&f(g.estimate)?'<small>'+val(g.calcLabel,45)+'</small>':''),esc(num(g.requested,g.unit)),esc(num(g.limit,g.limitUnit)),val(g.status,65)]);
  const norm=normativeSource(s);

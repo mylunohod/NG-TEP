@@ -33,13 +33,13 @@ def main():
             if os.environ.get('CHROME_EXECUTABLE'):op['executable_path']=os.environ['CHROME_EXECUTABLE']
             b=pw.chromium.launch(**op);p=b.new_page(viewport={'width':1576,'height':920});errs=[];p.on('pageerror',lambda e:errs.append(str(e)));p.on('dialog',lambda d:d.accept())
             p.goto(f'http://127.0.0.1:{s.server_port}/');p.wait_for_function('window.Work79 && window.Studio')
-            form=p.locator('#work79QuickForm');form.wait_for();before=p.evaluate('JSON.stringify(state)')
+            form=p.locator('#work79QuickForm');form.wait_for();before=p.evaluate('JSON.stringify(state)');assert form.locator('[name=region]').input_value()==''
             for w in WIDTHS:inspect(p,w,'fresh-manager')
             assert p.evaluate('JSON.stringify(state)')==before
-            p.set_viewport_size({'width':1576,'height':920});form.locator('[name=area]').fill('12000');form.locator('button[type=submit]').click();p.locator('#work79Network').wait_for();before=p.evaluate('JSON.stringify(state)')
+            p.set_viewport_size({'width':1576,'height':920});form.locator('[name=region]').select_option('tver');form.locator('[name=area]').fill('12000');form.locator('button[type=submit]').click();p.locator('#work79Network').wait_for();before=p.evaluate('JSON.stringify(state)')
             for role,act in [('manager',None),('engineer','pro')]:
                 if act:p.locator('#ng27 button[data-act='+act+']').click()
-                p.locator('#ng27 button[data-act=new]').first.click();form.wait_for()
+                p.locator('#ng27 button[data-act=new]').first.click();form.wait_for();assert form.locator('[name=region]').input_value()==''
                 for w in WIDTHS:inspect(p,w,'draft-'+role)
                 p.locator('[data-work79-cancel]').click();p.locator('#work79Network').wait_for();assert p.evaluate('JSON.stringify(state)')==before
             assert not errs,errs;b.close();print('PASS quick79: 33 form/width/role checks; no changes to project data')

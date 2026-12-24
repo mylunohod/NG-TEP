@@ -60,7 +60,7 @@ def main():
             p.on('dialog',answer)
             p.goto(f'http://127.0.0.1:{srv.server_port}/')
             p.wait_for_function('window.Studio && window.Work79 && window.Work79Engine')
-            assert p.evaluate('NGRelease.version')=='0.79.1'
+            assert p.evaluate('NGRelease.version')=='0.79.2'
             root=lambda:p.locator('#work79')
             snap=lambda:p.evaluate('JSON.stringify(state)')
             active=lambda:p.evaluate('document.body.classList.contains("pro27")')
@@ -152,6 +152,11 @@ def main():
             form=root().locator('#work79QuickForm');assert form.is_visible()
             assert form.locator('[name=area]').input_value()==''
             assert form.locator('[name=cad]').input_value()==''
+            assert form.locator('[name=region]').input_value()==''
+            assert root().locator('.w792startSteps > li').count()==3
+            form.locator('[name=area]').fill('12000');form.locator('button[type=submit]').click()
+            assert not form.locator('[name=region]').evaluate('e=>e.checkValidity()')
+            no_mutation(initial);form.locator('[name=area]').fill('')
             assert root().locator('#work79Map,#work79Network,.w79scenario').count()==0,'Blank dashboard must not invent preliminary results'
             started=time.monotonic();actions=0
             form.locator('[name=region]').select_option('tver');actions+=1
@@ -167,6 +172,14 @@ def main():
             assert root().locator('#work79QuickForm').count()==0
             assert p.evaluate('state.opt.region')=='tver';assert model()['plot']['cad'] is None
             before=snap();map_unavailable();w=model();parity(w);no_mutation(before)
+            assert root().locator('.w792economy').is_visible()
+            assert 'Недостаточно данных' in root().locator('.w792economy').inner_text()
+            assert root().locator('.w792economy [data-work79-metric]').count()==0
+            assert not root().locator('#work792IntakeWrap').evaluate('e=>e.open')
+            root().locator('[data-work792-intake-open]').click()
+            assert root().locator('#work792IntakeWrap').evaluate('e=>e.open')
+            assert root().locator('#work79Intake #i781Files').is_visible()
+            root().locator('#work792IntakeWrap summary').first.click();no_mutation(before)
             # Same 12,000 m² with a Ж5 label in original project input.
             # Import the synthetic full snapshot through the legacy file
             # route, not through an untracked direct state write. This
@@ -294,7 +307,7 @@ def main():
             # old project untouched. Invalid input cannot trigger replacement.
             p.locator('#ng27 button[data-act=new]').first.click();dashboard()
             form=root().locator('#work79QuickForm');assert form.is_visible();no_mutation(before)
-            form.locator('[name=area]').fill('1000');form.locator('[name=cad]').fill('not-a-cadastral-number')
+            form.locator('[name=region]').select_option('tver');form.locator('[name=area]').fill('1000');form.locator('[name=cad]').fill('not-a-cadastral-number')
             form.locator('button[type=submit]').click()
             p.wait_for_function("document.querySelector('#work79QuickMessage')?.textContent.length>0")
             no_mutation(before)

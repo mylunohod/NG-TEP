@@ -137,7 +137,7 @@ def main():
             page=browser.new_page(viewport={"width":1920,"height":1080})
             page.on("pageerror",lambda e:js_errors.append(str(e)));page.on("dialog",lambda d:d.accept())
             page.goto(f"http://127.0.0.1:{srv.server_port}/");page.wait_for_function("window.Studio && window.Role69 && window.Work79 && window.Econ77")
-            assert page.evaluate("NGRelease.version")=="0.79.1"
+            assert page.evaluate("NGRelease.version")=="0.79.2"
             def audit(role, route, width, phase):
                 nonlocal screenshots
                 page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
@@ -186,7 +186,8 @@ def main():
                         if page.evaluate("document.body.classList.contains('pro27')")!=expected:hard.append(f"{role}-{route}-{w}: role changed")
                         audit(role,route,w,"closed")
                         selectors=EXPAND.get(route,[])
-                        if route=="home:new" and expected:selectors=["#work79Network .w79netDetails>details:first-of-type"]
+                        if route=="home:new":
+                            selectors=["#work79 .w792balance", "#work792IntakeWrap"]+(["#work79Network .w79netDetails>details:first-of-type"] if expected else [])
                         if selectors:
                             for sel in selectors:page.evaluate("s=>{for(const d of document.querySelectorAll(s))if(d instanceof HTMLDetailsElement)d.open=true}",sel)
                             audit(role,route,w,"expanded")

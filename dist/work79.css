@@ -87,3 +87,48 @@
 .w79network .w79-tu-receipt{margin:0 0 3px;font-weight:650;color:#45484a}
 
 @container(max-width:510px){.w79network td[data-label="Статус"]{grid-column:1/-1}}
+
+/* 0.79.2: results first, a compact three-step entry, then expandable evidence.
+   Existing routes, IDs, numeric presentation and card selectors stay stable. */
+.w792startSteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0!important;margin:13px 0 16px!important;list-style:none}
+.w792startSteps li{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;min-width:0;border:1px solid #e1ddda;background:#faf9f7;border-radius:6px;overflow-wrap:break-word}
+.w792startSteps li.w792current{border-color:#a57679;background:#fbf6f6}
+.w792startSteps li>b{display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border:1px solid #ddd6d3;border-radius:50%;font-size:.82rem;color:#68635e;background:white}
+.w792startSteps li.w792current>b{background:#73151b;border-color:#73151b;color:white}
+.w792startSteps li>div{min-width:0;display:grid;gap:4px}
+.w792startSteps strong{font-size:.92rem;line-height:1.35;color:#262221}
+.w792startSteps small{font-size:.78rem;line-height:1.4;color:#56514e}
+.w79top.w792resultFirst{grid-template-columns:minmax(0,2.4fr) minmax(245px,1fr);align-items:start}
+.w79bottom.w792detailRow{grid-template-columns:minmax(245px,1fr) minmax(0,2.4fr);align-items:start}
+.w792headlineMetrics{grid-template-columns:repeat(4,minmax(0,1fr));background:#f8f6f3;padding:6px 12px;border-radius:6px}
+.w792headlineMetrics .w79metric{padding:10px 0;border-top:0}
+.w792headlineMetrics .w79metric dd{font-size:clamp(1.15rem,1.8vw,1.48rem)}
+.w792supportMetrics{margin-top:5px!important}
+.w792comparison{border-top:1px solid #e7e2de;margin-top:12px;padding-top:12px}
+.w792comparison h3{font-size:.92rem;line-height:1.4;margin-bottom:8px!important}
+.w792comparison .w79scenarioGrid{margin-bottom:0}
+.w792intakeWrap{min-width:0;background:#fff;border:1px solid #dedbd8;border-radius:8px;padding:12px 16px;overflow-wrap:break-word}
+.w792intakeWrap>summary{font-size:.9rem!important;font-weight:650;line-height:1.5;color:#73151b}
+.w792intakeWrap[open]>summary{margin-bottom:12px}
+.w792intakeWrap #work79Intake{min-width:0}
+@container(max-width:1120px){.w792headlineMetrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:960px){.w79top.w792resultFirst,.w79bottom.w792detailRow{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:740px){.w792startSteps{grid-template-columns:minmax(0,1fr);gap:6px}.w792startSteps li{padding:8px 10px}.w792startSteps li>div{grid-template-columns:1fr;gap:1px}}
+@container(max-width:510px){.w792headlineMetrics{grid-template-columns:repeat(2,minmax(0,1fr));padding:5px 8px}.w792intakeWrap{padding:10px}.w79head .w79actions>.w79link{flex:1 1 100%;text-align:left}.w79headlineMetrics .w79metric dd{white-space:normal}}
+.w792scenarioSection{min-width:0;background:#fff;border:1px solid #dedbd8;border-radius:8px;padding:clamp(11px,1.3vw,18px)}
+.w792scenarioSection .w79scenarioGrid{margin-bottom:0}
+.w792scenarioSection .w79scenario{padding:10px 12px}
+.w792scenarioSection .w79scenario dl{grid-template-columns:repeat(3,minmax(0,1fr))}
+.w792scenarioSection .w79scenario dl>div{display:grid;align-content:start;gap:3px}
+@container(max-width:680px){.w792scenarioSection .w79scenario dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.w792economy{min-width:0;background:#fff;border:1px solid #dedbd8;border-radius:8px;padding:clamp(11px,1.3vw,18px)}
+.w792economy .w792headlineMetrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.w792economy .w79metric dd{font-size:clamp(1rem,1.5vw,1.35rem)}
+@container(max-width:680px){.w792economy .w792headlineMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#work79 .w79link,#work79 .w79case{min-height:30px;line-height:1.35;align-content:center}
+.w792balance{min-width:0;margin-top:12px;padding-top:10px;border-top:1px solid #e7e2de;overflow-wrap:break-word}
+.w792balance[open]>summary{margin-bottom:10px}
+.w792balance :is(.h76balance-summary,.h76legend,.h76stack){max-width:100%;min-width:0}
+.w792balance :is(.h76legend li,.h76balance-summary>span){min-width:0;overflow-wrap:break-word}
+.w792balance .h76legend li{grid-template-columns:12px minmax(0,1fr) minmax(65px,auto)}
+@container(max-width:510px){.w792balance .h76legend li{grid-template-columns:10px minmax(0,1fr)}.w792balance .h76legend li b{grid-column:2;justify-self:start}}

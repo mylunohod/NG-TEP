@@ -47,10 +47,11 @@ function workbookCandidates(book){
  if(rows.length>2000)warnings.push({where:'XLSX',raw:'',reason:'Ограничение 2000 кандидатов.'});
  return {rows:rows.slice(0,2000),warnings:warnings.slice(0,200),truncated:!!book.truncated||rows.length>2000};
 }
-async function readFile(file){
+async function readFile(file,project=null){
  if(!file||!file.name||file.size>20*1024*1024)throw Error('Выберите файл до 20 МиБ.');
  const ext=file.name.split('.').at(-1).toLowerCase(),name=file.name.slice(0,180);
  let pages=null,workbook=null,tep=null,first='';
+ if(ext==='xml'){if(!project||!root.Egrn47)throw Error('Для XML ЕГРН нужен выбранный проект и штатный XML-модуль.');const ids=currentCad(project);if(ids.length>1)throw Error('В проекте конфликтующие КН.');const d=root.Egrn47.parse(root.Egrn47.decode(await file.arrayBuffer()),name,project.opt.region,ids[0]||'',false);if(!d.supported||!d.card)throw Error('Выписка не соответствует текущему региону.');return {name,ext,card:d.card,kind:'egrn',suggestion:'Структурированная выписка ЕГРН · только сведения, контур не применяется'};}
  if(ext==='xlsx'){workbook=await X().inspect(file);tep=workbookCandidates(workbook);}
  else if(ext==='pdf'){
   if(!root.LandDocUI?.pdfLib)throw Error('PDF.js недоступен.');
@@ -64,11 +65,12 @@ async function readFile(file){
   const bytes=await file.arrayBuffer();let value=new TextDecoder().decode(bytes);if(value.includes('\ufffd'))value=new TextDecoder('windows-1251').decode(bytes);
   if(value.length>1500000)throw Error('Текст превышает 1,5 млн символов. Разделите документ.');
   first=value;pages=value.split('\f').map((text,i)=>({page:i+1,text}));tep=T().parse(value,'Строка файла');
- }else throw Error('Поддерживаются читаемые PDF, XLSX, TXT, CSV, TSV. Скан — в штатном OCR; DOCX пока не подключён.');
+ }else throw Error('Поддерживаются читаемые PDF, XML ЕГРН, XLSX, TXT, CSV, TSV. Скан — в штатном OCR; DOCX пока не подключён.');
  const suggestion=suggestType(name,first);
  return {name,ext,pages,workbook,tep,kind:suggestion.kind,suggestion:suggestion.basis};
 }
 function preview(d){
+ if(d.card){return {rows:[],warnings:(d.card.errors||[]).map(reason=>({reason}))};}
  if(landType(d.kind)){
   if(!d.pages)return {rows:[],warnings:[{reason:'Для ГПЗУ/ЕГРН/ПЗЗ нужен читаемый PDF/TXT. Excel-показатели не заменяют исходный регламент.'}],truncated:false};
   const r=D().extract(d.pages,d.name,d.kind);
@@ -86,24 +88,96 @@ function compareCad(s,p,kind){
  if(landType(kind)&&source.length>1)return {block:true,message:'В исходном документе несколько КН. Сверьте объект отдельно.'};
  return {block:false,message:landType(kind)?source.length?'КН документа: '+source.join(', '):'КН из документа не выделен; штатная сверка не позволит принять привязанные значения без подтверждения.':'Объект / корпус и методику необходимо подтвердить вручную.'};
 }
+// Unified batch review. The engines remain the only calculation authorities.
+const dep=(file,global)=>node?require('./'+file):root[global],copy=x=>JSON.parse(JSON.stringify(x));
+const present=v=>v!==null&&v!==undefined&&String(v).trim()!=='';
+const same=(a,b)=>typeof a==='number'||typeof b==='number'?present(a)&&present(b)&&Number.isFinite(Number(a))&&Number(a)===Number(b):String(a).trim()===String(b).trim();
+const landTargets={land:'land',cad:'cad',address:'address',zone:'zone',vriText:'vri',maxKz:'kz',maxKpd:'kpd',maxHeight:'height',maxFloors:'floors',regStatus:'regStatus',floorTable:'floorTable'};
+const tepTargets={apartment:'area',dwellings:'apartments',density:'gfa',footprint:'footprint',sales:'sales',aboveFloors:'floors',green:'green'};
+const statusNames={unknown:'Неизвестно',candidate:'Предлагается (сверить)',confirmed:'Подтверждён ввод',estimate:'Оценка / не сверено',conflict:'Противоречие',manual:'Уточнить вручную'};
+const findCads=x=>String(x??'').match(/(?:^|(?<!\d))\d{1,2}:\d{1,2}:\d{1,7}:\d{1,20}(?!\d)/g)||[];
+const sourceCads=d=>[...new Set([...(d.pages||[]).flatMap(p=>findCads(p.text)),...(d.workbook?.sheets||[]).flatMap(sh=>sh.visibility==='visible'?sh.rows.flatMap(r=>r.cells.flatMap(c=>findCads(c.value))):[]),...(d.card?[d.card.cad]:[])])];
+function strictCad(s,ids){const target=currentCad(s);return s.opt?.scope!=='shared'||target.length>1||ids.length>1||ids.length===1&&(target.length===1&&target[0]!==ids[0]||D().contextError(s,ids[0]));}
+function journalValidate(j){return dep('snapshot','NGSnapshot').validateIntake(j)}
+function journalFor(s,field,idx){const h=s.houses?.[idx],cad=currentCad(s);return (s.intake792?.records||[]).filter(r=>r.field===field&&r.house===idx&&r.houseName===h?.name&&r.cad===cad[0]&&cad.length===1&&r.region===s.opt?.region&&r.scope===s.opt?.scope&&same(r.value,h?.[field]));}
+function plan(s,docs=[],options={}){
+ const D0=D(), S=dep('sources75','Sources75'), P=dep('parcel46','Parcel46'), reads=[],issues=[],cads=currentCad(s),idx=Number.isSafeInteger(options.house)?options.house:0,h=s.houses?.[idx],land=s.gip?.land||{},site=s.planning?.site?.demo?{}:s.planning?.site||{},groups=new Map(),add=(id,obj)=>{const a=groups.get(id)||[];a.push(obj);groups.set(id,a)};
+ if(cads.length!==1)issues.push({label:'Кадастровый номер',status:cads.length>1?'conflict':'unknown',reason:cads.length>1?'В разделах проекта разные КН.':'Укажите КН или загрузите документ с однозначным номером.'});
+ const stagedCards=docs.filter(x=>x.card&&!x.error).map(x=>x.card);
+ const cards=[...S.cards(s),...stagedCards].filter(c=>cads.length?c.cad===cads[0]:stagedCards.includes(c));
+ for(const c of cards){try{if(strictCad(s,[c.cad]))throw Error('Не совпадает контур');for(const r of P.candidates(s,c))add('land:'+r.key,{r,review:true,card:c});if(c.errors?.length)for(const e of c.errors)issues.push({label:S.label(c),status:'manual',reason:e})}catch(e){issues.push({label:S.label(c),status:'conflict',reason:e.message})}}
+ // Independent archived records remain evidence. A contradictory old document cannot disappear on repeat import.
+ if(cads.length===1){for(const x of S.compare(s,cads[0],s.opt.region)){if(x.status.includes('Расхождение'))issues.push({label:x.label,status:'conflict',reason:'Сохранённые независимые источники расходятся: '+x.values.filter(v=>v.bound&&present(v.value)).map(v=>v.source+' '+v.value).join(' / '),key:'land:'+x.key});}}
+ docs.forEach((d,i)=>{if(d.error){issues.push({label:d.name,status:'manual',reason:d.error});return}if(d.card)return;const p=preview(d),ids=sourceCads(d),landRows=landType(d.kind)?p.rows:[];
+ // A land document may contain auxiliary adjoining parcels. In the batch, do not infer which is the subject.
+ const actualIds=landType(d.kind)?[...new Set([...ids,...landRows.flatMap(r=>r.parcel?[r.parcel]:r.key==='cad'?D0.cadastralList(r.value):[])])]:ids;
+ if(strictCad(s,actualIds)||landType(d.kind)&&actualIds.length!==1){issues.push({label:d.name,status:'conflict',reason:'КН источника отсутствует, неоднозначен либо не совпадает с проектом. Пакетный перенос заблокирован.'});return}
+ for(const w of p.warnings||[])issues.push({label:d.name,status:'manual',reason:[w.where,w.reason].filter(Boolean).join(' · ')});
+ if(landType(d.kind)){for(const r of landRows){if(r.ocr||r.reviewOnly||r.fragment51){issues.push({label:r.label,status:'manual',reason:d.name+' · значение требует отдельной сверки оригинала.'});continue}add('land:'+r.key,{r:{...r,source:d.name},doc:i,review:false});}return}
+ if(d.kind==='other')return;
+ if(!h||h.method==='mix'){issues.push({label:d.name,status:'manual',reason:'Выберите дом с прямым вводом ТЭП; квартирография не заменяется.'});return}
+ if(actualIds.length===0&&!options.boundDocs?.includes(i)){issues.push({label:d.name,status:'manual',reason:'КН в ведомости не найден. Явно подтвердите её принадлежность выбранному дому.'});return}
+ // Even a matching parcel doesn't identify a specific house. Require a deliberate mapping and methodology for each TEP document.
+ if(!options.boundDocs?.includes(i)){issues.push({label:d.name,status:'manual',reason:'Подтвердите, что ТЭП относятся именно к выбранному дому, а не всему ЖК.'});return}
+ for(const r of p.rows){if(r.key==='site'){add('land:land',{r:{key:'land',label:'Площадь ЗУ',value:r.value,source:d.name,page:r.where,quote:r.raw,kind:'other',parcel:cads[0],bound:true},doc:i,review:true,compareOnly:true});continue}const field=tepTargets[r.key];if(!field)continue;if(['area','apartments','gfa','footprint','floors'].includes(field)&&!(r.value>0)||['apartments','floors'].includes(field)&&!Number.isSafeInteger(r.value)){issues.push({label:T().fields[r.key][0],status:'conflict',reason:d.name+' · недопустимое нулевое или дробное исходное значение.'});continue}if(r.formula){issues.push({label:T().fields[r.key][0],status:'manual',reason:d.name+' · кэш формулы Excel, оригинал требуется сверить отдельно.'});continue}add('tep:'+field,{r:{...r,label:T().fields[r.key][0],source:d.name,kind:d.kind,page:r.where,quote:r.raw,parcel:actualIds[0]||cads[0]},doc:i,review:true});}
+ });
+ const candidateCads=[...new Set([...cads,...(groups.get('land:cad')||[]).map(x=>x.r.value)])];const idConflict=candidateCads.length!==1||strictCad(s,candidateCads);
+ const rows=[];for(const [id,list] of groups){const [kind,key]=id.split(':'),values=list.map(x=>x.r.value),value=values[0],target=landTargets[key],old=kind==='land'?land[key]:h?.[key],related=kind==='land'?[...(target?[site[target]]:[]),...(key==='land'?[s.shared?.land,s.decision35?.land?.main?.area]:[]),...(key==='cad'?cads:[])]:[],different=[old,...related].filter(present).some(v=>!same(v,value)),archives=issues.some(x=>x.key===id),within=values.some(v=>!same(value,v)),conflict=idConflict||within||different||archives;let status='candidate',reason='Пустое поле, можно заполнить после сверки источника.';
+ if(conflict){status='conflict';reason=idConflict?'Нет единой привязки КН.':archives?'Есть расхождение в архиве источников.':different?'Отличается от уже введённого значения.': 'В загруженных источниках разные значения.';}
+ else if(present(old)){const prov=kind==='land'?land.provenance?.[key]:null,accepted=kind==='land'?prov&&same(prov.value,old)&&!D0.stale(land,prov):journalFor(s,key,idx).length;status=accepted?'confirmed':'estimate';reason=accepted?'Сохранённое значение и источник совпадают.':'Уже введено вручную; не заменяется.';}
+ else if(list.every(x=>x.compareOnly)){status='manual';reason='Площадь из ТЭП не заменяет площадь по документам участка.';}
+ else if(kind==='tep'&&key==='green'&&present(s.shared?.green)){status='manual';reason='Есть отдельный общий показатель озеленения ЗУ; не дублировать по дому без сверки.';}
+ else if(kind==='tep'&&(!h||h.method==='mix'||!cads.length)){status='manual';reason='До переноса ТЭП сначала сохраните КН участка и выберите одного дома.';}
+ rows.push({id,kind,key,label:list[0].r.label||key,value,old:present(old)?old:null,status,reason,list});
+ }
+ // Keep saved values and missing fields in view after reload or after clearing the upload queue.
+ const trackedLand=['cad','land','address','zone','vriText','gpzu','maxKz','maxKpd','maxHeight','maxFloors','floorTable','regStatus'];
+ for(const key of trackedLand){if(rows.some(r=>r.id==='land:'+key))continue;const p=land.provenance?.[key],value=present(land[key])?land[key]:null,changed=!!p&&(!same(p.value,value)||D0.stale(land,p)),contextConflict=issues.some(x=>x.key==='land:'+key);rows.push({id:'land:'+key,kind:'land',key,label:D0.fields[key],value,old:value,status:contextConflict||changed?'conflict':value===null?'unknown':p?'confirmed':'estimate',reason:contextConflict?'Независимые источники расходятся.':changed?'Прежний источник относится к иному значению или КН.':p?'Принято при сверке источника.':value===null?'Нет однозначного значения из документов участка.':'Введено вручную; источник не подтверждён.',list:(p?.sources||[]).map(x=>({r:{source:x.file,page:x.page,value:p.value}}))});}
+ for(const [docKey,key] of Object.entries(tepTargets)){if(rows.some(r=>r.id==='tep:'+key))continue;const value=present(h?.[key])?h[key]:null,proof=journalFor(s,key,idx);rows.push({id:'tep:'+key,kind:'tep',key,label:T().fields[docKey][0],value,old:value,status:value===null?'unknown':proof.length?'confirmed':'estimate',reason:proof.length?'Сохранённое значение исходной ведомости и контур совпадают.':value===null?'Нет исходного значения по выбранному дому.':'Ручной ввод либо прежняя привязка изменена; не заменяется.',list:proof.map(x=>({r:{source:x.source,page:x.where,value:x.value}}))});}
+ // Contradictory status/limits must never silently become accepted.
+ const notSet=rows.find(x=>x.key==='regStatus'&&x.value===D0.NOT_SET);if(notSet||land.regStatus===D0.NOT_SET||site.regStatus===D0.NOT_SET)for(const r of rows.filter(x=>['maxKz','maxKpd','maxHeight','maxFloors','floorTable'].includes(x.key))){r.status='conflict';r.reason='Регламент не установлен; не переносить предельные значения.'}
+ const n72=dep('norm72','Norm72').status(s);for(const r of ['long','short','doo','school']){const p=n72.profile,raw=p?.rates?.[r];rows.push({id:'norm:'+r,kind:'norm',key:r,label:dep('norm72','Norm72').labels[r],value:raw??null,old:null,status:n72.error?'conflict':raw==null?'unknown':'confirmed',reason:n72.error|| (raw==null?'Нет применимого утверждённого профиля этого участка.':'Действующий профиль участка '+p.source.doc+' · '+p.source.page+'; единица на 1000 жителей.'),list:[]});}
+ if(options.registry){try{const E=dep('norm80-engine','Norm80Engine'),reg=dep('regional','Regional').profiles[s.opt.region],floors=h?.floors&&Number.isSafeInteger(Number(h.floors))?Number(h.floors):null,zone=land.zone||site.zone||null,values=E.active(options.registry,{region:s.opt.region,city:reg?.city||null,zone:zone||null,floors,asOf:options.asOf||new Date().toISOString().slice(0,10)}).values;for(const r of values)rows.push({id:'registry:'+r.key,kind:'norm',key:r.key,label:r.key,value:r.value,old:null,status:r.status==='conflict'?'conflict':r.status==='unknown'?'unknown':r.status==='regulation_not_set'?'manual':'confirmed',reason:'Реестр нормативных свидетельств (не назначение расчётного коэффициента): '+r.sources.map(z=>z.document.id+' · '+z.document.effectiveFrom).join('; ')+(r.status==='regulation_not_set'?' · Регламент не установлен':''),list:[]});}catch(e){issues.push({label:'Нормативный реестр',status:'manual',reason:e.message});}}
+ // Reuse completeness and requirements engines; conditions differ for a concept and confirmed load.
+ try{const a=dep('work79-engine','Work79Engine').assess(s,{mode:'engineer',intent:'confirmed'});for(const r of a.allIssues)issues.push({label:r.label,status:r.status==='red'?(r.value==null?'unknown':'conflict'):'estimate',reason:r.detail,action:r.action});}catch(e){issues.push({label:'Список исходных сведений',status:'manual',reason:e.message})}
+ try{const a=dep('input60','Input60').assess(s);for(const x of a.tasks)issues.push({label:x.title,status:'unknown',reason:x.reason,action:'go-'+x.jump});}catch{}
+ try{const a=dep('schema60','Schema60').inspect(s);for(const x of a.items)issues.push({label:x.label,status:x.code==='missing'?'unknown':'conflict',reason:x.message});}catch{}
+ for(const r of rows.filter(x=>x.status!=='confirmed'&&x.status!=='candidate'))issues.push({label:r.label,status:r.status,reason:r.reason});
+ const dedup=[...new Map(issues.map(x=>[[x.label,x.status,x.reason].join('|'),x])).values()];return {rows,issues:dedup,house:idx,cad:candidateCads.length===1?candidateCads[0]:null,stamp:JSON.stringify([s,options.house,options.boundDocs||[],docs.map(x=>[x.kind,x.name,sourceCads(x),x.card||null,preview(x).rows])])};
+}
+function applyPlan(s,docs,options,selected,stamp){
+ const a=plan(s,docs,options);if(stamp!==a.stamp)throw Error('Исходные данные или контур изменились. Обновите предложения.');if(!a.cad||strictCad(s,[a.cad]))throw Error('Единый КН не подтверждён.');
+ const wanted=new Set(selected),rs=a.rows.filter(r=>wanted.has(r.id));if(rs.length!==wanted.size||rs.some(x=>x.status!=='candidate'))throw Error('Выберите только непротиворечивые пустые поля.');
+ let next=copy(s);const sources=dep('sources75','Sources75'),D0=D(),affected=[];
+ const landRows=rs.filter(r=>r.kind==='land').flatMap(x=>x.list.filter(z=>!z.compareOnly).map(z=>z.r));
+ if(landRows.length){const prior=next.gip?.land||{},r=D0.apply(prior,landRows,landRows.map((_,i)=>i),false);if(r.skipped.length)throw Error(r.skipped.join('; '));next.gip??={};next.gip.land=r.land;next.sources75=sources.capture(next,prior,r.land);const acceptedCards=[...new Set(rs.filter(z=>z.kind==='land').flatMap(z=>z.list.filter(v=>v.card&&docs.some(d=>d.card===v.card)).map(v=>v.card)))];for(const c of acceptedCards){const merged=sources.merge(next,{card:c,sample:false,map:null},false);Object.assign(next,merged)}affected.push(...r.applied.map(k=>'land:'+k));
+ // Only the newly accepted sources may flow into the preliminary calculation.
+ const reduced={...r.land,provenance:Object.fromEntries(r.applied.map(k=>[k,r.land.provenance[k]]))},tr=D0.transfer({...next,gip:{...next.gip,land:reduced}});next.planning??={};next.planning.site=tr.site;if(tr.sharedLand!==null)next.shared.land=tr.sharedLand;
+ }
+ const h=next.houses[a.house],j=copy(next.intake792||{records:[]});for(const r of rs.filter(x=>x.kind==='tep')){if(!h||h.method==='mix'||present(h[r.key])||currentCad(next).length!==1||currentCad(next)[0]!==a.cad)throw Error('ТЭП: контур или дом изменился.');h[r.key]=r.value;for(const x of r.list){j.records.push({cad:a.cad,region:next.opt.region,scope:next.opt.scope,field:r.key,house:a.house,houseName:h.name,source:String(x.r.source).slice(0,500),where:String(x.r.page||'').slice(0,500),raw:String(x.r.quote||'').slice(0,12000),value:r.value,kind:String(x.r.kind),at:new Date().toISOString()})}affected.push(r.id)}
+ if(j.records.length)next.intake792=journalValidate(j);dep('snapshot','NGSnapshot').validate(next);return {state:next,affected};
+}
+
+async function loadRegistry(){const E=root.Norm80Engine;if(!E)return {registry:null,notice:'Модуль реестра недоступен.'};try{if(root.location?.protocol!=='file:'){const r=await root.fetch('/api/normregistry',{cache:'no-store',credentials:'same-origin',redirect:'error'});if(r.ok&&r.headers.get('content-type')?.includes('application/json'))return {registry:E.validate((await r.json()).registry),notice:'Серверный реестр: применимые утверждённые записи показаны отдельно.'};if(![404,405,200].includes(r.status))throw Error('Ответ '+r.status);}const raw=root.localStorage.getItem('ng-norm80-register-v1');return {registry:raw?E.validate(JSON.parse(raw)):E.empty(),notice:'Локальный нормативный реестр этого браузера, без замены расчётных коэффициентов.'}}catch(e){return {registry:null,notice:'Реестр недоступен; сведения не заменяются локальными предположениями. '+e.message}}}
 const sessions=new WeakMap();
 const fingerprint=s=>JSON.stringify([s?.opt?.name,s?.opt?.region,s?.opt?.scope,currentCad(s),(s?.houses||[]).map(h=>[h.name,h.method])]);
 function mount(host,{read,go,openTep}={}){
  if(!host||typeof read!=='function'||typeof go!=='function')return;
  if(host.dataset.intake781Mounted)return;
  host.dataset.intake781Mounted='1';
- let generation=0,owner=read(),pending=false,stamp=fingerprint(owner);
+ let generation=0,owner=read(),pending=false,stamp=fingerprint(owner),house=0,boundDocs=[],registry=null,registryNotice='Сведения реестра запрашиваются…',batch=null;
  let session=sessions.get(owner);if(!session||session.stamp!==stamp){session={stamp,docs:[]};sessions.set(owner,session)}let docs=session.docs;
- host.innerHTML='<section id="intake781" aria-labelledby="i781Title"><div class="i781head"><div><h2 id="i781Title">Загрузить исходные документы</h2><p>Файлы читаются здесь, без отправки наружу. До подтверждения проект не меняется.</p><p><b>Текущий проект:</b> '+H(owner?.opt?.name||'Без названия')+' · '+H(currentCad(owner).join(', ')||'КН не задан')+'</p></div><label class="i781choose">Выбрать файлы<input id="i781Files" type="file" accept=".pdf,.xlsx,.txt,.csv,.tsv" multiple></label></div><p class="i781hint">До 5 документов за раз, каждый до 20 МиБ. PDF — читаемый текст; сканы направляются в штатный OCR.</p><p id="i781Message" role="status" aria-live="polite"></p><div id="i781Docs"></div></section>';
+ host.innerHTML='<section id="intake781" aria-labelledby="i781Title"><div class="i781head"><div><h2 id="i781Title">Загрузить исходные документы</h2><p>Файлы читаются здесь, без отправки наружу. До подтверждения проект не меняется.</p><p><b>Текущий проект:</b> '+H(owner?.opt?.name||'Без названия')+' · '+H(currentCad(owner).join(', ')||'КН не задан')+'</p></div><label class="i781choose">Выбрать файлы<input id="i781Files" type="file" accept=".pdf,.xml,.xlsx,.txt,.csv,.tsv" multiple></label></div><p class="i781hint">До 5 документов за раз, каждый до 20 МиБ. PDF — читаемый текст; сканы направляются в штатный OCR.</p><p id="i781Message" role="status" aria-live="polite"></p><div id="i792Review"></div><div id="i781Docs"></div></section>';
  const $=s=>host.querySelector(s),say=x=>$('#i781Message').textContent=x;
+ function drawBatch(){const checked=new Set([...host.querySelectorAll('[data-i792-choice]:checked')].map(x=>x.value));const opt={house,boundDocs,registry};batch=plan(owner,docs,opt);const eligible=batch.rows.filter(r=>r.status==='candidate');const rows=batch.rows.map(r=>'<li><label>'+(r.status==='candidate'?'<input type="checkbox" value="'+H(r.id)+'" data-i792-choice '+(checked.has(r.id)?'checked':'')+'> ':'')+'<b>'+H(r.label)+'</b> · '+H(fmt(r.value))+' · '+H(statusNames[r.status]||r.status)+'</label><br><small>'+H(r.reason)+(r.old!==null?' Текущее: '+H(fmt(r.old)):'')+'</small>'+(r.list.length?'<details><summary>Источники · '+r.list.length+'</summary><ul>'+r.list.map(x=>'<li>'+H(x.r.source+' · '+(x.r.page||'')+' · '+fmt(x.r.value))+'</li>').join('')+'</ul></details>':'')+'</li>').join('');const docChoices=docs.map((d,i)=>!d.error&&!d.card&&!landType(d.kind)&&d.kind!=='other'?'<label><input type="checkbox" data-i792-bind="'+i+'" '+(boundDocs.includes(i)?'checked':'')+'> '+H(d.name)+': подтвердил, что это ТЭП выбранного дома и площадь квартир без летних помещений; не общие ТЭП ЖК.</label>':'').join('<br>');$('#i792Review').innerHTML='<details open><summary>Автозаполнение исходных данных · '+eligible.length+' предложений</summary><p>Поля остаются пустыми, пока не сверите исходники и не нажмёте «Заполнить выбранные». Сохранённые данные не заменяются. Значение для другого КН не переносится. Никаких внешних запросов Земеля или НСПД из этой формы: используются уже полученные карточки.</p><label>Дом для ТЭП<select data-i792-house>'+owner.houses.map((h,i)=>'<option value="'+i+'" '+(i===house?'selected':'')+'>'+H(h.name)+'</option>').join('')+'</select></label>'+docChoices+'<p>'+H(registryNotice)+'</p><details '+(eligible.length?'open':'')+'><summary>Все сведения и источники · '+batch.rows.length+'</summary><ul class="i781list">'+rows+'</ul></details><div class="i781actions"><button type="button" data-i792-all '+(!eligible.length?'disabled':'')+'>Отметить непротиворечивые</button><button type="button" class="primary" data-i792-apply '+(!eligible.length?'disabled':'')+'>Заполнить выбранные</button></div><details><summary>Что ещё нужно уточнить · '+batch.issues.length+'</summary><ul>'+batch.issues.map(r=>'<li><b>'+H(r.label)+'</b> · '+H(statusNames[r.status]||r.status)+': '+H(r.reason)+(r.action&&/^go-[a-zA-Z0-9]+$/.test(r.action)?' <button type="button" data-i792-go="'+H(r.action.slice(3))+'">Уточнить</button>':'')+'</li>').join('')+'</ul></details></details>';}
  function draw(){
-  $('#i781Docs').innerHTML=docs.map((d,i)=>{
+  drawBatch();$('#i781Docs').innerHTML=docs.map((d,i)=>{
    if(d.error)return '<article class="i781doc"><b>'+H(d.name)+'</b><p role="alert">'+H(d.error)+'</p></article>';
    const p=preview(d),cad=compareCad(owner,p,d.kind),bad=conflicts(p.rows),rows=p.rows.filter(r=>bad.has(r.key)),rest=p.rows.filter(r=>!bad.has(r.key));
    const renderRows=rs=>'<ul class="i781list">'+rs.map(r=>'<li><b>'+H(r.label||(T().fields[r.key]||[])[0]||r.key)+'</b><strong>'+H(fmt(r.value))+' '+H(r.unit||'')+'</strong><small>'+H(r.where||('Стр. '+r.page))+(r.formula?' · кэш формулы, не пересчитан':'')+'</small><details><summary>Фрагмент</summary>'+H(r.raw||r.quote||'')+'</details></li>').join('')+'</ul>';
    const canLand=landType(d.kind)&&d.pages&&p.rows.length&&!cad.block;
    const canTep=!landType(d.kind)&&d.kind!=='other'&&p.rows.length&&typeof openTep==='function'&&!cad.block;
-   return '<article class="i781doc" data-i781-doc="'+i+'"><div class="i781docTitle"><div><b>'+H(d.name)+'</b><small>'+H(d.suggestion)+'</small></div><label>Тип документа<select data-i781-kind="'+i+'">'+Object.entries(types).map(([v,l])=>'<option value="'+H(v)+'"'+(d.kind===v?' selected':'')+'>'+H(l)+'</option>').join('')+'</select></label></div>'+
+   return '<article class="i781doc" data-i781-doc="'+i+'"><div class="i781docTitle"><div><b>'+H(d.name)+'</b><small>'+H(d.suggestion)+'</small></div><label>Тип документа<select data-i781-kind="'+i+'">'+Object.entries(types).map(([v,l])=>'<option value="'+H(v)+'"'+(d.kind===v?' selected':'')+(d.card&&d.kind!==v?' disabled':'')+'>'+H(l)+'</option>').join('')+'</select></label></div>'+
     '<p>'+p.rows.length+' кандидатов · '+bad.size+' показателей с разными значениями'+(p.truncated?' · неполный результат':'')+'</p>'+
     '<p class="i781hint"'+(cad.block?' role="alert"':'')+'>'+H(cad.message)+'</p>'+
     (d.workbook?'<p class="i781hint">Листы: '+H(d.workbook.sheets.map(s=>s.name+(s.visibility!=='visible'?' (скрытый)':'')).join(', '))+'. Объединённые ячейки не заполняются предположениями.</p>':'')+
@@ -114,20 +188,24 @@ function mount(host,{read,go,openTep}={}){
   }).join('');
  }
  host.addEventListener('change',async e=>{
-  if(e.target.matches('[data-i781-kind]')){const d=docs[Number(e.target.dataset.i781Kind)];if(d&&Object.hasOwn(types,e.target.value)){d.kind=e.target.value;d.suggestion='Тип выбран пользователем';draw()}return}
+  if(e.target.matches('[data-i792-house]')){house=Number(e.target.value);boundDocs=[];drawBatch();return}if(e.target.matches('[data-i792-bind]')){const i=Number(e.target.dataset.i792Bind);boundDocs=e.target.checked?[...new Set([...boundDocs,i])]:boundDocs.filter(x=>x!==i);drawBatch();return}
+  if(e.target.matches('[data-i781-kind]')){const d=docs[Number(e.target.dataset.i781Kind)];if(d&&!d.card&&Object.hasOwn(types,e.target.value)){d.kind=e.target.value;d.suggestion='Тип выбран пользователем';boundDocs=boundDocs.filter(x=>x!==Number(e.target.dataset.i781Kind));draw()}return}
   if(e.target.id!=='i781Files')return;
-  const files=[...e.target.files].slice(0,5),id=++generation;owner=read();stamp=fingerprint(owner);docs=[];session={stamp,docs};sessions.set(owner,session);pending=true;e.target.disabled=true;draw();
-  for(const file of files){say('Читаю '+file.name+'…');try{const d=await readFile(file);if(id!==generation||!host.isConnected||read()!==owner)return;docs.push(d)}catch(err){if(id!==generation||!host.isConnected||read()!==owner)return;docs.push({name:file.name,error:err.message||'Ошибка чтения'})}draw()}
+  const files=[...e.target.files].slice(0,5),id=++generation;owner=read();stamp=fingerprint(owner);docs=[];boundDocs=[];session={stamp,docs};sessions.set(owner,session);pending=true;e.target.disabled=true;draw();
+  for(const file of files){say('Читаю '+file.name+'…');try{const d=await readFile(file,owner);if(id!==generation||!host.isConnected||read()!==owner)return;docs.push(d)}catch(err){if(id!==generation||!host.isConnected||read()!==owner)return;docs.push({name:file.name,error:err.message||'Ошибка чтения'})}draw()}
   if(id===generation&&host.isConnected){pending=false;e.target.disabled=false;e.target.value='';say('Обработано документов: '+docs.length+'. Сверьте выбранный тип и найденные значения.');}
  });
  host.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.i781Remove!==undefined){docs.splice(+b.dataset.i781Remove,1);draw();return;}
+  if(b.dataset.i792Go!==undefined){go(b.dataset.i792Go);return}
+  if(b.dataset.i792All!==undefined){host.querySelectorAll('[data-i792-choice]').forEach(x=>x.checked=true);return}
+  if(b.dataset.i792Apply!==undefined){try{if(pending||read()!==owner)throw Error('Проект изменился. Откройте актуальную форму.');const ids=[...host.querySelectorAll('[data-i792-choice]:checked')].map(x=>x.value);if(!ids.length)throw Error('Выберите поля.');if(!root.confirm('Сверены выбранные источники, принадлежность участку и дому, единицы и методика? Заполнить только пустые поля: '+ids.length+'?'))return;const r=applyPlan(owner,docs,{house,boundDocs,registry},ids,batch.stamp);if(typeof root.storeCurrent!=='function')throw Error('Штатное сохранение недоступно.');Object.keys(owner).forEach(k=>{if(!Object.hasOwn(r.state,k))delete owner[k]});Object.assign(owner,r.state);root.storeCurrent();stamp=fingerprint(owner);session.stamp=stamp;draw();say('Заполнено '+r.affected.length+' полей; остальные не заменены.');root.render?.();}catch(e){say(e.message)}return}
+  if(b.dataset.i781Remove!==undefined){docs.splice(+b.dataset.i781Remove,1);boundDocs=[];draw();return;}
   if(b.dataset.i781Review===undefined||pending)return;
   if(read()!==owner||fingerprint(read())!==stamp){sessions.delete(owner);docs=[];draw();say('Текущий проект изменился. Загрузите документы заново.');return}
   const d=docs[+b.dataset.i781Review];if(!d||d.error||d.sent)return;
   try{
-   if(compareCad(owner,preview(d),d.kind).block)throw Error('Кадастровая привязка требует уточнения.');
+   if(compareCad(owner,preview(d),d.kind).block||strictCad(owner,sourceCads(d)))throw Error('Кадастровая привязка требует уточнения.');
    if(landType(d.kind)){
     const used=new Set(root.LandDocUI.rows().map(r=>r.source));let name=d.name,index=1;while(used.has(name))name=d.name+' · загрузка '+(++index);
     root.LandDocUI.readText(d.pages,name,d.kind);d.sent=true;go('gipland');
@@ -140,7 +218,7 @@ function mount(host,{read,go,openTep}={}){
    }
   }catch(err){say(err.message||'Не удалось открыть сверку.')}
  });
- draw();
+ draw();loadRegistry().then(x=>{if(!host.isConnected||read()!==owner)return;registry=x.registry;registryNotice=x.notice;drawBatch()});
 }
-return Object.freeze({mount,suggestType,conflicts,workbookCandidates,preview,readFile,currentCad,compareCad});
+return Object.freeze({mount,suggestType,conflicts,workbookCandidates,preview,readFile,currentCad,compareCad,plan,applyPlan,journalValidate,statusNames});
 });

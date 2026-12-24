@@ -25,6 +25,7 @@ def main():
             p.on('dialog',lambda d:d.accept())
             p.goto(f'http://127.0.0.1:{srv.server_port}/')
             p.wait_for_function('window.Studio && window.EngineeringUI')
+            p.locator('#work79QuickForm [name=region]').select_option('tver')
             p.locator('#work79QuickForm [name=area]').fill('12000')
             p.locator('#work79QuickForm button[type=submit]').click()
             p.locator('#work79Network').wait_for()

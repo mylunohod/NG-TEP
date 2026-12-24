@@ -50,10 +50,27 @@ function networkRow(r,k,engineer){
  return '<tr data-work79-network="'+H(k)+'"><th scope="row"><span>'+H(label)+'</span>'+(r?.label&&r.label!==label?'<small>'+H(r.label)+'</small>':'')+(r?.scope?'<small>'+H(r.scope)+'</small>':'')+'</th><td data-label="Расчётная потребность" data-work79-demand>'+value(d,calcUnit)+'</td><td data-label="Запрос в РСО" data-work79-request>'+value(req,requestUnit)+'</td><td data-label="Статус"><small class="w79-tu-receipt" data-work79-tu-receipt="'+H(receipt)+'">'+H(receiptLabels[receipt])+'</small>'+(r?.status?badge(r.status):'<small>—</small>')+(r?.na?'<small>Не требуется по основанию</small>':'')+((req!==null&&req!==undefined||tu!==null&&tu!==undefined)&&r?.comparable===false?'<small>Не сопоставлено</small>':'')+(r?.detail&&r.status==='red'?'<small>'+H(r.detail)+'</small>':'')+'</td>'+(engineer?'<td class="w79netDetails" data-label="Подробнее">'+action(r,'Расчёт →')+(r?.origin?'<details><summary>Источник</summary><p>'+H(r.origin)+'</p>'+H(r.detail||'')+'</details>':'')+'</td>':'')+'</tr>';
 }
 function quickMarkup(s,model,draft,cancel){
- const region=s.opt?.region||'',area=model.plot?.area??'',cad=model.plot?.cad||'';
+ const area=model.plot?.area??'',cad=model.plot?.cad||'';
  const profiles=root.Regional?.profiles||{};
- const opts=Object.entries(profiles).map(([id,p])=>'<option value="'+H(id)+'"'+(id===region?' selected':'')+'>'+H([p.region,p.city].filter(Boolean).join(' · ')||id)+'</option>').join('');
- return '<section class="w79quick" aria-labelledby="w79QuickTitle"><h2 id="w79QuickTitle">Начните с площади участка</h2><p>Если есть только участок, введите площадь и муниципалитет. Кадастровый номер можно добавить позже. Расчёт будет предварительным.</p><form id="work79QuickForm" data-work79-start><label>Название проекта<input name="name" type="text" maxlength="140" value="'+H(draft?'':s.opt?.name==='Новый ЖК'?'':s.opt?.name||'')+'" placeholder="Например, ЖК Северный"></label><label>Регион и муниципалитет<select name="region" aria-label="Регион и муниципалитет">'+(opts||'<option value="'+H(region)+'">'+H(region||'Выберите регион')+'</option>')+'</select></label><label>Площадь ЗУ, м²<input name="area" type="text" inputmode="decimal" autocomplete="off" value="'+H(area)+'" required></label><label>Кадастровый номер · если известен<input name="cad" type="text" value="'+H(cad)+'" autocomplete="off"></label><div class="w79quickActions"><button class="w79primary" type="submit">Рассчитать потенциал</button><button type="button" class="w79outline" data-work79-documents>Создать по документам</button><button type="button" class="w79link" data-work79-wizard>Подробный ввод →</button>'+(draft&&cancel?'<button type="button" class="w79link" data-work79-cancel>Отменить новый проект</button>':'')+'</div></form><p id="work79QuickMessage" role="status" aria-live="polite"></p></section>';
+ const opts=Object.entries(profiles).map(([id,p])=>'<option value="'+H(id)+'">'+H([p.region,p.city].filter(Boolean).join(' · ')||id)+'</option>').join('');
+ return '<section class="w79quick" aria-labelledby="w79QuickTitle"><h2 id="w79QuickTitle">Начните анализ участка</h2>'+
+ '<ol class="w792startSteps" aria-label="Три шага до предварительного результата"><li class="w792current" aria-current="step"><b>1</b><div><strong>Получить исходные</strong><small>Кадастровый номер или документы. Если их нет, достаточно площади и региона.</small></div></li><li><b>2</b><div><strong>Сверить сведения</strong><small>Подтвердите полученные значения, исправьте только расхождения.</small></div></li><li><b>3</b><div><strong>Сравнить варианты</strong><small>Три сценария ТЭП, основные ограничения и инженерные потребности.</small></div></li></ol>'+
+ '<form id="work79QuickForm" data-work79-start><label>Кадастровый номер · если известен<input name="cad" type="text" value="'+H(cad)+'" autocomplete="off" placeholder="Например, 69:40:0000000:123"></label><label>Регион и муниципалитет<select name="region" aria-label="Регион и муниципалитет" required><option value="" selected disabled>Выберите муниципалитет</option>'+opts+'</select></label><label>Площадь ЗУ, м² · для ручного расчёта<input name="area" type="text" inputmode="decimal" autocomplete="off" value="'+H(area)+'" required placeholder="Например, 12000"></label><label>Название проекта · необязательно<input name="name" type="text" maxlength="140" value="'+H(draft?'':s.opt?.name==='Новый ЖК'?'':s.opt?.name||'')+'" placeholder="Например, ЖК Северный"></label>'+
+ '<div class="w79quickActions"><button class="w79primary" type="submit">Рассчитать по площади</button><button type="button" class="w79outline" data-work79-documents>По кадастру или документам →</button><button type="button" class="w79link" data-work79-wizard>Подробный ввод →</button>'+(draft&&cancel?'<button type="button" class="w79link" data-work79-cancel>Отменить новый проект</button>':'')+'</div></form><p id="work79QuickMessage" role="status" aria-live="polite"></p><p class="w79note">Для ввода по документам площадь не требуется. Предварительный расчёт не подтверждает градостроительную допустимость.</p></section>';
+}
+function balanceBrief(s){
+ try{
+  const b=root.Help76?.balanceModel?.(s);
+  if(!b)return '';
+  const label=b.conflicts?.length?'Конфликт источников':b.status==='fail'||finite(b.remaining)&&b.remaining<0?'Требуется корректировка':b.concept?'Сценарная оценка':b.complete?'Арифметический баланс':'Требуется сверка';
+  return '<details class="w792balance"><summary>Баланс территории · '+H(label)+'</summary>'+root.Help76.renderBalance(b)+'</details>';
+ }catch{return '<details class="w792balance"><summary>Баланс территории · требуется сверка</summary><p class="w79note">Расчёт недоступен. Проверьте исходные ТЭП.</p></details>';}
+}
+function economyBrief(s){
+ let m;try{m=root.Economy75?.model?.(s)}catch{}
+ const r=m?.results?.[1],complete=!!r&&!r.blocked&&[r.rev,r.cost,r.profit].every(finite);
+ return '<section class="w792economy" aria-labelledby="w792EconomyTitle"><div class="w79sectionHead"><h2 id="w792EconomyTitle">Экономика участка</h2>'+action('go-economic','Экономические исходные →')+'</div>'+
+ (complete?'<dl class="w79metrics w792headlineMetrics">'+[['Выручка',r.rev,'₽'],['Затраты',r.cost,'₽'],['Разница',r.profit,'₽'],['Маржа',r.margin,'%']].map(([label,v,u])=>metric({id:'economy:'+label,label,value:v,unit:u})).join('')+'</dl><p class="w79note">'+(m.stale?'Нужна повторная сверка ставок и ТЭП. ':'Ставки отмечены пользователем как сверенные. ')+'Базовый условный сценарий, не финансовое решение.</p>':'<p class="w79note"><strong>Недостаточно данных.</strong> Введите себестоимость, исходные цены и затраты. До полной расчётной базы доход и прибыль не показываются.</p>')+'</section>';
 }
 function render(model,s,{engineer=false,quick=false,draft=false,cancel=false}={}){
  const plot=model.plot||{},p=model.project||{},g=model.geometry||{},metrics=model.metrics||model.tep?.metrics||[],scenarios=model.scenarios||[],issues=(model.issues||[]).slice(0,3),remaining=model.remainingIssues||[];
@@ -66,25 +83,36 @@ function render(model,s,{engineer=false,quick=false,draft=false,cancel=false}={}
  const nets=model.networks||model.net?.rows||[];
  const index=new Map(nets.map(r=>[r.id,r]));
  const statusOverview=model.summary?.status||plot.status;
- return '<section id="work79" aria-label="Рабочий стол проекта">'+
- '<header class="w79head"><div><span class="w79eyebrow">Рабочий стол · '+(engineer?'Инженер / ГИП':'Руководитель')+'</span><h1>'+H(name)+'</h1><p>'+H(region||'Муниципалитет не указан')+(cad?' · '+H(cad):' · КН не задан')+' · '+badge(statusOverview)+'</p></div><div class="w79actions"><button type="button" class="w79outline" data-work79-legacy>Подробный рабочий стол</button>'+(!quick?action('passport64','Паспорт PDF','w79primary','work79Report'):'')+'</div></header>'+
- (quick?quickMarkup(s,model,draft,cancel):'')+
- '<section id="work79Intake"></section>'+
- (!quick?'<div class="w79top"><section class="w79plot" aria-labelledby="w79PlotTitle"><div class="w79sectionHead"><h2 id="w79PlotTitle">Участок и ограничения</h2>'+action('go-plot','Сводка →')+'</div><dl class="w79plotMetrics">'+metric({id:'plot-area',label:'Площадь участка',value:area,unit:'м²',status:(plot.items||[]).find(i=>i.id==='area')?.status})+'</dl>'+action('edit','Изменить исходные →')+
- '<div id="work79Map" data-work79-map="'+(map?'verified':'unavailable')+'">'+(map?map+'<small>Проверенный контур · схема, не геодезический чертёж'+(g.source?' · '+H(g.source):'')+'</small>':'<div class="w79emptyMap"><span>Контур не подтверждён</span><p>'+H(g.detail||'Загрузите границы участка или проверьте карту.')+'</p></div>')+action(g.action||'go-map30','Карта и ограничения →')+'</div>'+
- (plotItems.length?'<dl class="w79plotMinor">'+plotItems.map(r=>metric(r)).join('')+'</dl>':'')+'</section>'+
- '<section class="w79tep" aria-labelledby="w79TepTitle"><div class="w79sectionHead"><h2 id="w79TepTitle">ТЭП и потенциал</h2>'+action('go-calc','Расчёты и исходные →')+'</div>'+
- (scenarios.length?'<div class="w79scenarioGrid">'+scenarios.map(scenario).join('')+'</div>':'<p class="w79note">Варианты появятся после заполнения исходных данных.</p>')+
- '<dl class="w79metrics">'+chosen.map(r=>metric(r)).join('')+'</dl>'+
- (extra.length?'<details><summary>Другие показатели · '+extra.length+'</summary><dl class="w79metrics">'+extra.map(r=>metric(r)).join('')+'</dl></details>':'')+
- '<p class="w79note">Потребность в парковках, площадках и социальных объектах — расчёт, не подтверждение наличия. Пределы и допустимость проверяются по документам.</p></section></div>'+
- '<div class="w79bottom"><section class="w79network" id="work79Network" aria-labelledby="w79NetTitle"><div class="w79sectionHead"><h2 id="w79NetTitle">Сети и ТУ</h2>'+action('go-eng','Расчёты сетей →')+'</div><table><thead><tr><th>Направление</th><th>Расчётная потребность</th><th>Запрос в РСО</th><th>Статус</th>'+(engineer?'<th>Сверка</th>':'')+'</tr></thead><tbody>'+Object.keys(netTitles).map(k=>networkRow(index.get(k)||nets.find(r=>r.id?.endsWith(':'+k)),k,engineer)).join('')+'</tbody></table><p class="w79note">Потребность и запрос показаны отдельно. Статус ТУ определяется по внесённым документам; реквизиты и согласованные нагрузки доступны в карточке сети.</p></section>'+
- '<section class="w79questions" aria-labelledby="w79QuestionsTitle"><div class="w79sectionHead"><h2 id="w79QuestionsTitle">Что уточнить сейчас</h2>'+action('go-ready53','Вся проверка →')+'</div>'+
+ const mainIds=['sales','area','apartments','population','floors','kz','kpd'];
+ const sales=by.get('sales')||{id:'sales',label:'Реализуемая площадь',value:null,unit:'м²'};
+ const mainMetrics=mainIds.flatMap(id=>id==='sales'?[sales]:chosen.filter(r=>r.id===id));
+ const remainingMetrics=chosen.filter(r=>!mainIds.includes(r.id));
+ const extraMetrics=extra.filter(r=>!mainIds.includes(r.id));
+ const intake='<details class="w792intakeWrap" id="work792IntakeWrap"><summary>Исходные документы и сверка</summary><section id="work79Intake"></section></details>';
+ const scenariosBlock=scenarios.length?'<div class="w79scenarioGrid">'+scenarios.map(scenario).join('')+'</div>':'<p class="w79note">Введены ТЭП проекта или исходных данных недостаточно для сравнения автоматических вариантов.</p>';
+ const unverified=[]; if(!cad)unverified.push('кадастровый номер'); if(plot.items?.find(r=>r.id==='reg')?.status!=='green')unverified.push('зона и регламент'); if(!g.available)unverified.push('границы и ЗОУИТ');
+ const risksBlock='<section class="w79questions" aria-labelledby="w79QuestionsTitle"><div class="w79sectionHead"><h2 id="w79QuestionsTitle">Что требует внимания</h2>'+action('go-ready53','Вся проверка →')+'</div>'+
+ (unverified.length?'<p class="w79note"><strong>Допустимость не подтверждена:</strong> '+H(unverified.join(' · '))+'.</p>':'')+
  (issues.length?'<ol id="work79Issues">'+issues.map(i=>issue(i,engineer)).join('')+'</ol>':'<p class="w79note">Нет открытых вопросов для выбранной цели. Это не заключение о соответствии.</p>')+
- (remaining.length?'<details id="work79Remaining"><summary>Остальные вопросы проверки · '+remaining.length+'</summary><ol>'+remaining.map(i=>issue(i,engineer)).join('')+'</ol></details>':'')+'</section></div>'+
+ (remaining.length?'<details id="work79Remaining"><summary>Остальные вопросы проверки · '+remaining.length+'</summary><ol>'+remaining.map(i=>issue(i,engineer)).join('')+'</ol></details>':'')+'</section>';
+ const resultBlock='<section class="w79tep" aria-labelledby="w79TepTitle"><div class="w79sectionHead"><h2 id="w79TepTitle">Результат по участку</h2>'+action('go-calc','Расчёты и исходные →')+'</div>'+
+ '<dl class="w79metrics w792headlineMetrics">'+mainMetrics.map(r=>metric(r)).join('')+'</dl><dl class="w79metrics w792supportMetrics">'+remainingMetrics.map(r=>metric(r)).join('')+'</dl>'+
+ (extraMetrics.length?'<details><summary>Другие показатели · '+extraMetrics.length+'</summary><dl class="w79metrics">'+extraMetrics.map(r=>metric(r)).join('')+'</dl></details>':'')+
+ '<p class="w79note">Потребность в парковках, площадках и социальных объектах — расчёт, не подтверждение наличия. Пределы и допустимость проверяются по документам.</p>'+
+ '</section>';
+ const comparisonBlock='<section class="w792scenarioSection" aria-labelledby="work792ScenarioTitle"><div class="w79sectionHead"><h2 id="work792ScenarioTitle">Сравнение сценариев</h2>'+(!scenarios.length?action('go-planning','Подбор вариантов →'):'')+'</div>'+scenariosBlock+'</section>';
+ const plotBlock='<section class="w79plot" aria-labelledby="w79PlotTitle"><div class="w79sectionHead"><h2 id="w79PlotTitle">Участок и ограничения</h2>'+action('go-plot','Сводка →')+'</div><dl class="w79plotMetrics">'+metric({id:'plot-area',label:'Площадь участка',value:area,unit:'м²',status:(plot.items||[]).find(i=>i.id==='area')?.status})+'</dl>'+action('edit','Изменить исходные →')+
+ '<div id="work79Map" data-work79-map="'+(map?'verified':'unavailable')+'">'+(map?map+'<small>Проверенный контур · схема, не геодезический чертёж'+(g.source?' · '+H(g.source):'')+'</small>':'<div class="w79emptyMap"><span>Контур не подтверждён</span><p>'+H(g.detail||'Загрузите границы участка или проверьте карту.')+'</p></div>')+action(g.action||'go-map30','Карта и ограничения →')+'</div>'+
+ (plotItems.length?'<dl class="w79plotMinor">'+plotItems.map(r=>metric(r)).join('')+'</dl>':'')+balanceBrief(s)+'</section>';
+ const networksBlock='<section class="w79network" id="work79Network" aria-labelledby="w79NetTitle"><div class="w79sectionHead"><h2 id="w79NetTitle">Сети и ТУ</h2>'+action('go-eng','Расчёты сетей →')+'</div><table><thead><tr><th>Направление</th><th>Расчётная потребность</th><th>Запрос в РСО</th><th>Статус</th>'+(engineer?'<th>Сверка</th>':'')+'</tr></thead><tbody>'+Object.keys(netTitles).map(k=>networkRow(index.get(k)||nets.find(r=>r.id?.endsWith(':'+k)),k,engineer)).join('')+'</tbody></table><p class="w79note">Потребность и запрос показаны отдельно. Статус ТУ определяется по внесённым документам; реквизиты и согласованные нагрузки доступны в карточке сети.</p></section>';
+ return '<section id="work79" aria-label="Рабочий стол проекта">'+
+ '<header class="w79head"><div><span class="w79eyebrow">Рабочий стол · '+(engineer?'Инженер / ГИП':'Руководитель')+'</span><h1>'+H(name)+'</h1><p>'+H(quick?'Муниципалитет не выбран':region||'Муниципалитет не указан')+(cad?' · '+H(cad):' · КН не задан')+' · '+badge(statusOverview)+'</p></div><div class="w79actions"><button type="button" class="w79link" data-work79-legacy>Подробный рабочий стол</button>'+(!quick?'<button type="button" class="w79outline" data-work792-intake-open aria-controls="work792IntakeWrap" aria-expanded="false">Исходные документы</button>'+action('passport64','Паспорт PDF','w79primary','work79Report'):'')+'</div></header>'+
+ (quick?quickMarkup(s,model,draft,cancel)+(!draft?intake:'<section id="work79Intake"></section>'):'<div class="w79top w792resultFirst">'+resultBlock+risksBlock+'</div>'+comparisonBlock+economyBrief(s)+'<div class="w79bottom w792detailRow">'+plotBlock+networksBlock+'</div>'+intake+
  (engineer&&model.details?.length?'<details id="work79Sources"><summary>Источники и основания расчётов</summary>'+model.details.map(stage=>'<section><h3>'+H(stage.label||stage.id)+'</h3><dl class="w79sources">'+[...(stage.items||[]),...(stage.outputs||[])].filter(r=>r.origin||r.detail).map(r=>'<div><dt>'+H(r.label)+'</dt><dd>'+H(r.origin||'Источник уточнить')+(r.detail?'<p>'+H(r.detail)+'</p>':'')+action(r)+'</dd></div>').join('')+'</dl></section>').join('')+'</details>':'')+
- '<p class="w79note w79disclaimer">'+H('Альфа-версия. «Проверено» — сверка конкретного источника или сопоставимого расчёта, а не утверждение проекта.')+'</p>':'<p class="w79note">После ввода появятся карта, ТЭП, сравнение сценариев и восемь направлений сетей.</p>')+'</section>';
+ '<p class="w79note w79disclaimer">'+H('Альфа-версия. «Проверено» — сверка конкретного источника или сопоставимого расчёта, а не утверждение проекта.')+'</p>')+
+ '</section>';
 }
+
 function mount(host,opts={}){
  if(!host||typeof opts.read!=='function')return;
  const s=opts.read(),engineer=opts.mode===true||opts.mode==='engineer';
@@ -99,11 +127,13 @@ function mount(host,opts={}){
  host.innerHTML=render(model,s,{engineer,quick,draft,cancel:typeof opts.cancelDraft==='function'});
  const main=host.querySelector('#work79'),form=main.querySelector('#work79QuickForm');
  main.querySelector('[data-work79-legacy]')?.addEventListener('click',()=>opts.showLegacy?.());
+ const intakeWrap=main.querySelector('#work792IntakeWrap'),intakeOpen=main.querySelector('[data-work792-intake-open]');
+ if(intakeWrap&&intakeOpen){intakeOpen.addEventListener('click',()=>{intakeWrap.open=true;intakeWrap.scrollIntoView({block:'start'});intakeWrap.querySelector('summary')?.focus({preventScroll:true});});intakeWrap.addEventListener('toggle',()=>intakeOpen.setAttribute('aria-expanded',String(intakeWrap.open)));} 
  if(form){
   const msg=form.parentElement.querySelector('#work79QuickMessage');
   async function submit(documents=false){
    const fd=new FormData(form),raw=String(fd.get('area')||'').trim(),area=raw===''?'':/^\d+(?:[.,]\d+)?$/.test(raw)?Number(raw.replace(',','.')):NaN,region=String(fd.get('region')||''),cad=String(fd.get('cad')||'').trim(),name=String(fd.get('name')||'').trim();
-   if(!region||(!documents&&(!finite(area)||area<0.01))||(documents&&raw!==''&&(!finite(area)||area<0.01))){msg.textContent='Укажите муниципалитет и площадь не менее 0,01 м² для расчёта.';return;}
+   if(!region||(!documents&&(!finite(area)||area<0.01))||(documents&&raw!==''&&(!finite(area)||area<0.01))){msg.textContent=!region?'Явно выберите муниципалитет.':'Площадь для расчёта должна быть не менее 0,01 м².';return;}
    if(!draft&&opts.read()!==s){msg.textContent='Проект изменился. Откройте рабочий стол заново.';return;}
    try{const res=await opts.quickStart({area,region,cad,name,documents});if(res===false&&msg.isConnected)msg.textContent='Данные не применены. Проверьте проект.';}catch(err){if(msg.isConnected)msg.textContent=err.message||'Не удалось применить исходные данные.'}
   }

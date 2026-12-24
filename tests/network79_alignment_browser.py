@@ -15,7 +15,7 @@ def main():
             if os.environ.get('CHROME_EXECUTABLE'):op['executable_path']=os.environ['CHROME_EXECUTABLE']
             b=pw.chromium.launch(**op);p=b.new_page(viewport={'width':1497,'height':942});err=[];p.on('pageerror',lambda e:err.append(str(e)));p.on('dialog',lambda d:d.accept())
             p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Work79 && window.Studio')
-            form=p.locator('#work79QuickForm');form.locator('[name=area]').fill('13997');form.locator('[name=cad]').fill('69:99:9999999:10');form.locator('button[type=submit]').click();p.locator('#work79Network').wait_for()
+            form=p.locator('#work79QuickForm');form.locator('[name=region]').select_option('tver');form.locator('[name=area]').fill('13997');form.locator('[name=cad]').fill('69:99:9999999:10');form.locator('button[type=submit]').click();p.locator('#work79Network').wait_for()
             before=p.evaluate('JSON.stringify(state)');assert p.locator('#work79Network .w79netDetails').count()==0
             assert p.locator('#work79Network thead th').all_text_contents()==['Направление','Расчётная потребность','Запрос в РСО','Статус']
             assert p.locator('#work79Network [data-work79-tu]').count()==0

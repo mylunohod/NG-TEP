@@ -16,7 +16,7 @@ def main():
             if os.environ.get('CHROME_EXECUTABLE'):op['executable_path']=os.environ['CHROME_EXECUTABLE']
             b=pw.chromium.launch(**op);p=b.new_page(viewport={'width':1497,'height':892});err=[];p.on('pageerror',lambda e:err.append(str(e)));p.on('dialog',lambda d:d.accept())
             p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Work79 && window.Studio')
-            form=p.locator('#work79QuickForm');form.locator('[name=area]').fill('13997');form.locator('button[type=submit]').click();p.locator('#work79Network').wait_for();p.locator('#work79Map button[data-act=go-map30]').click();p.locator('#atlas30').wait_for()
+            form=p.locator('#work79QuickForm');form.locator('[name=region]').select_option('tver');form.locator('[name=area]').fill('13997');form.locator('button[type=submit]').click();p.locator('#work79Network').wait_for();p.locator('#work79Map button[data-act=go-map30]').click();p.locator('#atlas30').wait_for()
             rows=p.locator(SEL);assert rows.count()==8,rows.all_text_contents();before=p.evaluate('JSON.stringify(state)')
             for w in WIDTHS:
                 p.set_viewport_size({'width':w,'height':892});p.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')

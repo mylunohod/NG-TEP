@@ -7,6 +7,9 @@ const num=x=>engine().n(x), finite=x=>typeof x==='number'&&Number.isFinite(x), v
 const add=xs=>xs.length&&xs.every(finite)?val(xs.reduce((a,b)=>a+b,0)):null;
 const known=(...xs)=>xs.every(finite), integer=x=>Number.isSafeInteger(x), eq=(a,b)=>Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(a),Math.abs(b));
 const types={total:'t',cold:'c',hot:'h'};
+const meaningful=x=>!!x&&!/^(?:[-–—?.\s]+|нет(?: данных)?|неизвестно|не установлено|не задано|не подтверждено|н[./-]?д\.?|n\/a)$/i.test(x);
+const inconsistent=(t,c,h)=>known(t,c,h)&&t+1e-8*Math.max(1,t,c,h)<Math.max(c,h);
+const clearPeak=y=>{for(const key of ['P','np','Ph','nph','alpha','alphaHour','second','hour'])y[key]=null;};
 const blank=()=>({daily:null,hour:null,second:null,N:null,P:null,np:null,q0:null,q0hr:null,Ph:null,nph:null,alpha:null,alphaHour:null});
 function alpha(N,P,method){
   if(!known(N,P)||N<=0||P<=0||P>1)return null;
@@ -62,12 +65,17 @@ function calculate(x={}){
  const warnings=[], rows=Array.isArray(x.groups)?x.groups:[], method=x.method==='linear'?'linear':'upper';
  const groupRows=rows.map((entry,i)=>{
  const g=entry&&typeof entry==='object'?entry:{}, name=typeof g.name==='string'&&g.name.trim()?g.name.trim():`Группа ${i+1}`, source=typeof g.source==='string'?g.source.trim():'';
- if(!source)warnings.push(`${name}: нет ссылки на норму/первичный документ.`);
+ if(!meaningful(source))warnings.push(`${name}: нет ссылки на норму/первичный документ.`);
  const result={name,source,U:num(g.U)};
  Object.entries(types).forEach(([type,k])=>{result[type]=channel(g,k,method,`${name} (${type})`,warnings)});
  const {total:t,cold:c,hot:h}=result;
  if(known(t.daily,c.daily,h.daily)&&!eq(t.daily,c.daily+h.daily)){
  warnings.push(`${name}: суточный баланс общий = ХВС + ГВС не сходится.`);[t,c,h].forEach(y=>{y.daily=null});
+ }
+ // Same consumer group and inlet: total peak cannot be smaller than either component.
+ // Do not impose equality of independent peak rates for a nonstandard source.
+ if(inconsistent(t.inputs.h,c.inputs.h,h.inputs.h)||inconsistent(t.second,c.second,h.second)||inconsistent(t.hour,c.hour,h.hour)){
+ warnings.push(`${name}: общий расход в час наибольшего водопотребления или расчётный максимум меньше отдельной ХВС/ГВС. Проверьте согласованность исходных норм и режимов.`);[t,c,h].forEach(clearPeak);
  }
  // N counts are per channel. If cold/hot appliance subsets are impossible, no peaks on this group.
  if(known(t.N,c.N,h.N)&&(t.N<Math.max(c.N,h.N)||t.N>c.N+h.N)){
@@ -78,6 +86,9 @@ function calculate(x={}){
  });
  if(!groupRows.length)warnings.push('Нет групп водопотребителей.');
  const totals={};Object.keys(types).forEach(type=>{totals[type]=combine(groupRows.map(x=>x[type]),method,`Общий ввод (${type})`,warnings)});
+ if(inconsistent(totals.total.second,totals.cold.second,totals.hot.second)||inconsistent(totals.total.hour,totals.cold.hour,totals.hot.hour)){
+ warnings.push('Общий ввод: общий максимум меньше отдельной ХВС/ГВС. Проверьте совместимость состава и режимов расчётных групп.');Object.values(totals).forEach(clearPeak);
+ }
  const irrigation=num(x.irrigation),loss=num(x.loss),external=num(x.external),d=totals.total.daily;
  if(irrigation===null)warnings.push('Не подтвержден суточный полив.');
  if(loss===null||external===null)warnings.push('Не подтверждены дополнительные безвозвратные расходы или внешние поступления стоков.');

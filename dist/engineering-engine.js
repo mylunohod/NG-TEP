@@ -50,10 +50,59 @@ if(x.transMode==='auto'){const keys=['Wall','Window','Roof','Floor','Door'];cons
 if(x.ventMode==='auto'){const flow=n(x.airFlow),rho=pos(x.airDensity);vent=x.thermalOk==='yes'&&dt!==null&&flow!==null&&rho>0?0.28*flow*rho*dt/1000:null;}
 return {t,dt,trans,vent};}
 const gasRows=[[1,1,1,.7,.75],[2,.65,.84,.56,.64],[3,.45,.73,.48,.52],[4,.35,.59,.43,.39],[5,.29,.48,.4,.375],[6,.28,.41,.392,.36],[7,.28,.36,.37,.345],[8,.265,.32,.36,.335],[9,.258,.289,.345,.32],[10,.254,.263,.34,.315],[15,.24,.242,.3,.275],[20,.235,.23,.28,.26],[30,.231,.218,.25,.235],[40,.227,.213,.23,.205],[50,.223,.21,.215,.193],[60,.22,.207,.203,.186],[70,.217,.205,.195,.18],[80,.214,.204,.192,.175],[90,.212,.203,.187,.171],[100,.21,.202,.185,.163],[400,.18,.17,.15,.135]];
-function gasDemand(x){if(x.gasMode!=='auto')return {value:txt(x.gasRef)?n(x.gas):null,k:null,method:'Внешний расчёт'};const count=int(x.gasCount),q=pos(x.gasRate),j=['4','2','4h','2h'].indexOf(x.gasType),boilers=int(x.boilerCount),br=pos(x.boilerRate);let k=null,stove=null;
-if(count===0)stove=0;else if(count>0&&j>=0&&q){const row=gasRows.slice().reverse().find(a=>a[0]<=count);if(count<=400&&row){k=row[j+1];stove=count*q*k;}}
-const boiler=boilers===0?0:boilers>0&&br?boilers*br*.85:null;
-return {value:x.gasOk==='yes'&&txt(x.gasRef)?sum([stove,boiler]):null,k,method:'Σ Ksim × qnom × n; K плиты='+ (k??'—') +'; котлы 0,85; для промежуточного числа квартир ближайшая нижняя строка (консервативно); >400 только внешний расчёт'};}
+// СП 402.1325800.2018 (изм.1, с 20.01.2023), п.4.16, прил. А.
+// The appliance relationship is explicit before applying A.4. No automatic
+// migration of a previously ambiguous combined DHW/boiler configuration.
+const gas402ref='СП 402.1325800.2018 изм. 1, п.4.16, пп.А.2–А.3, табл. А.1; п.А.4 для двухконтурных котлов';
+const gasBasis=v=>txt(v)&&! /^(?:[-–—?.\s]+|нет(?: данных| документа| сведений)?|без данных|неизвестно|не (?:указано|проверено|подтверждено|задано|установлено|определено|известно|выдано)|уточнить|unknown|n\/a|н[./-]?д\.?)$/i.test(v.trim());
+function gasDemand(x){
+ if(x.gasMode!=='auto'){const manual=x.gasMode===undefined||x.gasMode===null||x.gasMode===''||x.gasMode==='manual';return {value:manual&&gasBasis(x.gasRef)?n(x.gas):null,k:null,method:manual?'Внешний расчёт':'Неизвестный режим расчёта газа',ref:refs.gas,estimated:false};}
+ const count=int(x.gasCount),q=pos(x.gasRate),j=['4','2','4h','2h'].indexOf(x.gasType),boilers=int(x.boilerCount),br=pos(x.boilerRate),relation=x.gasRelation||'', paired=j>=2;
+ let k=null,stove=null,kBoiler=null,boiler=null,matched=null,adjacent=null;
+ const incomplete=method=>({value:null,k,kBoiler,method,ref:gas402ref,estimated:false});
+ if(x.gasOk!=='yes'||!gasBasis(x.gasRef))return incomplete('Подтвердите область СП 402 и паспортные расходы оборудования; внутренние сети жилых зданий, природный газ ≤0,005 МПа.');
+ if(!['','distinct','separate','two-circuit'].includes(relation))return incomplete('Неизвестный тип связи газовых приборов.');
+ if(count===null||boilers===null)return incomplete('Укажите число квартир / групп и котлов; отсутствие — явный 0.');
+ if(count>400)return incomplete('Таблица А.1 ограничена 400 квартирами; нужен внешний расчёт.');
+ if(count===0)stove=0;
+ else if(j>=0&&q){
+   const row=gasRows.slice().reverse().find(a=>a[0]<=count);
+   if(row){matched=row[0];k=row[j+1];stove=count*q*k;if(matched!==count)adjacent=gasRows.find(a=>a[0]>count);}
+ }
+ if(stove===null)return incomplete('Укажите тип и паспортный расход одной квартиры / группы приборов.');
+ // 4h and 2h group already contains a DHW appliance. If another boiler
+ // is entered, its identity must be resolved, even when gasOk was previously set.
+ const overlap=count>0&&paired&&boilers>0;
+ if(overlap){
+  if(!['separate','two-circuit'].includes(relation)||!gasBasis(x.gasRelationRef))
+   return incomplete('Повторно проверьте состав: ГВС и котлы указаны одновременно. Выберите отдельные отопительные приборы либо те же двухконтурные котлы и укажите основание.');
+ }else if(['separate','two-circuit'].includes(relation)){
+  return incomplete('Выбранный режим требует группы плита + ГВС и положительного числа котлов.');
+ }
+ if(boilers===0)boiler=0;
+ else if(br){
+   if(relation==='two-circuit'){
+     if(!overlap||boilers!==count||k===null)return incomplete('Для п.А.4 число одинаковых двухконтурных котлов должно совпадать с числом квартир в группе; смешанный состав требует отдельного расчёта.');
+     kBoiler=0.85-k;
+   }else kBoiler=0.85;
+   boiler=boilers*br*kBoiler;
+ }
+ if(boiler===null)return incomplete('Укажите паспортный часовой расход котла в режиме отопления.');
+ // Outside listed integer nodes, СП 402 gives no interpolation rule. A
+ // dual-circuit sum is affine in K, but Kот=0.85−K reverses the direction.
+ // Do not assume the lower count always gives the larger total.
+ const lower=matched, upper=adjacent?.[0]??null;
+ if(upper!==null){
+  const k2=adjacent[j+1], boilerK2=relation==='two-circuit'?0.85-k2:kBoiler;
+  const s2=count*q*k2, b2=boilers===0?0:boilers*br*boilerK2;
+  if(s2+b2>stove+boiler){matched=upper;k=k2;stove=s2;kBoiler=boilerK2;boiler=b2;}
+ }
+ const total=sum([stove,boiler]);
+ if(!Number.isFinite(total)||total>Number.MAX_SAFE_INTEGER)return incomplete('Расход вне допустимого числового диапазона.');
+ const estimated=upper!==null;
+ const method=(count===0?'Группа плит/ГВС: 0':count+' × '+q+' × '+k)+(boilers===0?' + котлы: 0':' + '+boilers+' × '+br+' × '+(relation==='two-circuit'?'(0,85 − '+k+')':'0,85'))+' = '+total+' м³/ч'+(relation==='two-circuit'?' · СП 402 п.А.4: тот же двухконтурный котёл, отдельно ГВС и отопление':overlap?' · отдельные отопительные приборы, без двойного учёта':'')+(estimated?' · предварительная оценка по соседним строкам табл. А.1 ('+lower+' и '+upper+' кв.); выбрана большая сумма (строка '+matched+' кв.); не нормативная интерполяция, уточнить внешний расчёт':'')+(overlap?' · основание состава: '+x.gasRelationRef.trim():'')+' · паспорта: '+x.gasRef.trim();
+ return {value:total,k,kBoiler,method,ref:gas402ref,estimated};
+}
 const mixedK={electric:{canteen:.6,restaurant:.7,shop1:.6,shop2:.8,office:.6,kindergarten:.35,hotel:.7,gas:.9},gas:{canteen:.6,restaurant:.7,shop1:.5,shop2:.8,office:.4,kindergarten:.4,hotel:.7,electric:.9}};
 // Table 7.13: for commerce dominant, use row for the respective category.
 const reverseK={canteen:[.4,.4],restaurant:[.4,.4],shop1:[.5,.4],shop2:[.5,.4],office:[.5,.4],hotel:[.8,.8],kindergarten:[.35,null]};
@@ -98,10 +147,10 @@ const dur=x.fireClass==='c0'?2:x.fireClass==='other'?3:null;
 add('fireVolume','Объём наружного ПТ без пополнения','м³',known(f)&&dur?3.6*f*dur:null,refs.fire,'V = 3,6 × q × t; не объём резервуара ЖК');
 const streams=int(x.streams),rate=pos(x.streamRate);
 add('vpv','ВПВ · по данным проекта','л/с',txt(x.vpvRef)&&streams!==null&&(streams===0||rate)?streams===0?0:streams*rate:null,refs.vpv,'Число ПК × принятый расход. Подтвердите минимум и гидравлику','Расчёт по исходным данным',x.tuVpv);
-const gd=gasDemand(x);add('gas','Газ — расчётный часовой расход','м³/ч',gd.value,refs.gas+'; СП 42-101-2003, п. 3.20, табл. 5',gd.method,x.gasMode==='auto'?'Расчёт по СП (применимость подтверждает инженер)':'Внешний расчёт',x.tuGas);
+const gd=gasDemand(x);add('gas','Газ — расчётный часовой расход','м³/ч',gd.value,gd.ref,gd.method,x.gasMode==='auto'?(gd.estimated?'Оценка по СП, не расчёт ввода':'Расчёт по СП (применимость подтверждает инженер)'):'Внешний расчёт',gd.estimated?null:x.tuGas);
 const ag={'1':[.08,10,60,30],'2':[.12,30,120,60],'3':[.24,60,120,60],'4.1':[.30,110,180,60]}[x.aupGroup];let intensity=pos(x.aupIntensity),area=pos(x.aupArea),duration=pos(x.aupTime),minAup=null;if(x.aupOk==='yes'){if(x.aupMode==='table'&&ag){intensity=ag[0];area=ag[2];duration=ag[3];minAup=Math.max(ag[1],intensity*area);}else if(x.aupMode!=='table'&&intensity&&area){minAup=intensity*area;}}add('aupMin','АУПТ — нижняя оценка расхода по интенсивности','л/с',minAup,refs.aup,x.aupMode==='table'?'max(Qмин табл.6.1, i × F); полный стандартный расчётный участок; i='+intensity+'; F='+area+'; не гидравлический расчёт':'i × F; только оценка интенсивности, не минимум табл.6.1 и не гидравлика','Контрольная нижняя оценка');add('aupVol','АУПТ — нижняя оценка запаса воды','м³',known(minAup)&&duration?minAup*duration*60/1000:null,refs.aup,'Qmin × t × 60 / 1000; без иных потребителей и пополнения','Контрольная нижняя оценка');const doorArea=pos(x.smokeDoorArea),velocity=x.smokeScenario==='vestibule'?1.3:x.smokeScenario==='safezone'?1.5:pos(x.smokeVelocity);add('pdOpening','ПД — расход через открытый проём','м³/ч',x.smokeOk==='yes'&&doorArea&&velocity?3600*doorArea*velocity:null,refs.smoke,'3600 × A × v; v='+ (velocity??'—') +' м/с; СП 7 п.7.15, только проём; утечки, давление и сценарии отдельно','Контрольная оценка');
 for(const [id,label,unit,field,ref,source] of [['aup','АУПТ — гидравлический расчёт','л/с','aup',refs.aup,'aupRef'],['smoke','ДУ — расчёт дымоудаления','м³/ч','smoke',refs.smoke,'smokeRef'],['pressure','ПД — расчёт подпора','м³/ч','pressure',refs.smoke,'smokeRef']])add(id,label,unit,txt(x[source])?n(x[field]):null,ref,'Переданное значение из профильного расчёта; отсутствие = только явный 0','Внешний расчёт',x['tu'+id[0].toUpperCase()+id.slice(1)]);
-const pairs={elec:'projectElec',mixed:'projectMixed',waterAll:'projectWater',hour:'projectHour',sewer:'projectSewer',heatAll:'projectHeat',gas:'projectGas'};for(const row of r){row.project=n(x[pairs[row.id]]);row.projectDelta=known(row.value)&&known(row.project)?row.project-row.value:null;}return r;
+const pairs={elec:'projectElec',mixed:'projectMixed',waterAll:'projectWater',hour:'projectHour',sewer:'projectSewer',heatAll:'projectHeat',gas:'projectGas'};for(const row of r){row.project=n(x[pairs[row.id]]);row.projectDelta=known(row.value)&&known(row.project)&&!(row.id==='gas'&&gd.estimated)?row.project-row.value:null;}return r;
 }
 const aggregateIds=['elec','kva','water','hot','cold','waterAll','sewer','heat','heatAll'];
 function aggregate(entries,region,limits={},city=''){if(!entries.length)return [];const result=entries.map(e=>calc(e,region,city));return result[0].filter(r=>aggregateIds.includes(r.id)).map(r=>{const value=sum(result.map(x=>x.find(y=>y.id===r.id).value)),limit=n(limits[r.id]);const project=sum(result.map(x=>x.find(y=>y.id===r.id).project));return {...r,value,project,projectDelta:known(value)&&known(project)?project-value:null,limit,delta:known(value)&&known(limit)?limit-value:null,formula:'Арифметическая сумма по зданиям (без учёта несовпадения пиков); '+r.formula,kind:'Свод; не расчёт общей сети',status:value===null?'Не все здания рассчитаны':'Свод; не расчёт общей сети'};});}
@@ -382,7 +431,7 @@ function passport(s={},config={}){
  }
  const details=mode==='tep'?entries.map((x,i)=>({name:x.name||'Ввод '+(i+1),rows:calc(x,p.region,opt.region)})):[];
  // Detailed connections can differ from TEP houses. Never merge scopes merely by name.
- const picked=details.flatMap(d=>d.rows.filter(r=>known(r.value)||known(r.limit)||known(r.project)).map(r=>({name:d.name,...r})));
+ const picked=details.flatMap((d,i)=>d.rows.filter(r=>known(r.value)||known(r.limit)||known(r.project)||r.id==='gas'&&entries[i]?.gasMode==='auto').map(r=>({name:d.name,...r})));
  const common=mode==='tep'?commonTP(entries,limits,p.region).filter(r=>known(r.value)||known(r.limit)||known(r.project)):[];
  const full=passportSystems.map(([label,ids,need])=>{const available=details.filter(d=>ids.some(k=>d.rows.some(r=>r.id===k&&known(r.value)))).length;return {label,available,entries:details.length,need,status:available?'Есть данные по '+available+' из '+details.length+' вводов; не подтверждение полноты':'Нужны исходные данные'}});
  const rows=[

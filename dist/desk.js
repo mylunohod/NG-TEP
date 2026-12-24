@@ -43,7 +43,7 @@
  let filterValue='all';
  function match(r){return filterValue==='all'||filterValue===r.status}
  function filter(z){
-  $('filters').innerHTML=[['all','Все проверки'],['fail','Отклонения'],['pending','Нет данных'],['conditional','В пределах ориентира']].map(([key,title])=>'<button aria-pressed="'+(key===filterValue)+'" data-filter="'+key+'">'+title+' · '+(key==='all'?z.rows.length:z.counts[key]||0)+'</button>').join('');
+  $('filters').innerHTML=[['all','Все проверки'],['fail','Отклонения'],['pending','Нет данных'],['conditional','Ориентир · требуется сверка']].map(([key,title])=>'<button aria-pressed="'+(key===filterValue)+'" data-filter="'+key+'">'+title+' · '+(key==='all'?z.rows.length:z.counts[key]||0)+'</button>').join('');
   $('auditEmpty').hidden=z.rows.some(match)
  }
  $('filters').onclick=e=>{if(e.target.dataset.filter){filterValue=e.target.dataset.filter;AuditUI.refresh();query('[data-filter="'+filterValue+'"]').focus()}};

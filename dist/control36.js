@@ -76,10 +76,10 @@ function landCheck(s,land){
 function amenities(m){
  const {v,c}=m;
  const rows=[['Озеленение','vegetation','green'],['Детские площадки','kids'],['Спортивные площадки','sport'],['Отдых','rest'],['Хозяйственные площадки','utility'],['Детские сады','doo'],['Школы','school']].map(([label,key,field=key])=>{
- const target=c[key],fact=v[field];return {label,target,fact,unit:['doo','school'].includes(key)?'мест':'м²',delta:known(target)&&known(fact)?round(fact-target):null}});
- const gaps=rows.filter(r=>r.delta<0),unseen=rows.filter(r=>r.delta==null);
+ const target=c[key],fact=v[field];return {label,target,fact,unit:['doo','school'].includes(key)?'мест':'м²',conditional:key==='vegetation'&&!!c.vegetationHighRise,delta:known(target)&&known(fact)?round(fact-target):null}});
+ const gaps=rows.filter(r=>r.delta<0&&!r.conditional),unseen=rows.filter(r=>r.delta==null||r.conditional);
  return {rows,gaps,unseen,state:gaps.length?'short':unseen.length||m.issues?.some(x=>x.startsWith('Нормативы ЗУ:')&&x.includes('не применяется'))?'missing':'confirmed',
- detail:gaps.map(r=>r.label+' '+r.fact+' из '+round(r.target)+' '+r.unit+' (−'+Math.abs(r.delta)+' '+r.unit+')').join('. ')+(gaps.length?'. ':'')+(unseen.length?'Без полной пары значений — '+unseen.length+'. ':'')+(unseen.length||gaps.length?'Сверить состав площадей и доступность.':'Ориентиры выполнены арифметически. Доступность проверяется в матрице.')};
+ detail:gaps.map(r=>r.label+' '+r.fact+' из '+round(r.target)+' '+r.unit+' (−'+Math.abs(r.delta)+' '+r.unit+')').join('. ')+(gaps.length?'. ':'')+ (rows.some(x=>x.conditional)?'Озеленение >17 эт.: 6 м²/чел — условный ориентир, пп.94,106 РНГП (ред. 29.10.2026); применимость подтвердить. ':'')+(unseen.length?'Без полной пары значений или подтверждённой области применения — '+unseen.length+'. ':'')+(unseen.length||gaps.length?'Сверить состав площадей и доступность.':'Ориентиры выполнены арифметически. Доступность проверяется в матрице.')};
 }
 root.Control36={parking,signature,invalidate,landCheck,amenities};
 })(globalThis);

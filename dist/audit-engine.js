@@ -8,12 +8,14 @@ const landKeys=[['building','Застройка'],['roads','Проезды, тр
 function balance(v,b={}){
 const defaults={building:v.footprint,green:v.green,kids:v.kids,sport:v.sport,rest:v.rest,utility:v.utility};
 const items=landKeys.map(([key,label])=>{
- const manual=String(b[key]??'').trim()!=='',value=num(manual?b[key]:defaults[key]);
- return {key,label,value,invalid:manual&&value===null,source:manual?'Ввод':value===null?'—':'ТЭП'};
+ const manual=String(b[key]??'').trim()!=='',entered=manual?num(b[key]):null,tep=num(defaults[key]);
+ const conflict=entered!==null&&tep!==null&&Math.abs(entered-tep)>1e-7;
+ const value=conflict?null:manual?entered:tep;
+ return {key,label,value,invalid:manual&&entered===null,conflict,entered,tep,source:conflict?'Конфликт: ввод '+entered+' м² / ТЭП '+tep+' м²':manual?'Ввод':value===null?'—':'ТЭП'};
 });
-const invalid=items.filter(x=>x.invalid).map(x=>x.label);
-const used=items.reduce((s,x)=>s+(x.value??0),0),land=num(v.land),complete=items.every(x=>x.value!==null),remaining=land===null?null:land-used;
-return {items,invalid,used,land,remaining:invalid.length?null:remaining,complete,status:land===null||land===0?'pending':used>land+1e-7?'fail':!complete?'pending':'pass'};
+const invalid=items.filter(x=>x.invalid).map(x=>x.label), conflicts=items.filter(x=>x.conflict);
+const used=items.reduce((s,x)=>s+(x.value??0),0),minimumUsed=items.reduce((s,x)=>s+(x.conflict?Math.min(x.entered,x.tep):x.value??0),0),land=num(v.land),complete=items.every(x=>x.value!==null),remaining=land===null||invalid.length||conflicts.length?null:land-used;
+return {items,invalid,conflicts,used,minimumUsed,land,remaining,complete,status:land===null||land===0?'pending':minimumUsed>land+1e-7?'fail':!complete?'pending':'pass'};
 }
 function audit(s){const o=M.options(s),a=s.audit||{}, {v,c,cs,vs}=M.aggregate(s.houses,o,s.shared||{},a), tv=R.tver(o),reg=R.profile(o),r=[],b=balance(v,a.land);
 const record=(label,need,actual,mode,ref,unit,opts={})=>{
@@ -33,7 +35,7 @@ const p72=c.parcelNorm72?.parking,p72a=c.parcelNorm72?.hasLocalPark,credit=(x,on
 record(p72?.targetTotal?'Все жилые парковки · целевой ориентир':p72a?'Все жилые парковки · сопоставлено на ЗУ':c.kind==='long'?'Постоянные парковки':'Все жилые парковки',c.total,c.project,'min',R.formula(o),'м/м',{conditional,targetOnly:!!p72?.targetTotal});
 if(p72?.targetTotal)record('Все жилые парковки · минимум без дополнительной рекомендации',p72.mandatoryTotal,c.project,'min',R.formula(o),'м/м',{conditional:true});
 if(c.kind!=='long'||tv){if(c.l!==null)record(p72a?'Длительное хранение · на ЗУ':'Длительное хранение',c.l,p72a?credit(v.long,v.longIn):v.long,'min',R.formula(o),'м/м',{conditional});record(p72?.targetGuest?'Гостевые · целевой ориентир':o.region==='cherepovets'?'Гостевые (в составе)':'Гостевые',c.g,p72a?credit(v.short,v.shortIn):v.short,'min',p72a?R.formula(o):reg.doc,'м/м',{conditional,targetOnly:!!p72?.targetGuest,notApplicable:!p72a&&o.region==='cherepovets'&&o.stage==='dpt'});if(p72?.targetGuest)record('Гостевые · региональный ориентир без дополнительной рекомендации',p72.mandatoryGuest,credit(v.short,v.shortIn),'min',reg.doc,'м/м',{conditional:true});}
-if(c.kind==='long'&&c.guestRec!==null)record('Гостевые — рекомендация',c.guestRec,v.short,'min',reg.doc,'м/м',{conditional:true});
+if(c.kind==='long'&&c.guestRec!==null)record('Гостевые — рекомендация',c.guestRec,v.short,'min',reg.doc,'м/м',{conditional:true,targetOnly:true});
 if(tv){record('Длительные на ЗУ',c.insideL,v.longIn,'min','РНГП п. 44','м/м',{conditional});record('Гостевые на ЗУ',c.insideG,v.shortIn,'min','РНГП п. 44','м/м',{conditional});}
 if(o.region==='saratov'&&o.stage==='pd'&&o.sarMode!=='dpt'){
  const rate={standard:.85,business:1.4,businessHigh:1.4,municipal:.7,special:.5}[o.housingClass||'standard'];
@@ -151,14 +153,14 @@ const pzzRef=a.pzzRef||'ГрК РФ ст. 38, 57.3; конкретный ГПЗ�
 for(const [key,label,val,unit] of [['kpdMax','КПЗ по ГПЗУ / ПЗЗ',c.kpd,''],['kzMax','Макс. процент застройки',c.kz===null?null:c.kz*100,'%'],['densityMax','Плотность населения · расчётная',c.density,'чел./га'],['heightMax','Высота максимальная',num(a.height),'м'],['floorsMax','Макс. этажность',num(a.floors),'эт.'] ])record(label,canSite?a[key]:null,val,'max',pzzRef,unit,{conditional:!a.pzzRef||!canSite});
 if(canSite&&num(a.densityMax)!=null&&v.population!=null&&v.land>0)record('Плотность населения · по ТЭП (контрольная база)',a.densityMax,v.population*10000/v.land,'max',pzzRef,'чел./га',{conditional:true});
 for(const [key,label] of [['green','Озеленение'],['kids','Детские площадки'],['sport','Спортплощадки'],['rest','Отдых взрослых'],['utility','Хозяйственные площадки']]){
-let custom=num(a[key+'Min']), auto=c[key==='green'?'vegetation':key]; 
+let custom=num(a[key+'Min']), auto=c[key==='green'?'vegetation':key],highGreen=key==='green'&&tv&&c.vegetationHighRise&&auto!=null; 
 if(!tv&&!['cherepovets','samara','yaroslavl'].includes(o.region))auto=null;
-record(label,auto??custom,v[key],'min',auto==null?(custom!==null?(a.landRef||'Введённый минимум без ссылки'):'Укажите минимум и документ для выбранной территории и контура'):tv?'РНГП ред. 29.10.2026 пп. 102,106,207; зачёты и условия проверить':o.region==='samara'?'РНГП табл. 24, п. 3; минимум на одну площадку, число площадок проверить':o.region==='yaroslavl'?'МНГП №169, п. 4.9.1 табл. 20 п. 1; площадь квартир, двор; исключения только с подтверждением':'МНГП Череповца табл. 1.5.5.2','м²',{conditional:custom!==null?!a.landRef:tv||o.popMode==='estimate'});
+record(highGreen?'Озеленение · условный ориентир (>17 эт.)':label,auto??custom,v[key],'min',highGreen?'РНГП №455-пп, ред. 29.10.2026, п.94 (9–17 эт.), п.106 (6 м²/чел для поименованных видов, >17 эт. не названо); применимость и зачёты проверить':auto==null?(custom!==null?(a.landRef||'Введённый минимум без ссылки'):'Укажите минимум и документ для выбранной территории и контура'):tv?'РНГП ред. 29.10.2026 пп. 102,106,207; зачёты и условия проверить':o.region==='samara'?'РНГП табл. 24, п. 3; минимум на одну площадку, число площадок проверить':o.region==='yaroslavl'?'МНГП №169, п. 4.9.1 табл. 20 п. 1; площадь квартир, двор; исключения только с подтверждением':'МНГП Череповца табл. 1.5.5.2','м²',{conditional:custom!==null?!a.landRef:tv||o.popMode==='estimate',targetOnly:!!highGreen});
 if(auto!=null&&custom!==null)record(label+' — дополнительное требование',custom,v[key],'min',a.landRef||'Введённый минимум без ссылки','м²');
 }
 for(const [key,label,unit] of [['dogs','Площадка выгула собак','м²'],['bike','Велопарковки','мест'],['tko','Контейнерная площадка ТКО','м²']])record(label,a[key+'Min'],a[key+'Actual'],'min',a[key+'Ref']||'Требуется применимая местная норма',unit,{conditional:!a[key+'Ref']});
 record('Остановка общественного транспорта (маршрут доступа)',a.stopMax,a.stopActual,'max',a.stopRef||'Требуется применимое нормативное расстояние','м',{conditional:!a.stopRef});
-record('Баланс территории (сумма непересекающихся зон)',b.land>0?b.land:null,b.complete||b.status==='fail'?b.used:null,'max','Сумма площадей ≤ S территории; не нормативное заключение','м²',{arithmetic:true});
+record(b.conflicts.length?'Баланс территории — конфликт источников'+(b.status==='fail'?' (нижняя граница суммы)':''):'Баланс территории (сумма непересекающихся зон)',b.land>0?b.land:null,b.status==='fail'?b.minimumUsed:b.complete?b.used:null,'max','Сумма непересекающихся площадей ≤ S территории; наложения проверяются отдельно; не нормативное заключение'+(b.conflicts.length?'; '+b.conflicts.map(x=>x.label+': '+x.source).join('; '):''),'м²',{arithmetic:true,action:b.conflicts.length?'Согласовать ТЭП и ручной баланс; не подменять одно другим':undefined});
 for(const g of a.geometry||[])record(g.label,g.need,g.actual,g.mode,g.ref||'Требуется пункт нормы',g.unit||'м',{conditional:!g.ref});
 if(o.scope==='separate'){
 

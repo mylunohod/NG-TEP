@@ -11,7 +11,7 @@ const counts=new Set(['apartments','population','long','short','longIn','shortIn
 const fieldValue=(k,x)=>{const a=n(x);return known(a)&&(!counts.has(k)||Number.isSafeInteger(a))?a:null};
 const fields=['area','apartments','sales','commercial','gfa','footprint','land','population','long','short','longIn','shortIn','publicNeed','publicActual','publicIn','ev','green','kids','sport','rest','utility','doo','school','historicNeed','historicActual','unclassified','ageDoo','ageSchool','ageSenior','electric'];
 function normalize(h){
- const v={name:h.name||'Дом'};
+ const v={name:h.name||'Дом'};const fl=n(h.floors);if(Number.isSafeInteger(fl)&&fl>0)v.floors=fl;
  for(const k of fields){v[k]=fieldValue(k,h[k])}
  if(h.method==='mix'){
  const rows=h.mix||[];v.apartments=rows.length>0&&rows.every(r=>known(n(r.count))&&Number.isSafeInteger(n(r.count)))?rows.reduce((s,r)=>s+n(r.count),0):null;
@@ -42,7 +42,7 @@ function calcTver(v,opt){
  return {valid,base,pop,l,g,total,project,diff:balance(project,total),dl:balance(v.long,l),dg:balance(v.short,g),insideL,insideG,diL:balance(v.longIn,insideL),diG:balance(v.shortIn,insideG),ev,dev:balance(v.ev,ev),
  publicNeed:v.publicNeed,publicDiff:balance(v.publicActual,v.publicNeed),publicInNeed:known(v.publicNeed)?ceil(v.publicNeed*.5):null,
  doo:known(pop)?ceil(pop*(opt.place==='rural'?.04:.06)):null,school:known(pop)?ceil(pop*(opt.place==='rural'?.08:.1)):null,
- vegetation,green40,kids:known(pop)?pop*dr:null,sport:known(pop)?pop*sr:null,rest:known(pop)?pop*rr:null,utility:known(pop)?pop*.03:null,
+ vegetation,vegetationHighRise:R.tver(opt)&&Number.isSafeInteger(v.floors)&&v.floors>17,green40,kids:known(pop)?pop*dr:null,sport:known(pop)?pop*sr:null,rest:known(pop)?pop*rr:null,utility:known(pop)?pop*.03:null,
  greenWeighted:known(v.green)&&[v.kids,v.sport,v.rest].every(known)?v.green+.7*(v.kids+v.sport+v.rest):null,
  kpd:known(v.gfa)&&v.land>0?v.gfa/v.land:null,kz:known(v.footprint)&&v.land>0?v.footprint/v.land:null,
  density:known(pop)&&v.land>0?pop/(v.land/10000):null,salesHa:known(v.sales)&&v.land>0?v.sales/(v.land/10000):null,avg:valid&&Q>0?A/Q:null,
@@ -72,7 +72,7 @@ function aggregate(houses,opt,shared={},audit={}){
  const vs=houses.map(normalize);if(opt.scope==='shared')vs.forEach(x=>x.land=null);const cs=vs.map(x=>calc(x,opt)),v={name:'Итого ЖК'};
  for(const k of fields)v[k]=sum(vs,k);
  if(opt.scope==='shared'){v.land=fieldValue('land',shared.land);for(const k of ['long','short','longIn','shortIn','publicNeed','publicActual','publicIn','ev','green','kids','sport','rest','utility','doo','school','unclassified','historicNeed','historicActual','ageDoo','ageSchool','ageSenior','electric']){let x=fieldValue(k,shared[k]);if(n(shared[k])!==null)v[k]=x;}}
- const c=calc(v,opt);
+ const c=calc(v,opt);if(R.tver(opt)){const fl=n(audit.floors);c.vegetationHighRise=cs.some(x=>x.vegetationHighRise)||Number.isSafeInteger(fl)&&fl>17;}
  if(!cs.every(x=>x.valid)){for(const key of ['pop','l','g','total','insideL','insideG','ev','doo','school','vegetation','kids','sport','rest','utility','diff','dl','dg','diL','diG','dev','density','avg','guestRec','insideTotal','insideDiff'])c[key]=null;c.valid=false;if(c.parcelNorm72){for(const k of Object.keys(c.parcelNorm72.raw)){c.parcelNorm72.raw[k]=null;c.parcelNorm72.local[k]=null}c.parcelNorm72.pop=null;}}
  if(opt.scope==='separate'){
  for(const k of ['pop','l','g','total','insideL','insideG','ev','doo','school','vegetation','green40','kids','sport','rest','utility','publicInNeed','guestRec','insideTotal'])c[k]=sum(cs,k);c.insideDiff=known(c.insideTotal)&&known(c.insideProject)?c.insideProject-c.insideTotal:null;

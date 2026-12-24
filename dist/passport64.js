@@ -63,7 +63,7 @@ function amenityRows(s,z,{detailed=false}={}){
   rows.push({label:'Фиксированная вместимость на ЗУ',need:null,actual:null,unit:'м/м',on:z.quick55.lock71.parking,off:null,physical:null,credit:false,status:'Условие подбора, не фактическая парковка'});
  for(const [label,k] of [['Озеленение','greenArea'],['Детские площадки','kids'],['Спортивные площадки','sport'],...(detailed?[['Отдых','rest'],['Хозяйственные площадки','utility']]:[]),['Детские сады','doo'],['Школы','school']]){
   const r=z.amen?.rows?.find(x=>x.label===label)||{},u=['doo','school'].includes(k)?'мест':'м²';
-  add(label,concept?q[k]:r.target,r.fact,u,concept?'Условная потребность':arithmetic(r.target,r.fact,u));
+  add(label,concept?q[k]:r.target,r.fact,u,concept?'Условная потребность':r.conditional?'Условный ориентир (>17 эт.) · пп.94, 106; применимость уточнить':arithmetic(r.target,r.fact,u));
  }
  return rows;
 }

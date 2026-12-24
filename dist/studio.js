@@ -295,7 +295,8 @@ function cadPage29(){
    edit({...blank,cad:doc.cad||'',land:doc.land??state.shared.land,excluded:doc.union==='yes'?doc.excluded:'',zone:doc.zone,vri:doc.vri||'unknown',height:doc.maxHeight,floors:doc.maxFloors,kz:doc.maxKz,kpd:doc.maxKpd,minArea:doc.minArea,maxArea:doc.maxArea,source:[doc.egrn,doc.gpzu,doc.pzz].filter(Boolean).join(' / '),detail:doc.zones});$('err29').textContent='Сверьте режимы, номер и дату перед сохранением.';
   });
  }
- el('find29').onclick=()=>safe(()=>{save(ids());if(!items.some(r=>r.region===region()&&r.cad===ids()[0])){edit({...blank,cad:ids()[0]});$('ed29').open=true}});
+ window.CadHistory?.mount($('cq29'),$('cq29').parentElement.parentElement);
+ el('find29').onclick=()=>safe(()=>{const numbers=ids();save(numbers);window.CadHistory?.record(...numbers);if(!items.some(r=>r.region===region()&&r.cad===ids()[0])){edit({...blank,cad:ids()[0]});$('ed29').open=true}});
  el('open29').onclick=()=>safe(()=>{const cad=ids()[0];edit(items.find(x=>x.region===region()&&x.cad===cad)||{...blank,cad});$('ed29').open=true;$('ed29').scrollIntoView()});
  function reset(){show();$('out29').innerHTML='';message('Выполните поиск по новым параметрам. До него в книге остаётся последний сохранённый результат.')}
  $('cr29').onchange=()=>{reset();edit(blank);$('ed29').open=false};$('cq29').oninput=reset;

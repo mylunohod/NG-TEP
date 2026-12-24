@@ -2,7 +2,7 @@ name: GHCR release and rollback
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'qa/**']
   workflow_dispatch:
     inputs:
       rollback_sha:
@@ -24,7 +24,7 @@ permissions:
 jobs:
   backend:
     name: Python backend and release-flow tests
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/qa/'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -46,7 +46,7 @@ jobs:
 
   source_node:
     name: JavaScript syntax and Node calculations
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/qa/'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -63,7 +63,7 @@ jobs:
 
   browser:
     name: Chromium PDF and visual QA (${{ matrix.shard }}/3)
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/qa/'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -105,7 +105,7 @@ jobs:
 
   security:
     name: Isolated container security gate
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/qa/'))
     # Reuse the standalone scanner at the exact same commit as the caller.
     # Never inherit secrets or grant package write permission to this job.
     permissions:

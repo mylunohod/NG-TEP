@@ -123,7 +123,9 @@ function attach({stateRef,region,query,show,clear,refresh,getMap=()=>null,armMap
    const q=query(),rr=region(),cn=isDemo?P.demo:P.id(q),snapshot=JSON.stringify(stateRef);
    if(!confirm('Передать номер '+cn+' в Земеля.API? '+(isDemo?'Публичный демонстрационный запрос.':'Возможен расход платной квоты.')))return;
    requestPending=true;reset();const token=serial;connection(session);inform('Получаем сведения по '+cn+'…');
-   const res=await fetch('/api/parcel',{method:'POST',headers:{'X-TEP-Session':session.session,'Content-Type':'application/json'},body:JSON.stringify({cad:cn,demo:isDemo,...(session.transport==='web74'?{consent:true}:{})}),redirect:'error',signal:AbortSignal.timeout(160000)});
+   const pending=fetch('/api/parcel',{method:'POST',headers:{'X-TEP-Session':session.session,'Content-Type':'application/json'},body:JSON.stringify({cad:cn,demo:isDemo,...(session.transport==='web74'?{consent:true}:{})}),redirect:'error',signal:AbortSignal.timeout(160000)});
+   if(!isDemo)root.CadHistory?.record(cn);
+   const res=await pending;
    const raw=await res.json();
    if(!valid()||serial!==token)return;
    if(!res.ok)throw Error(raw.error||'Ошибка сервиса '+res.status);

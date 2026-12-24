@@ -78,6 +78,9 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("АЛЬФА".encode(), raw)
         self.assertIn(b"server-backup.html", raw)
+        scope = self.s.config.history_profile
+        self.assertIn(f'name="ng-history-profile" content="{scope}"'.encode(), raw)
+        self.assertNotEqual(scope, server.Config("other", "synthetic_test_password_123", ORIGIN, KEY, self.temp.name).history_profile)
         self.assertNotIn(KEY.encode(), raw)
         self.assertEqual(self.req("GET", "/server-backup.html")[0], 200)
         for path in ("/.env", "/../server.py", "/%2e%2e/server.py", "/data/", "/vendor/", "/api/backups/../../server.py"):

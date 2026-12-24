@@ -4,7 +4,9 @@ from __future__ import annotations
 import base64
 import binascii
 import datetime as dt
+import hashlib
 import hmac
+import io
 import json
 import math
 import os
@@ -62,6 +64,7 @@ class Config:
             raise ValueError("NGTEP_PUBLIC_ORIGIN must be the exact HTTPS origin, without path or trailing slash") from None
         if not isinstance(api_token, str) or (api_token and (len(api_token) < 4 or api_token == "demo" or not ASCII.fullmatch(api_token))):
             raise ValueError("ZEMELYA_API_TOKEN: leave blank or use a valid personal token")
+        self.history_profile = hashlib.sha256(user.encode("ascii")).hexdigest()
         self.credential = (user + ":" + password).encode("ascii")
         self.origin = origin
         self.api_token = api_token
@@ -375,6 +378,21 @@ class Handler(SimpleHTTPRequestHandler):
         if len(raw) != size:
             raise ValueError("Incomplete body")
         return raw
+
+    def send_head(self):
+        # Scope browser-only history to this deployment's Basic Auth user.
+        # Never embed the password, credentials, session or any history here.
+        target = Path(self.translate_path(self.path)).resolve()
+        if target in (ROOT, ROOT / "index.html"):
+            scope = self.server.config.history_profile
+            meta = f'<meta name="ng-history-profile" content="{scope}">'
+            raw = (ROOT / "index.html").read_bytes().replace(b"<head>", b"<head>" + meta.encode("ascii"), 1)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            return io.BytesIO(raw)
+        return super().send_head()
 
     def static_allowed(self):
         # Only the immutable frontend root, no directory browsing or traversal.

@@ -98,7 +98,13 @@ function open({app,paper,table,reg}){
  g('Hits').querySelectorAll('button').forEach(t=>t.onclick=()=>{const v=db().find(d=>d.region===rr&&d.cad===qs[+t.dataset.hit]);if(v){show(v);g('Query').value=qs.join('; ')}else search()});
  msg('В проекте найдено '+hits.length+' из '+qs.length+'. Для остальных загрузите границы или выполните запрос API.',hits.length!==qs.length);
  }
- listen('Find',search);g('Query').onkeydown=ev=>{if(ev.key==='Enter')guard(search)};
+ root.CadHistory?.mount(g('Query'),g('Query').closest('.msearch'));
+ function findByNumber(){
+  const numbers=Cad29.list(query(),region());
+  search();
+  root.CadHistory?.record(...numbers);
+ }
+ listen('Find',findByNumber);g('Query').onkeydown=ev=>{if(ev.key==='Enter')guard(findByNumber)};
  function accept(newItems){
  G.checkDB(newItems);for(const d of newItems){Geo60.validateMapData(d);G.analyze(d)}
  if(!commit(newItems,true))return false;g('Hits').innerHTML='';show(newItems[0]);g('Settings').open=false;

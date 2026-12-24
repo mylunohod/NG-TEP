@@ -89,8 +89,17 @@ function build(project,input={},opts={}){
  const b=bound(free),scanBox={x:b.minX,y:b.minY,r:b.maxX,t:b.maxY};let operations=0;
  const fits=(p,used)=>{need(++operations<=120000,'Слишком сложная квартальная компоновка. Увеличьте шаг поиска.');return p.w>eps&&p.h>eps&&!used.some(x=>L().overlap(p,x)>eps)&&B().area(C().difference(poly(p),free))<=Math.max(eps,area(p)*1e-10)};
  const candidates=[],seen=new Set;
- for(const [rotation,opp,mode] of [[0,false,'center'],[1,false,'center'],[0,true,'forward'],[1,true,'reverse']]){
+ for(const [rotation,opp,mode,mirrorLane] of [[0,false,'center'],[1,false,'center'],[0,true,'forward'],[1,true,'reverse'],[0,false,'center',true],[1,false,'center',true],[0,true,'reverse',true],[1,true,'forward',true]]){
+  if(mirrorLane&&candidates.length>=3)break;
   const pattern=shape(o,kind,rotation,opp);let tries=0;
+  // Also try the access lane on the opposite edge. Reflect everything
+  // together before checking the free polygon and rebuilding approaches.
+  if(mirrorLane){
+   const mirror=r=>rotation?{...r,x:pattern.w-r.x-r.w}:{...r,y:pattern.h-r.y-r.h};
+   pattern.boxes=pattern.boxes.map(mirror);
+   pattern.road=mirror(pattern.road);
+   pattern.yard=mirror(pattern.yard);
+  }
   for(const anchor of L().scan(scanBox,pattern.w,pattern.h,o.step,mode)){
    if(tries>=3)break;
    const boxes=pattern.boxes.map(r=>shift(r,anchor.x,anchor.y)),yard=shift(pattern.yard,anchor.x,anchor.y),road=shift(pattern.road,anchor.x,anchor.y),used=[];

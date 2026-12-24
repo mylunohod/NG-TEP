@@ -1,4 +1,4 @@
-/* 0.81.1 optional presentation view. Engineering styles remain isolated. */
+/* 0.82 optional presentation view. Engineering styles remain isolated. */
 [data-p820-host][hidden],.p820 [hidden],.c796[data-presentation-open=true] .c796panel,.c796[data-presentation-open=true] .c796layerpanel,.c796[data-presentation-open=true] .c796selection,.c796[data-presentation-open=true] .c796viewfoot,.c796[data-presentation-open=true] .c796tools,.c796[data-presentation-open=true] .c796variants,.c796[data-presentation-open=true] .c796result{display:none!important}
 .c796[data-presentation-open=true] .c796workspace{grid-template-columns:minmax(0,1fr)}
 .p820{--p820-ink:#26383d;--p820-border:#dfe3dd;background:#fff;border:1px solid var(--p820-border);border-radius:12px;padding:12px;color:var(--p820-ink);box-sizing:border-box;min-width:0;max-width:100%;display:grid;gap:12px;line-height:1.45}
@@ -79,3 +79,8 @@
 .p820-layerchecks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;font-size:12px}
 .p820-layerchecks label{display:flex;align-items:center;gap:4px;min-width:0}
 .p820-layerchecks input[type=checkbox]{width:auto;margin:0;flex-shrink:0}
+
+.p820.p820-compact .p820-metrics,.p820.p820-compact .p820-controls{display:none}
+.p820.p820-compact .p820-content{grid-template-columns:minmax(0,1fr)}
+.p820.p820-compact:not(:fullscreen) .p820-stage{height:clamp(320px,70vh,920px)}
+.p820 .p820-actions button{overflow-wrap:anywhere;white-space:normal}

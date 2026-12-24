@@ -1,4 +1,4 @@
-"""Presentation 0.81.1 uses only synthetic data and bundled Three.js; fallback and import gate."""
+"""Presentation 0.82 uses only synthetic data and bundled Three.js; fallback and import gate."""
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -25,7 +25,7 @@ try:
     def action(k):return p.locator(f'[data-p820-action="{k}"]')
     def c796(k):return p.locator(f'[data-c796-action="{k}"]')
     c796('presentation').click();p.locator('.p820').wait_for()
-    assert '0.81.1' in p.locator('.p820-eyebrow').inner_text() and 'Ранняя альфа' in p.locator('.p820-header').inner_text()
+    assert '0.82' in p.locator('.p820-eyebrow').inner_text() and 'Ранняя альфа' in p.locator('.p820-header').inner_text()
     assert p.locator('[data-p820-variant]').count()==3
     assert '2800' in p.locator('[data-p820-metric=gfa] b').inner_text().replace('\u00a0','').replace('\u202f','').replace(' ','')
     assert 'условные деревья' in p.locator('[data-p820-source]').inner_text()
@@ -77,6 +77,6 @@ try:
     f.locator('[data-p820-action=close]').click();assert f.evaluate('JSON.stringify(state)')==core2
     assert not external,external
     assert not errors,errors
-    b.close();print(f'PASS 0.81.1 presentation, genuine TEP, selection/variants, fullscreen, mobile, import privacy, fallback, no requests (WebGL available={capability})')
+    b.close();print(f'PASS 0.82 presentation, genuine TEP, selection/variants, fullscreen, mobile, import privacy, fallback, no requests (WebGL available={capability})')
 finally:
  server.shutdown();server.server_close()

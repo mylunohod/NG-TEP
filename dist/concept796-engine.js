@@ -24,6 +24,26 @@ function budgetStatus(project,demo=false){
   return {reason:'',basis:{buildBasis:'realizable',realizableRate:a.realizableRate,realizableSource:a.realizableSource,coverage:copy(a.coverage)}};
  }catch(_){return {reason:'Не удалось проверить исходные ставки. Откройте «Экономические исходные».',basis:null}}
 }
+function scenarioTarget(d){
+ const r=d?.selected;
+ if(!r||r.error||d.contextError||d.areaError||!(r.q>0)||!number(r.footprint)||r.footprint<=0||!number(r.gfa)||r.gfa<=0||!Number.isSafeInteger(r.fl)||r.fl<1)return null;
+ return {footprint:r.footprint,gfa:r.gfa,floors:r.fl};
+}
+// Set the editable length only. The ordinary build still checks the mask,
+// applicable floor row, locks, clearances and all placed objects.
+function sizeFromScenario(project,input,quarter=false){
+ const target=scenarioTarget(P().study(project||{}));
+ need(target,'Нужен выбранный ТЭП с пятном, надземной площадью и этажностью.');
+ const metres=v=>/^\d+(?:[.,]\d+)?$/.test(String(v).trim())?Number(String(v).replace(',','.')):NaN;
+ const w=metres(input.width),n=metres(input.count),wing=metres(input.wing);
+ need(w>=3&&w<=200&&Number.isInteger(n)&&n>=1&&n<=50,'Укажите ширину корпуса и целое число корпусов.');
+ const court=!quarter&&input.template==='courtyard';
+ if(court)need(wing>=3&&wing<=80&&w>2*wing+1,'Проверьте ширину крыла и корпуса.');
+ const area=target.footprint/n;
+ const depth=Math.floor((court?wing+(area-w*wing)/(2*wing):area/w)*1e7)/1e7;
+ need(depth>=3&&depth<=200&&(!court||depth>2*wing+1),'Пятно не делится на допустимые корпуса при этих размерах. Измените ширину или количество.');
+ return {target,input:{...copy(input),depth,floors:target.floors,...(quarter?{floorsLow:target.floors,floorsHigh:target.floors}:{}),confirmed:false}};
+}
 function takeGoals(project,input={}){
  const d=P().study(project||{}),r=d.selected;
  if(!r||r.error||d.contextError||d.areaError||!number(r.q)||r.q<=0)return {available:false,input:copy(input),reason:d.contextError||d.areaError||d.z?.error||'Нет доступного выбранного сценария ТЭП.'};
@@ -154,7 +174,7 @@ function build(project,input={},options={}){
  need(Array.isArray(result?.variants),'Не получен расчёт компоновки.');
  // Geometry is immutable. Use the actual set of cells used by Layout77.
  const free=context.geometry.cells.length?C().union(...context.geometry.cells.map(r=>[r])):[],budget=budgetStatus(current,demo);
- return finalize({kind:planTag,context,result,input:normalized,demo,conditional,stamp:demo?'Учебная схема, вне проекта':realStamp(current),free,createdAt:new Date().toISOString(),manualEdits:[],searchNote,budgetBasis:budget.basis,budgetReason:budget.reason});
+ return finalize({kind:planTag,target:scenarioTarget(d),context,result,input:normalized,demo,conditional,stamp:demo?'Учебная схема, вне проекта':realStamp(current),free,createdAt:new Date().toISOString(),manualEdits:[],searchNote,budgetBasis:budget.basis,budgetReason:budget.reason});
 }
 function assertPlan(plan){need(plan&&created.has(plan)&&plan.kind===planTag,'Эскиз не сформирован в текущей сессии. Выполните новое построение.')}
 function valid(plan,project){try{assertPlan(plan);if(plan.demo)return true;const d=P().study(project||{});if(d.contextError||d.areaError||!(d.land>0))return false;
@@ -248,5 +268,5 @@ function shareScene(s){
   targets:copy(s.targets),placed:copy(s.placed),deficits:copy(s.deficits),floors:s.floors,height:s.height,index:s.index,variantCount:s.variantCount,demo:s.demo,conditional:!!s.conditional,source:''};
 }
 function exportShare(plan){assertPlan(plan);return {kind:'ng-tep-concept-discussion',version:version(),status:'Предварительный эскиз для обсуждения без бюджета и внутренних исходных. НЕ утверждённые ТЭП, НЕ согласованный генплан. Контуры относительные.',demo:plan.demo,conditional:!!plan.conditional,scenes:plan.result.variants.map((_,i)=>shareScene(scene(plan,i)))}}
-return Object.freeze({build,scene,editBuilding,valid,exportDraft,exportShare,shareScene,takeGoals,diagnostics,budgetStatus,defaultInput,demoInput,templates:L().templates});
+return Object.freeze({build,scene,editBuilding,valid,exportDraft,exportShare,shareScene,takeGoals,sizeFromScenario,diagnostics,budgetStatus,defaultInput,demoInput,templates:L().templates});
 });

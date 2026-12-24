@@ -55,6 +55,13 @@ def main():
             assert p.locator('[data-r82-key]').count()==2
             p.locator('[data-r82-action=check]').click();p.get_by_text('Серверные записи обработаны.',exact=False).wait_for()
             p.locator('[data-r82-key]').filter(has_text=RECORD['title']).click()
+            p.locator('[data-r82-action=pick]').click()
+            with p.expect_download() as selected:
+                p.locator('[data-r82-action=exportPicked]').click()
+            subset=json.loads(Path(selected.value.path()).read_text())
+            assert len(subset['records'])==len(subset['history'])==1
+            assert subset['records'][0]['title']==RECORD['title']
+            assert p.evaluate('JSON.stringify(state)')==original
             p.locator('[data-r82-confirm]').check()
             # Existing current project replacement must remain a separate confirmation.
             p.evaluate("state.opt.name='Предыдущий проект'")

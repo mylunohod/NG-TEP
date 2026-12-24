@@ -1,4 +1,4 @@
-/* 0.81.1 presentation scene: procedural styling of the existing trusted scene only.
+/* 0.82 presentation scene: procedural styling of the existing trusted scene only.
  * No external geometry, images, map requests or changes to engineering calculations. */
 (function(root){'use strict';
 const finite=x=>typeof x==='number'&&Number.isFinite(x),validRing=r=>Array.isArray(r)&&r.length>=3&&r.every(p=>Array.isArray(p)&&finite(p[0])&&finite(p[1]));
@@ -59,6 +59,13 @@ function create(T,canvas){
         const shade=new T.Color(body).multiplyScalar(factor);quad(bandAt(u0,.041),bandAt(u1,.041),z+floorH*v0,z+floorH*v1,shade);}}
        if(row.pattern==='blank')continue;
        const n=Math.max(1,Math.min(columns,Math.round(columns*span/len)));
+       // Visual bays only, aligned between windows and within finish bands.
+       const bays=Math.min(Math.floor(span/12),Math.floor(n/3));
+       for(let bay=1;bay<bays;bay++){
+        const axis=l+Math.round(bay*n/bays)*span/n;
+        quad(at(axis-.16,.052),at(axis+.16,.052),z,z+floorH,o.accent);
+        quad(at(axis-.04,.055),at(axis+.04,.055),z,z+floorH,glass);
+       }
        for(let k=0;k<n;k++){const mid=l+(k+.5)*span/n,half=Math.min(.95,span/n*.27),low=j===0?.19:.25,high=j===0?.81:.78;
         const A=at(mid-half,.06),B=at(mid+half,.06);
         quad(A,B,z+floorH*low,z+floorH*high,glass);

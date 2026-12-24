@@ -58,6 +58,17 @@ try:
         assert p.locator('svg .c796buildingLabel').count()>0
         btn('iso').click();assert p.locator('svg .c796buildingLabel').count()>0
         assert p.evaluate('JSON.stringify(state)')==original
+        # Same imported parcel through the conditional scene and report sheets.
+        btn('presentation').click()
+        assert '0.82' in p.locator('.p820-eyebrow').inner_text()
+        p.locator('[data-p820-action=close]').click()
+        assert p.evaluate("""()=>{
+            const a=Site82.assess(state),sheets=Object.values(Studio.sheets()).flat()
+            const contains=(section,row)=>sheets.some(r=>Array.isArray(r)&&r[0]===section&&JSON.stringify(r.slice(1))===JSON.stringify(row))
+            return a.nets.length===8 && a.nets.every(r=>contains('Инженерные нагрузки участка',r))
+                && a.rows.some(r=>r[0]==='Бюджет') && a.rows.every(r=>contains('Предварительный паспорт участка',r))
+        }""")
+        assert p.evaluate('JSON.stringify(state)')==original
         with p.expect_download() as e:btn('share').click()
         data=Path(e.value.path()).read_text()
         assert 'Учебная карта альфа' not in data and 'Учебная зона бета' not in data
@@ -75,6 +86,6 @@ try:
         assert p.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth+3')
         canvas.screenshot(path=str(OUT/'concept797-pending.png'),animations='disabled')
         assert not errors,errors
-        b.close();print('PASS 0.81.1 concept: exact floors, independent visible blockers, historical GPZU preview and conditional build, explicit proof, share/internal download, no mutation, five viewport widths')
+        b.close();print('PASS 0.82 concept: exact floors, independent visible blockers, historical GPZU preview and conditional build, explicit proof, share/internal download, no mutation, five viewport widths')
 finally:
     server.shutdown();server.server_close()

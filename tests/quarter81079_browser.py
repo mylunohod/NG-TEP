@@ -1,4 +1,4 @@
-"""Browser UI check for validated 0.81.1 edits plus local Three.js/fallback (synthetic only)."""
+"""Browser UI check for validated 0.82 edits plus local Three.js/fallback (synthetic only)."""
 import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -88,6 +88,6 @@ try:
     btn('top').click();assert floors(export())==5;assert p.evaluate('JSON.stringify(state)')==core
     assert not external,external
     assert not errors,errors
-    b.close();print(f'PASS 0.81.1 real quarter edit/reject/history/drag/export, local Three.js and Canvas fallback (WebGL available={capable}), project unchanged, no external requests')
+    b.close();print(f'PASS 0.82 real quarter edit/reject/history/drag/export, local Three.js and Canvas fallback (WebGL available={capable}), project unchanged, no external requests')
 finally:
  server.shutdown();server.server_close()

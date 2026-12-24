@@ -84,10 +84,37 @@ function fallbackSvg(fc){
  const body=[...fc.features].sort((a,b)=>(order[a.properties.kind]??5)-(order[b.properties.kind]??5)).map(draw).join('');
  return '<svg viewBox="0 0 '+w.toFixed(2)+' '+h.toFixed(2)+'" role="img" aria-label="Резервный двухмерный план: без фоновой карты" preserveAspectRatio="xMidYMid meet"><rect width="100%" height="100%" fill="#eeefeb"/>'+body+'</svg>';
 }
+// Local metric contours, including holes. Keep boundary clicks ambiguous.
+function locate([x,y],polys){
+ let hit=false;
+ for(const rings of polys){
+  let inside=false;
+  for(const ring of rings)for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+   const [a,b]=ring[j],[c,d]=ring[i],dx=c-a,dy=d-b;
+   const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
+   if(Math.hypot(x-a-t*dx,y-b-t*dy)<=.01)return 'граница ±1 см';
+   if((b>y)!==(d>y)&&x<a+(y-b)*dx/dy)inside=!inside;
+  }
+  hit=hit||inside;
+ }
+ return hit?'внутри':'вне';
+}
+function identify(m,ll){
+ const point=G().projection(m.origin).in(ll),areas=G().geometry(m).areas;
+ const lines=['WGS84 (EPSG:4326), долгота и широта '+ll.map(x=>x.toFixed(7)).join(', '),
+  locate(point,m.polys)+' · ЗУ '+m.cad+' · источник контура — '+m.source];
+ m.zones.forEach((z,i)=>{
+  const where=locate(point,z.polys);
+  if(where!=='вне')lines.push(where+' · '+G().kinds[z.kind]+' · '+z.name+' · пересечение с ЗУ ≈ '+areas[i].toFixed(1)+' м²');
+ });
+ if(lines.length===2)lines.push('В загруженных зонах совпадений нет.');
+ lines.push('Предварительная проверка по геометрии. Полноту ЗОУИТ и режим СЗЗ сверить по документам. OSM — только фон и окружение.');
+ return lines.join(' / ');
+}
 function mount(host,args){
  if(!host||!args?.scene)return {destroy(){}};
  const doc=host.ownerDocument,publicDemo=!!doc.querySelector('meta[name="ng-public-demo"][content="true"]');
- let current={...args,publicDemo},base,map=null,destroyed=false,tileActive=false,tileError=false,imported=null,ro=null,loaded=false,fallingBack=false;
+ let marker=null,current={...args,publicDemo},base,map=null,destroyed=false,tileActive=false,tileError=false,imported=null,ro=null,loaded=false,fallingBack=false;
  host.innerHTML='<section class="m810" aria-label="Карта участка MapLibre"><div class="m810bar"><strong>Карта 3D · MapLibre</strong><div><button type="button" data-map810-top disabled>План</button><button type="button" data-map810-3d disabled>Объём</button><button type="button" data-map810-fit disabled>Вписать</button><button type="button" data-map810-tiles hidden>Показать подложку OSM</button></div></div><div class="m810map" data-map810-canvas></div><p data-map810-status role="status">Подготавливаем карту…</p><p class="m810hint" data-map810-note></p><details class="m810import" hidden><summary>Импорт справочного окружения (Overpass JSON)</summary><label>Файл ответа Overpass, до 3 МБ <input type="file" accept=".json,application/json" data-map810-import></label><button type="button" data-map810-clear>Очистить импорт</button><p>Файл обрабатывается локально, только известные геометрические объекты и условные высоты. Проект не меняется.</p></details><div class="m810attrib" hidden><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors · ODbL</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Сообщить об ошибке карты</a></div></section>';
  const el=host.firstElementChild,q=s=>el.querySelector(s),status=q('[data-map810-status]'),note=q('[data-map810-note]'),tileButton=q('[data-map810-tiles]'),at=q('.m810attrib'),importBox=q('.m810import');
  function say(t){if(!destroyed)status.textContent=t}
@@ -95,12 +122,13 @@ function mount(host,args){
 
  function cleanTiles(){if(!map)return;try{if(map.getLayer('osm810-raster'))map.removeLayer('osm810-raster');if(map.getSource('osm810-raster'))map.removeSource('osm810-raster');}catch(_){}tileActive=false;tileError=false;tileButton.textContent='Показать подложку OSM';}
  function fit(pitch=map?.getPitch()||0){if(!map||!base)return;const b=base.parcelBounds;try{map.fitBounds(b,{padding:50,maxZoom:18.8,duration:0,pitch});}catch(_){}}
- function applyFeatures(){base=features({...current,osm:imported});map?.getSource('site')?.setData(base.fc);at.hidden=!(tileActive||imported||current.world&&base.ref.georeferenced);}
+ function applyFeatures(){marker?.remove();marker=null;say("Данные обновлены. Выберите точку заново.");base=features({...current,osm:imported});map?.getSource('site')?.setData(base.fc);at.hidden=!(tileActive||imported||current.world&&base.ref.georeferenced);}
  function toggleTiles(){
   if(!map||!loaded||destroyed||publicDemo||!base.ref.georeferenced)return;
   // Re-evaluate the authoritative current plan before any network request.
   try{const check=geoFrame(current.scene,current.plan,current.projectState,publicDemo);need(check.georeferenced&&JSON.stringify(check.frame)===JSON.stringify(base.ref.frame),'Геопривязка более не подтверждена.');}catch(e){cleanTiles();say(e.message);return;}
   if(tileActive){cleanTiles();say('Подложка выключена. Геометрия эскиза остаётся на экране.');at.hidden=!(imported||current.world&&base.ref.georeferenced);return;}
+  if(root.navigator?.onLine===false){say('Нет сети. Контуры проекта доступны без подложки.');return;}
   if(doc.location.protocol!=='https:'&&doc.location.hostname!=='localhost'&&doc.location.hostname!=='127.0.0.1'){say('Для справочной OSM-подложки необходим HTTPS-сайт или локальный web-сервер.');return;}
   tileError=false;
   try{
@@ -121,13 +149,13 @@ function mount(host,args){
  });
  el.addEventListener('change',async e=>{if(!e.target.hasAttribute('data-map810-import'))return;const file=e.target.files?.[0];if(!file||destroyed||publicDemo||!base?.ref.georeferenced)return;
   try{need(file.size<=3000000,'Размер файла превышает 3 МБ.');const raw=JSON.parse(await file.text());if(destroyed)return;const still=geoFrame(current.scene,current.plan,current.projectState,publicDemo);need(still.georeferenced&&JSON.stringify(still.frame)===JSON.stringify(base.ref.frame),'Привязка изменилась.');
-   const v=O().parse(raw,base.ref.frame);need(v.buildings.length+v.roads.length+v.green.length>0,'Нет подходящих объектов в текущей области.');imported=v;current={...current,world:null};applyFeatures();say('Импортировано: здания '+v.buildings.length+', улицы '+v.roads.length+', зелень '+v.green.length+'. Справочный источник; полнота и высоты не подтверждены.');at.hidden=false;
+   const v=O().parse(raw,base.ref.frame);need(v.buildings.length+v.roads.length+v.green.length>0,'Нет подходящих объектов в текущей области.');imported=v;current={...current,world:null};applyFeatures();say('Импортировано: здания '+v.buildings.length+', улицы '+v.roads.length+', зелень '+v.green.length+'. Overpass JSON · '+(v.sourceDate||'дата базы неизвестна')+'. Справочный источник; полнота и высоты не подтверждены.');at.hidden=false;
   }catch(err){say('Не удалось импортировать: '+err.message);}finally{e.target.value='';}
  });
  async function init(){
   try{
    base=features(current);const ref=base.ref;
-   note.textContent=ref.georeferenced?'Проверенная геопривязка WGS84. Подложка OSM загружается только по кнопке; поставщику становятся известны координаты отображаемой карты.':'Локальный эскиз на условной плоскости. Не реальная карта: геопривязка не подтверждена или это учебный пример. Внешние запросы отключены.';
+   note.textContent=ref.georeferenced?'Проверенная геопривязка WGS84. Щёлкните по земле для проверки точки по контурам проекта. Подложка OSM загружается только по кнопке; поставщику становятся известны координаты отображаемой карты.':'Локальный эскиз на условной плоскости. Не реальная карта: геопривязка не подтверждена или это учебный пример. Внешние запросы отключены.';
    const M=await import('./vendor/maplibre810/maplibre-gl.mjs');if(destroyed)return;
    M.setWorkerUrl(new URL('./vendor/maplibre810/maplibre-gl-worker.mjs',doc.baseURI).href);
    // All style/data sources are inline. The only possible external URL is the voluntary OSM raster.
@@ -137,6 +165,16 @@ function mount(host,args){
     if(u.origin!==origin&&u.protocol!=='blob:'&&u.protocol!=='data:'&&!permitted)throw Error('Внешний источник заблокирован.');
     return {url};
    }});
+   map.on('click',ev=>{
+    if(!loaded||destroyed||!base.ref.georeferenced||publicDemo)return;
+    try{
+     const ll=[ev.lngLat.lng,ev.lngLat.lat];
+     const result=identify(current.plan.context.map,ll);
+     marker?.remove();
+     marker=new M.Marker({color:'#922239'}).setLngLat(ll).addTo(map);
+     say(result);
+    }catch(_){say('Не удалось сопоставить точку с контурами. Проверьте геопривязку.');}
+   });
    map.on('error',()=>{if(destroyed)return;if(tileActive&&!tileError){tileError=true;say('Часть подложки OSM недоступна. Геометрия эскиза сохранена; подложку можно скрыть.');}else if(!loaded)say('Карта не смогла завершить загрузку. Вернитесь к плану или обычной 3D-схеме.');});
    map.once('load',()=>{if(destroyed)return;loaded=true;for(const k of ['top','3d','fit'])q('[data-map810-'+k+']').disabled=false;map.addControl(new M.NavigationControl({visualizePitch:true}),'top-right');if(ref.georeferenced){const [s,w,n,e]=ref.frame.bbox;map.setMaxBounds([[w,s],[e,n]]);tileButton.hidden=false;importBox.hidden=false;}fit(55);say(ref.georeferenced?'Карта готова. Подложка не загружена; включите при необходимости.':'Учебный или локальный эскиз. Внешних запросов нет.');at.hidden=!(current.world&&ref.georeferenced);});
    if(typeof ResizeObserver==='function'){ro=new ResizeObserver(()=>map?.resize());ro.observe(q('[data-map810-canvas]'));}
@@ -146,5 +184,5 @@ function mount(host,args){
  init();
  return {destroy(){destroyed=true;ro?.disconnect();try{map?.remove();}catch(_){}map=null;},update(next){if(destroyed)return;cleanTiles();imported=null;current={...next,publicDemo};applyFeatures();if(fallingBack&&base)q('[data-map810-canvas]').innerHTML=fallbackSvg(base.fc);else fit();},get georeferenced(){return !!base?.ref.georeferenced;}};
 }
-return Object.freeze({geoFrame,features,style,fallbackSvg,mount,tiles});
+return Object.freeze({locate,identify,geoFrame,features,style,fallbackSvg,mount,tiles});
 });

@@ -19,11 +19,11 @@ function action(a,label,cls='w79link',id=''){
 const units=['м²','м³','кВт','м³/сут','чел.','м/м','мест','шт.','эт.','%','м²/м²'];
 function metric(r,extra=''){
  const x=r?.value,coef=r?.id==='kpd'||r?.id==='limit:kpd',u=coef?'':r?.unit||'',compact=finite(x)&&(String(N.format(x))+' '+u).length<=13;
- const explain=['kz','kpd','limit:kz','limit:kpd','sales'].includes(r?.id),hint=[r?.detail,r?.origin].filter(Boolean).join('\n'),help=explain&&hint?'<span class="w793hint" tabindex="0" role="note" title="'+H(hint)+'" aria-label="'+H(hint)+'">?</span>':'';
+ const explain=['kz','kpd','limit:kz','limit:kpd','sales','area','gfa','commercial','residentialGross','aboveLessCommercial'].includes(r?.id),hint=[r?.detail,r?.origin].filter(Boolean).join('\n'),help=explain&&hint?'<span class="w793hint" tabindex="0" role="note" title="'+H(hint)+'" aria-label="'+H(hint)+'">?</span>':'';
  return '<div class="w79metric" data-work79-metric="'+H(r?.id||'')+'"><dt>'+H(r?.label||'Показатель')+help+'</dt><dd data-work79-value><span class="'+(compact?'w79number':'')+'">'+(coef&&finite(x)?H(C.format(x)):value(x,u))+'</span>'+(r?.status==='red'||r?.status==='green'?dot(r.status):'')+'</dd>'+(finite(r?.delta)?'<small class="w793difference">'+H((r.delta<0?'Превышение: ':'Запас: ')+C.format(Math.abs(r.delta))+(coef?'':' п. п.'))+'</small>':'')+((r?.id==='limit:kz'||r?.id==='limit:kpd')&&x==null?'<small class="w793missing">Нужен источник</small>':'')+extra+'</div>';
 }
 const netTitles={power:'Электроснабжение',water:'Водоснабжение',sewer:'Бытовые стоки',heat:'Теплоснабжение',rain:'Ливневая канализация',fire:'Пожаротушение',gas:'Газоснабжение',tel:'Связь'};
-const metricIds=[['apartments','Квартиры'],['area','Площадь квартир'],['population','Жители'],['floors','Этажность'],['kz','Кз'],['limit:kz','Предел Кз'],['kpd','КПЗ'],['limit:kpd','Предел КПЗ'],['need:parking','Парковки · потребность'],['need:green','Озеленение · потребность'],['need:kids','Детские площадки'],['need:sport','Спортивные площадки'],['need:school','Школа · потребность'],['need:doo','ДОО · потребность']];
+const metricIds=[['apartments','Квартиры'],['area','Площадь квартир'],['residentialGross','Общая площадь жилой части'],['aboveLessCommercial','Надземная площадь без коммерции'],['sales','Реализация жилья'],['gfa','Надземная площадь для КПЗ'],['commercial','Коммерция'],['population','Жители'],['floors','Этажность'],['kz','Кз'],['limit:kz','Предел Кз'],['kpd','КПЗ'],['limit:kpd','Предел КПЗ'],['need:parking','Парковки · потребность'],['need:green','Озеленение · потребность'],['need:kids','Детские площадки'],['need:sport','Спортивные площадки'],['need:school','Школа · потребность'],['need:doo','ДОО · потребность']];
 function mapShape(g){
  if(!g?.available||!Array.isArray(g.polys)||!g.polys.length)return '';
  const polys=g.polys,points=polys.flat(2);
@@ -41,7 +41,7 @@ function issue(i,engineer=false){
 function scenario(s,budget){
  const available=s.available!==false&&!!s.action,selected=!!s.selected;
  return '<article class="w79scenario'+(selected?' selected':'')+'" data-work79-scenario="'+H(s.id||'')+'" data-work79-selected="'+selected+'"><div><b>'+H(s.label)+'</b>'+(!available?dot('red'):selected?'<span class="w79chosen">Выбран</span>':dot(s.status))+'</div>'+
- '<dl>'+((s.metrics||s.outputs||[]).slice(0,3).map(r=>'<div><dt>'+H(r.label)+'</dt><dd>'+value(r.value,r.unit)+'</dd></div>').join(''))+'</dl>'+
+ '<dl>'+((s.metrics||s.outputs||[]).slice(0,4).map(r=>'<div><dt>'+H(r.label)+'</dt><dd>'+value(r.value,r.unit)+'</dd></div>').join(''))+'</dl>'+
  (available&&finite(budget)?'<div class="e794casebudget"><span>Бюджет жилья · оценка</span><strong>'+value(budget,'₽')+'</strong></div>':'')+
  (!available?'<small>'+H(s.message||s.detail||'Нет допустимого варианта')+'</small>':selected?'':action(s,'Выбрать','w79case'))+'</article>';
 }
@@ -86,9 +86,8 @@ function render(model,s,{engineer=false,quick=false,draft=false,cancel=false}={}
  const nets=model.networks||model.net?.rows||[];
  const index=new Map(nets.map(r=>[r.id,r]));
  const statusOverview=model.summary?.status||plot.status;
- const mainIds=['sales','area','apartments','population','kz','kpd','floors'];
- const sales=by.get('sales')||{id:'sales',label:'Реализуемая площадь',value:null,unit:'м²'};
- const mainMetrics=mainIds.flatMap(id=>id==='sales'?[sales]:chosen.filter(r=>r.id===id));
+ const mainIds=['area','residentialGross','aboveLessCommercial','commercial','gfa','sales','apartments','population','kz','kpd','floors'];
+ const mainMetrics=mainIds.flatMap(id=>chosen.filter(r=>r.id===id));
  const remainingMetrics=chosen.filter(r=>!mainIds.includes(r.id));
  const extraMetrics=extra.filter(r=>!mainIds.includes(r.id));
  const intake='<details class="w792intakeWrap" id="work792IntakeWrap"><summary>Исходные документы и сверка</summary><section id="work79Intake"></section></details>';

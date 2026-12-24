@@ -3,6 +3,8 @@
 const node=typeof module==='object',ajv=node?require('./schema60-standalone'):root.Schema60Standalone;
 if(!ajv)throw Error('Не загружен контракт исходных данных 0.60');
 const schema=ajv.schema;
+// Additional optional project-field: base validator allows additional properties; numeric contract is enforced by fields().
+schema.properties.houses.items.properties.residentialGross={...schema.properties.houses.items.properties.area,title:'Общая площадь жилой части'};
 const own=(o,k)=>o!=null&&Object.prototype.hasOwnProperty.call(o,k),obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const text=x=>typeof x==='string'?x.trim():'',placeholder=x=>/^[-—–?.\s]+$/.test(x)||/^(нет(?: данных| документа| сведений)?|неизвестно|не (?:указано|задано|известно|установлено)|уточнить|unknown|n\/a)$/i.test(x);
 const missing=x=>x==null||typeof x==='string'&&(!text(x)||placeholder(text(x)));

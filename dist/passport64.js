@@ -88,10 +88,11 @@ function html(s,z,options={}){
  const version=release?.version||'0.64';
  const chosen=(x,y)=>blocked?null:concept?x:y;
  const aper=chosen(q?.q,t.apartments), sale=chosen(q?.area,t.sales), pop=chosen(q?.forecastPop,t.people);
+ const areas=P.areaBreakdown(t,concept?q:null,blocked),baseAreas=P.areaBreakdown(validBase&&!concept?b:{},validBase&&concept?b:null,!validBase);
+ const ar=(key)=>row(areas.labels[key],num(areas[key],'м²'),sign(delta(areas[key],baseAreas[key])));
  const measures=[
   row('Квартиры',num(aper,'шт.'),sign(delta(aper,validBase?concept?b.q:b.apartments:null))),
-  row('Жилая продаваемая площадь',num(sale,'м²'),sign(delta(sale,validBase?concept?b.area:b.sales:null))),
-  row('Надземная площадь',num(chosen(q?.gfa,t.gfa),'м²'),sign(delta(chosen(q?.gfa,t.gfa),validBase?b.gfa:null))),
+  ar('apartments'),...(!concept?[ar('sales')]:[]),ar('residentialGross'),...(areas.aboveLessCommercial!==null?[ar('aboveLessCommercial')]:[]),ar('commercial'),ar('gfa'),
   row('Пятно зданий',num(chosen(q?.footprint,t.foot),'м²'),'—'),
   row('Этажность до',num(chosen(q?.fl,t.max),'эт.'),'—'),
   row('Жители'+(concept?' · прогноз заселения':''),num(pop,'чел.'),sign(delta(pop,validBase?concept?b.forecastPop:b.people:null))),

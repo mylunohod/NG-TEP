@@ -12,7 +12,10 @@ function rowLabel(x){return x.label||x.title}
 function run(s,desc){let before=JSON.stringify(s),z=D.model(s),r=R.summary(s,z),a=R.appendix(s,z),p=P.networkRows(z),n=E.assess(s,z.rs),w=W.assess(s,{intent:'project'});
  assertEq(JSON.stringify(s),before,desc+' immutable');
  assertEq(r.tep.find(x=>x[0]==='Квартиры')[1],150,desc+' apartment parity');
- assertEq(r.tep.find(x=>x[0]==='Жилая продаваемая площадь')[1],8800,desc+' sales parity');
+ assertEq(r.tep.find(x=>x[0]==='Реализуемая площадь жилья')[1],8800,desc+' sales parity');
+ assertEq(r.tep.find(x=>x[0]==='Площадь квартир')[1],9000,desc+' apartment-area parity');
+ assertEq(r.tep.find(x=>x[0]==='Реализуемая коммерция')[1],100,desc+' commerce parity');
+ assertEq(r.tep.find(x=>x[0]==='Общая площадь жилой части')[1],null,desc+' residential gross unknown');
  for (const k of E.keys){const x=N.row(k,n.systems[k]),y=p.find(t=>t.key===k),row=w.networks.find(t=>t.id===k),appendix=a.sections.find(t=>t.title.startsWith('Д. Контур')&&t.title.includes('итог по сетям')),rnote=Note.build(n,k,{version:'0.79'}),noteResult=rnote.sections.find(t=>t.title.startsWith('2.'));
  assertEq(y.estimate,x.calc,desc+' '+k+' passport demand');assertEq(y.requested,x.request,desc+' '+k+' passport request');assertEq(y.limit,x.limit,desc+' '+k+' passport limit');
  assertEq(y.calcUnit,x.calcUnit,desc+' '+k+' calculation unit');assertEq(y.unit,x.requestUnit,desc+' '+k+' request unit');assertEq(y.limitUnit,x.limitUnit,desc+' '+k+' TU unit');

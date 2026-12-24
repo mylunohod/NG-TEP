@@ -4,7 +4,7 @@
 const node=typeof module==='object',dep=(file,global)=>node?require('./'+file):root[global];
 const copy=x=>JSON.parse(JSON.stringify(x)),n=x=>Number.isFinite(x)&&x>=0?x:null;
 const statusOrder={red:0,yellow:1,green:2};
-const metricKeys=['apartments','area','sales','population','gfa','footprint','commercial','floors','kz','limit:kz','kpd','limit:kpd','need:parking','need:green','need:kids','need:sport','need:school','need:doo'];
+const metricKeys=['apartments','area','sales','residentialGross','aboveLessCommercial','population','gfa','footprint','commercial','floors','kz','limit:kz','kpd','limit:kpd','need:parking','need:green','need:kids','need:sport','need:school','need:doo'];
 const netLabels={power:'Электроснабжение',water:'Водоснабжение',sewer:'Бытовые стоки',heat:'Теплоснабжение',rain:'Ливневая канализация',fire:'Пожаротушение',gas:'Газоснабжение',tel:'Связь'};
 const safe=(fn,fallback)=>{try{return fn()??fallback}catch{return fallback}};
 const find=(stage,id)=>[...stage.items,...stage.outputs,...stage.optional].find(x=>x.id===id);

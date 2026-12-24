@@ -31,9 +31,9 @@ const engineering=({rows=[],estimate=null,estimateLabel='',org='',point='',reque
  const actualRef=!!str(ref),actualPoint=!!str(org)&&!!str(point),validated=actualPoint&&actualRef&&reviewed===true&&!!str(requestBasis)&&req!=null&&tu!=null;
  return {rows,estimate:e,estimateLabel:str(estimateLabel),org:str(org),point:str(point),requested:req,limit:tu,ref:str(ref),requestBasis:str(requestBasis),validated,delta:validated?+(tu-req).toFixed(6):null,state:validated?(tu<req?'short':'confirmed'):!actualPoint?'missing':'estimate'};
 };
-const teps=({land=null,area=null,sales=null,commercial=null,apartments=null,people=null,gfa=null,foot=null,max=null}={})=>{
+const teps=({land=null,area=null,sales=null,commercial=null,residentialGross=null,apartments=null,people=null,gfa=null,foot=null,max=null}={})=>{
  const l=positive(land), a=nonneg(area), s=nonneg(sales), c=nonneg(commercial),p=places(apartments),u=places(people),g=nonneg(gfa),f=nonneg(foot),m=places(max);
- return {land:l,area:a,sales:s,commercial:c,apartments:p,people:u,gfa:g,foot:f,max:m,kz:l&&f!=null?f/l*100:null,density:l&&g!=null?g/l:null};
+ return {land:l,area:a,sales:s,commercial:c,residentialGross:nonneg(residentialGross),apartments:p,people:u,gfa:g,foot:f,max:m,kz:l&&f!=null?f/l*100:null,density:l&&g!=null?g/l:null};
 };
 return {n,str,sum,places,nonneg,contour,park,engineering,teps};
 });

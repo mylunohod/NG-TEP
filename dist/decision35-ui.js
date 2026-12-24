@@ -36,7 +36,7 @@ function model(s){
  const floor=s.houses.map(h=>X.n(h.floors));
  const areaUsed=s.opt.scope==='separate'?v.land:PlanningEngine.study(s).land;
  const splitMismatch=s.opt.scope==='shared'&&land.area!=null&&(!Number.isFinite(areaUsed)||Math.abs(land.area-areaUsed)>.01);
- const t=X.teps({land:areaUsed,area:v.area,sales:v.sales,commercial:v.commercial,apartments:v.apartments,people:v.population,gfa:v.gfa,foot:v.footprint,max:floor.length&&floor.every(x=>Number.isSafeInteger(x)&&x>0)?Math.max(...floor):null});
+ const t=X.teps({land:areaUsed,area:v.area,sales:v.sales,commercial:v.commercial,residentialGross:v.residentialGross,apartments:v.apartments,people:v.population,gfa:v.gfa,foot:v.footprint,max:floor.length&&floor.every(x=>Number.isSafeInteger(x)&&x>0)?Math.max(...floor):null});
  let p={observed:d.parks,long:v.long,guest:v.short,commercial:v.publicActual,commercialNA:v.commercial===0&&v.publicNeed==null&&v.publicActual==null,needLong:c.l,needGuest:c.g,neededCommerce:v.publicNeed};
  let park=X.park(p),stamp=mark35(s);
  const checks=Object.fromEntries(reqs.map(([k])=>[k,{...d.checks[k],pinned:!!d.checks[k]?.src&&d.checks[k]?.stamp===stamp}]));

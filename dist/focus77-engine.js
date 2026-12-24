@@ -76,9 +76,15 @@ function assess(state={},options={}){
  const usingCase=intent==='quick'&&quick.eligible&&!!quick.selected&&!quick.selected.error;
  const actual=!d.concept&&!!d.hasTEP;
  const selected=usingCase?quick.selected:null;
- const scFields=[['q','apartments','Квартиры','шт.'],['area','area','Площадь квартир','м²'],['forecastPop','population','Жители · прогноз','чел.'],['gfa','gfa','Надземная площадь','м²'],['footprint','footprint','Пятно зданий','м²'],['commercial','commercial','Коммерция','м²']];
+ const areas=P.areaBreakdown(v,selected);
+ const scFields=[['q','apartments','Квартиры','шт.'],['area','area',areas.labels.apartments,'м²'],['forecastPop','population','Жители · прогноз','чел.'],['gfa','gfa',areas.labels.gfa,'м²'],['footprint','footprint','Пятно зданий','м²'],['commercial','commercial',areas.labels.commercial,'м²']];
  const coreFacts=new Map(scFields.map(([sk,k,label,unit])=>[k,{label,unit,val:usingCase?numeric(selected[sk]):numeric(v[k]),source:usingCase?'Условный сценарий: '+selected.name:'Введённые ТЭП / квартирография'}]));
- if(usingCase&&numeric(selected.area)!==null)add('tep','sales','Продажа жилья · оценка','yellow',numeric(selected.area),'м²','Условный сценарий: '+selected.name,'Расчётное жильё в сценарии; общая реализация с коммерцией не подтверждена.',null,'outputs');
+ const areaSource=usingCase?'Условный сценарий: '+selected.name:'Введённые ТЭП';
+ for(const [id,key] of [['residentialGross','residentialGross'],['aboveLessCommercial','aboveLessCommercial'],['sales','sales']]){
+  if(id==='sales'&&usingCase||id==='aboveLessCommercial'&&areas[key]===null)continue;
+  if(areas[key]!==null)add('tep',id,areas.labels[key],'yellow',areas[key],'м²',areaSource,areas.details[key],null,'outputs');
+  else optional('tep',id,areas.labels[key],null,'м²',areaSource,areas.details[key], 'go-calc');
+ }
  const docT=docs.tep;
  if(intent==='quick'&&!d.hasTEP){
    const stageBlocked=!!quick.error||(!quick.rows?.some(r=>!r.error&&r.q>0)&&!!quick.eligible);
@@ -98,8 +104,8 @@ function assess(state={},options={}){
   const positive=['area','apartments','gfa','footprint'].includes(k);
   const valid=filled(f.val,{positive,integer:['apartments','population'].includes(k)});
   if(required&&!valid)add('tep',k,f.label,'red',f.val,f.unit,f.source,'Нужен '+f.label.toLowerCase()+' по сопоставимому составу домов.','go-calc');
-  else if(valid)add('tep',k,f.label,'yellow',f.val,f.unit,f.source,usingCase?'Сценарное значение.':'Число известно; методику, источник и охват проверить.',usingCase?null:'go-calc','outputs');
-  else optional('tep',k,f.label,null,f.unit,f.source,'Необязательное для выбранной предварительной задачи. Уточняется в проекте.', 'go-calc');
+  else if(valid)add('tep',k,f.label,'yellow',f.val,f.unit,f.source,areas.details[k==='area'?'apartments':k]||(usingCase?'Сценарное значение.':'Число известно; методику, источник и охват проверить.'),usingCase?null:'go-calc','outputs');
+  else optional('tep',k,f.label,null,f.unit,f.source,areas.details[k==='area'?'apartments':k]||'Необязательное для выбранной предварительной задачи. Уточняется в проекте.', 'go-calc');
  }
  // Read only ratios and limits returned by the existing planning solver.
  // Do not mix a selected concept with project values, nor apply an unrelated floor row.
@@ -119,7 +125,7 @@ function assess(state={},options={}){
    if(limit!==null&&!noReg&&!regConflict&&!d.contextError&&!cadIssue&&!split){
      add('tep','limit:'+key,label+' · нормативный предел','yellow',limit,unit,check?.source||'Из ограничений сценария','Для '+(floor!==null?floor+' эт.':'расчётного контура')+': '+fnum(limit)+(key==='kz'?'%':'')+'. '+(val!==null?'Расчётное значение '+fnum(val)+(key==='kz'?'%':'')+'; разница '+fnum(limit-val)+(key==='kz'?' п. п':'')+'. ':'')+'Применимость и редакцию проверяет специалист.',null,'outputs');
      if(val!==null&&val>limit+1e-7)add('tep','exceed:'+key,label+' · превышение','red',val,unit,check?.source||'Известный предел','Расчётное значение превышает '+limit+' '+unit+'. Сверьте основание и исправьте проект.','go-plot');
-   }else optional('tep','limit:'+key,label+' · нормативный предел',null,unit,check?.source||'ГПЗУ / ПЗЗ','Предел не подтверждён для данной базы; не подставлять ноль.','go-plot');
+   }else optional('tep','limit:'+key,label+' · нормативный предел',null,unit,check?.source||'ГПЗУ / ПЗЗ',(check?.source&&check.source!=='Не задан'?check.source+'. ':'')+'Предел не подтверждён для данной базы; не подставлять ноль.','go-plot');
  }
  // Normative needs and project provisions are separate; use established engine outputs.
  const facts=[['parking','Потребность в парковке','м/м',usingCase?selected.parking:c.total],['green',usingCase?'Озеленение · резерв сценария':c.vegetationHighRise?'Озеленение · условный ориентир (>17 эт.)':'Озеленение · потребность','м²',usingCase?selected.greenArea:c.vegetation],['doo','Детский сад · потребность','мест',usingCase?selected.doo:c.doo],['school','Школа · потребность','мест',usingCase?selected.school:c.school],['kids','Детские площадки · ориентир','м²',usingCase?selected.kids:c.kids],['sport','Спортивные площадки · ориентир','м²',usingCase?selected.sport:c.sport]];
@@ -196,7 +202,7 @@ function assess(state={},options={}){
  else if(!confirmed&&S('net').optional.some(x=>x.id.startsWith('rso:')))add('net','net-ref','Полнота инженерного расчёта','yellow',null,'','Единый расчётный паспорт','Часть нагрузок ориентировочна или ещё не рассчитана. Для ТУ уточните выбранную сеть; остальные параметры в подробностях.','go-eng');
  const scenarios=(quick.eligible?quick.rows||[]:[]).map((r,i)=>{
    const available=!r.error&&known(r.q)&&r.q>0;
-   return {id:'case'+i,label:r.name||('Вариант '+(i+1)),status:available?'yellow':'red',detail:r.error||r.limiting||'Предварительный вариант с допущениями.',action:available?'q55case'+i:null,actionLabel:'Выбрать вариант',selected:available&&quick.index===i,outputs:[['Квартиры',r.q,'шт.'],['Площадь квартир',r.area,'м²'],['Прогноз жителей',r.forecastPop,'чел.']].map(([label,val,unit])=>({label,value:available&&known(val)?val:null,unit,status:available?'yellow':'red',origin:'Условный расчёт Quick55'}))};
+   return {id:'case'+i,label:r.name||('Вариант '+(i+1)),status:available?'yellow':'red',detail:r.error||r.limiting||'Предварительный вариант с допущениями.',action:available?'q55case'+i:null,actionLabel:'Выбрать вариант',selected:available&&quick.index===i,outputs:[['Квартиры',r.q,'шт.'],[P.areaBreakdown({},r).labels.apartments,r.area,'м²'],[P.areaBreakdown({},r).labels.gfa,r.gfa,'м²'],...(r.commercial>0?[[P.areaBreakdown({},r).labels.commercial,r.commercial,'м²']]:[]),['Прогноз жителей',r.forecastPop,'чел.']].map(([label,val,unit])=>({label,value:available&&known(val)?val:null,unit,status:available?'yellow':'red',origin:'Условный расчёт Quick55'}))};
  });
  for(const stage of stages){
   stage.items=unique(stage.items);stage.outputs=unique(stage.outputs);stage.optional=unique(stage.optional).filter(x=>!stage.items.some(a=>a.id===x.id)&&!stage.outputs.some(a=>a.id===x.id));

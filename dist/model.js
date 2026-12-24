@@ -9,7 +9,7 @@ function n(x){
 }
 const counts=new Set(['apartments','population','long','short','longIn','shortIn','publicNeed','publicActual','publicIn','ev','doo','school','historicNeed','historicActual','unclassified','ageDoo','ageSchool','ageSenior','electric']);
 const fieldValue=(k,x)=>{const a=n(x);return known(a)&&(!counts.has(k)||Number.isSafeInteger(a))?a:null};
-const fields=['area','apartments','sales','commercial','gfa','footprint','land','population','long','short','longIn','shortIn','publicNeed','publicActual','publicIn','ev','green','kids','sport','rest','utility','doo','school','historicNeed','historicActual','unclassified','ageDoo','ageSchool','ageSenior','electric'];
+const fields=['area','apartments','sales','commercial','residentialGross','gfa','footprint','land','population','long','short','longIn','shortIn','publicNeed','publicActual','publicIn','ev','green','kids','sport','rest','utility','doo','school','historicNeed','historicActual','unclassified','ageDoo','ageSchool','ageSenior','electric'];
 function normalize(h){
  const v={name:h.name||'Дом'};const fl=n(h.floors);if(Number.isSafeInteger(fl)&&fl>0)v.floors=fl;
  for(const k of fields){v[k]=fieldValue(k,h[k])}

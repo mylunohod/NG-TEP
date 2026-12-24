@@ -39,7 +39,7 @@ function optional(i,mode){
 }
 const netTitles={power:'Электроснабжение',water:'Водоснабжение',sewer:'Бытовые стоки',heat:'Теплоснабжение',rain:'Ливневая канализация',fire:'Пожаротушение',gas:'Газоснабжение',tel:'Связь'};
 const netKey=i=>/^(?:rso:\d+:|case:|passport:)(power|water|sewer|heat|rain|fire|gas|tel)$/.exec(i.id||'')?.[1];
-const volumeIDs=['apartments','area','sales','population','commercial','floors','gfa','footprint','norm-pop'];
+const volumeIDs=['apartments','area','residentialGross','aboveLessCommercial','commercial','sales','population','floors','gfa','footprint','norm-pop'];
 function render(model,mode){
  const cur=model.current||model.stages?.find(s=>s.id===stage);
  if(!cur)throw Error('Не удалось получить этап.');
@@ -60,7 +60,7 @@ function render(model,mode){
  };
  let groups=[];
  if(cur.id==='tep'){
-  groups=[{title:'Объём застройки',entries:volumeIDs.map(id=>pick([id],null)).filter(Boolean)},{title:'Территория и инфраструктура',entries:[]}];
+  groups=[{title:'Объём застройки',entries:volumeIDs.map(id=>pick([id],null,['residentialGross','commercial'].includes(id))).filter(Boolean)},{title:'Территория и инфраструктура',entries:[]}];
   // Show explicit missing essentials even if the pure model cannot provide a row for them.
   const essentials={'kz':'Коэффициент застройки (Кз)','kpd':'Коэффициент плотности (КПЗ)','need:parking':'Потребность в парковке','need:green':'Озеленение','need:kids':'Детские площадки','need:sport':'Спортивные площадки','need:school':'Школа · потребность','need:doo':'ДОО · потребность'};
   groups[1].entries=Object.entries(essentials).flatMap(([id,label])=>{const out=pick([id],label,true);const limit=id==='kz'||id==='kpd'?pick(['limit:'+id],id==='kz'?'Предел Кз':'Предел КПЗ'):null;return limit?[out,limit]:[out];});

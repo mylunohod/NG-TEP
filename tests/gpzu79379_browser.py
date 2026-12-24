@@ -16,7 +16,7 @@ try:
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.route('**/*',lambda r:r.continue_() if r.request.url.startswith((f'http://127.0.0.1:{server.server_port}/','data:','blob:')) else r.abort())
         p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Studio && window.Intake781 && window.Work79')
-        assert p.evaluate('NGRelease.version')=='0.79.4'
+        assert p.evaluate('NGRelease.version')=='0.79.5'
         q=p.locator('#work79QuickForm');q.locator('[name=cad]').fill('69:40:0000000:53');q.locator('[name=region]').select_option('tver');q.locator('[data-work79-documents]').click()
         p.evaluate("Studio.setWorkView('main'); Studio.go('home')")
         if p.locator('#work792IntakeWrap').get_attribute('open') is None:p.locator('#work792IntakeWrap>summary').click()
@@ -46,9 +46,20 @@ try:
         for width in [320,390,768,1024,1366,1920]:
             p.set_viewport_size({'width':width,'height':930});p.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
             assert p.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth+3'),width
-            for key in ['kz','kpd','limit:kz','limit:kpd','sales']:
+            for key in ['kz','kpd','limit:kz','limit:kpd','area','residentialGross','gfa','commercial']:
                 loc=p.locator(f'[data-work79-metric="{key}"]');box=loc.bounding_box();assert box and box['x']>=-3 and box['x']+box['width']<=width+3,(key,width,box)
             if width in [390,1366]:p.locator('.w79tep').screenshot(path=str(OUT/f'gpzu793-{width}.png'),animations='disabled')
+        # Older snapshots and factual TEP with a single exact floor row.
+        assert p.locator('[data-work79-metric="sales"]').count()==0
+        p.set_viewport_size({'width':1366,'height':930})
+        p.evaluate("""()=>{Object.assign(state.houses[0],{area:10000,sales:9800,gfa:18000,commercial:1000,residentialGross:16000,footprint:1300,apartments:200,floors:14});state.gip.normative.quick.passportMode='tep';state.stage27='B';delete state.planning.site.cad;delete state.planning.site.floorTable;storeCurrent()}""")
+        p.reload();p.wait_for_function('window.Studio && state.houses[0].residentialGross===16000')
+        if p.evaluate('Studio.isEngineer()'):p.locator('[data-act="boss"]').click()
+        p.evaluate("Studio.setWorkView('main'); Studio.go('home')")
+        p.wait_for_function("document.querySelector('[data-work79-metric=\"limit:kpd\"] [data-work79-value]')?.innerText.includes('3,22')")
+        assert '23' in read('limit:kz')
+        for key,num in [('area',10000),('sales',9800),('gfa',18000),('residentialGross',16000),('commercial',1000)]:
+            assert int(''.join(c for c in read(key) if c.isdigit()))==num,(key,read(key))
         assert not errors,errors
         b.close();print('PASS GPZU upload → exact coefficient rows on manager dashboard; scenario switch, persistence, six widths')
 finally:

@@ -104,6 +104,18 @@ MEASURE = r"""()=>{
  // deliberate; cell text containment is checked above. A sticky column may
  // overlap a sibling while scrolling; no simplistic column-width judgment.
  for(const e of elements.filter(x=>x.tagName==='TABLE')){if(transient(e))continue;p.checked.tables++;const r=R(e),parent=e.parentElement,pr=R(parent),s=S(parent);if(r.left<pr.left-T||r.right>pr.right+T){if(!/^(auto|scroll|hidden|clip)$/.test(s.overflowX)&&!properScroller(e))add('table_outside_wrapper',e,{wrapper:info(parent),overflowX:s.overflowX})}}
+ // Deliberate scroll is not a blanket exemption: detect runaway table
+ // widths from long/formula text and conspicuously unbalanced unit columns.
+ // This is a candidate audit across every route, not a rule that all tables
+ // must have identical widths (complex grids may legitimately need scrolling).
+ for(const e of elements.filter(x=>x.tagName==='TABLE')){if(transient(e))continue;const r=R(e),pr=R(e.parentElement),cells=[...e.querySelectorAll('thead tr:first-child>th')].filter(visible);
+  if(cells.length<2||pr.width<1)continue;
+  if(r.width>Math.max(1600,pr.width*2.2,200+300*cells.length))add('excessive_table_width',e,{tableWidth:Math.round(r.width),wrapperWidth:Math.round(pr.width),columns:cells.length,headers:cells.map(plain)});
+  const label=cells.find(c=>/^(Показатель|Статья|Наименование)$/i.test(plain(c))),units=cells.find(c=>/^(Ед\.?|Ед\. изм\.?|Единица)$/i.test(plain(c)));
+  if(label&&units&&r.width>600){const lw=R(label).width,uw=R(units).width;
+   if(uw>120&&uw>lw*1.5||lw<125&&r.width>1500)add('unbalanced_label_unit_columns',e,{labelWidth:Math.round(lw),unitWidth:Math.round(uw),tableWidth:Math.round(r.width),headers:cells.map(plain)});
+  }
+ }
  // Within semantic cards, inspect controls and text/container boundaries;
  // ignore deliberate horizontal scroll descendants and fixed popovers.
  const cardSel='section,.box27,.v69panel,.m61-panel,.w79plot,.w79tep,.w79network,.w79questions,.w79quick,.cp46,.dxf48,.rso32,.e61-guide,.h50card';

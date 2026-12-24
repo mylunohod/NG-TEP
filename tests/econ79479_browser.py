@@ -21,6 +21,38 @@ try:
         p.locator('#work79').wait_for()
         p.locator('.w792economy [data-act="go-economic"]').click()
         p.locator('#eco75-profile').wait_for(state='visible')
+        # Regression: long "What to clarify" notes once grew this table to
+        # 13,120 px and pushed all scenario columns outside the viewport.
+        # Test both initial and expanded states; local horizontal scrolling
+        # is allowed on narrow screens but the full page must never overflow.
+        def table_widths():
+            return p.evaluate("""()=>[...document.querySelectorAll('#eco75 .e75table')].filter(t=>!t.closest('details:not([open])')&&t.getClientRects().length&&t.getBoundingClientRect().width>0).map(t=>({width:t.getBoundingClientRect().width,wrapper:t.parentElement.clientWidth,layout:getComputedStyle(t).tableLayout,cols:[...t.querySelectorAll('thead th')].map(e=>e.getBoundingClientRect().width),label:t.querySelector('thead th').textContent,units:t.querySelector('thead th:nth-child(2)').textContent}))""")
+        def verify_tables(expected):
+            ts=table_widths()
+            assert len(ts)==expected,ts
+            for t in ts:
+                assert t['layout']=='fixed' and t['width'] <= max(760,t['wrapper'])+3,t
+                assert t['cols'][0]>=200 and abs(t['cols'][0]/t['width']-.32)<.02,t
+                if t['units']=='Ед.':
+                    assert abs(t['cols'][1]-64)<2,t
+                    assert max(t['cols'][2:])-min(t['cols'][2:])<2,t
+                else:
+                    assert max(t['cols'][1:])-min(t['cols'][1:])<2,t
+            assert p.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth+3')
+            return ts
+        for w in [320,390,600,768,920,1024,1366,1497,1576,1920]:
+            p.set_viewport_size({'width':w,'height':930})
+            before=verify_tables(1)
+            p.locator('#eco75 .e75issues summary').first.click()
+            assert p.locator('#eco75 .e75issues[open] li').count()>0
+            assert verify_tables(1)==before,(w,before,table_widths())
+            p.locator('#eco75 .e75issues[open] summary').click()
+            p.locator('#e75inputs>summary').click()
+            verify_tables(3)
+            p.locator('#e75inputs>summary').click()
+        p.set_viewport_size({'width':1366,'height':930})
+        print('PASS economic table proportions/long missing-data notes/three aligned scenario columns at 10 viewport widths')
+
         p.locator('#eco75-profile').set_input_files({'name':'test-profile.json','mimeType':'application/json','buffer':json.dumps(profile,ensure_ascii=False).encode()})
         p.wait_for_function("document.querySelector('#eco75-profile-apply')?.disabled===false")
         p.locator('#eco75-profile-apply').click()

@@ -29,3 +29,23 @@
 /* 0.79.4 one-step local profile import */
 .e794profile{padding:14px;border:1px solid #d6b8b7;border-radius:8px;background:#faf7f6;margin:12px 0}.e794profile h4{margin:0 0 8px;font-size:16px}.e794profile>p:first-of-type{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.e794profile label{max-width:100%;min-width:0}.e794profile input[type=file]{max-width:100%;width:min(330px,100%)}.e794profile select{max-width:100%}.e794materials{border:1px solid #ddd6d3;border-radius:8px;margin:12px 0;padding:12px;min-width:0}.e794materials summary{cursor:pointer;font-weight:600;overflow-wrap:normal}
 @media (max-width:600px){.e794profile>p:first-of-type{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}.e794profile button{max-width:100%;width:100%}}
+
+/* Table hotfix: long notes must not determine widths of numerical scenarios.
+   Only the economics tables use these explicit semantic columns. */
+@media screen {
+ :is(#page27,main) #eco75 .e75scroll{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+ :is(#page27,main) #eco75 .e75scroll .e75table{width:100%;min-width:760px;table-layout:fixed!important;margin-bottom:0}
+ :is(#page27,main) #eco75 .e75table col.e75label{width:32%}
+ :is(#page27,main) #eco75 .e75table col.e75unit{width:64px}
+ :is(#page27,main) #eco75 .e75table :is(th,td){min-width:0;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;hyphens:none!important;vertical-align:middle}
+ :is(#page27,main) #eco75 .e75table th:first-child{text-align:left;font-weight:650}
+ :is(#page27,main) #eco75 .e75units :is(th,td):nth-child(2){text-align:center;white-space:nowrap!important;padding-inline:5px}
+ :is(#page27,main) #eco75 .e75table thead th{text-align:center}
+ :is(#page27,main) #eco75 .e75table thead th:first-child{text-align:left}
+ :is(#page27,main) #eco75 .e75table .e75issues{margin:0;text-align:left;overflow-wrap:anywhere!important;white-space:normal!important}
+ :is(#page27,main) #eco75 .e75table .e75issues summary{margin:0;padding:4px 0;white-space:normal!important}
+ :is(#page27,main) #eco75 .e75table .e75issues ul{margin:8px 0 0;padding-inline-start:18px;white-space:normal!important;overflow-wrap:anywhere!important;line-height:1.45}
+ :is(#page27,main) #eco75 .e75table .e75issues li{margin:4px 0}
+ :is(#page27,main) #eco75 .e75table .e75issues[open]{vertical-align:top}
+ :is(#page27,main) #eco75 .e75edit :is(input,textarea,select){box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+}

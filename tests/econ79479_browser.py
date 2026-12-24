@@ -16,7 +16,7 @@ try:
         p.on('pageerror',lambda e:errors.append(str(e)));p.on('dialog',lambda d:d.accept())
         p.route('**/*',lambda r:r.continue_() if r.request.url.startswith((f'http://127.0.0.1:{server.server_port}/','data:','blob:')) else r.abort())
         p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Studio && window.Economy75 && window.Materials794 && window.Work79')
-        assert p.evaluate('NGRelease.version')=='0.79.8'
+        assert p.evaluate('NGRelease.version')=='0.79.9'
         q=p.locator('#work79QuickForm');q.locator('[name=region]').select_option('tver');q.locator('[name=area]').fill('12000');q.locator('[type=submit]').click()
         p.locator('#work79').wait_for()
         p.locator('.w792economy [data-act="go-economic"]').click()
@@ -86,6 +86,6 @@ try:
         p.reload();p.wait_for_function('window.Studio && state.economy75?.cases?.[1]?.realizableRate===12345')
         assert p.evaluate('Materials794.getProfile(state)===null')
         assert not errors,errors
-        b.close();print('PASS 0.79.8 profile import, included scope, materials, three budgets, PDF+Excel, reload, six widths')
+        b.close();print('PASS 0.79.9 profile import, included scope, materials, three budgets, PDF+Excel, reload, six widths')
 finally:
     server.shutdown();server.server_close()

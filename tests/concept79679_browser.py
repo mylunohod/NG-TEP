@@ -15,7 +15,7 @@ try:
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.route('**/*',lambda r:r.continue_() if r.request.url.startswith((f'http://127.0.0.1:{server.server_port}/','data:','blob:')) else r.abort())
         p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Studio && window.Concept796 && window.Concept796UI')
-        assert p.evaluate('NGRelease.version')=='0.79.8'
+        assert p.evaluate('NGRelease.version')=='0.79.9'
         # Actual visible quick entry, then dashboard action.
         q=p.locator('#work79QuickForm');q.locator('[name=region]').select_option('tver');q.locator('[name=area]').fill('12000');q.locator('[type=submit]').click()
         p.locator('[data-act="go-concept796"]').click();p.locator('[data-c796-root]').wait_for()
@@ -72,6 +72,6 @@ try:
         p.get_by_text('Сдвиг выбранного корпуса',exact=True).click()
         before=snap();p.locator('[data-c796-edit="dx"]').fill('100000');btn('edit').click();assert snap()==before
         assert not errors,errors
-        b.close();print('PASS 0.79.8 integrated workspace: manager and engineer, 3 variants, 2D/2.5D, rotation, zoom, layers, selection, JSON/SVG export, invalid edit, 7 widths, project immutable')
+        b.close();print('PASS 0.79.9 integrated workspace: manager and engineer, 3 variants, 2D/2.5D, rotation, zoom, layers, selection, JSON/SVG export, invalid edit, 7 widths, project immutable')
 finally:
     server.shutdown();server.server_close()

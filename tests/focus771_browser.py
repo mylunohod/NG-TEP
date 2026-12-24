@@ -18,7 +18,7 @@ def main():
    p.goto(f'http://127.0.0.1:{srv.server_port}/')
    p.wait_for_function('window.Studio && window.Focus77 && window.Focus77Engine')
    p.evaluate("Studio.setWorkView('legacy')")
-   assert p.evaluate('NGRelease.version')=='0.79.6'
+   assert p.evaluate('NGRelease.version')=='0.79.7'
    p.evaluate('Studio.go("wizard")');p.locator('#area27').fill('12000')
    p.locator('#form27 button[type=submit]').click()
    p.locator('#focus77Root').wait_for()

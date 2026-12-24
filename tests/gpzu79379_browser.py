@@ -1,5 +1,6 @@
 """GPZU readable document automatic intake and two coefficient references.
-Only synthetic data; no real user documents or external calls."""
+Only synthetic data; no real user documents or external calls.
+Artificial cadastral code with a fictional district; normative rows are the bundled public PZZ test table."""
 import functools,http.server,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -16,11 +17,12 @@ try:
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.route('**/*',lambda r:r.continue_() if r.request.url.startswith((f'http://127.0.0.1:{server.server_port}/','data:','blob:')) else r.abort())
         p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Studio && window.Intake781 && window.Work79')
-        assert p.evaluate('NGRelease.version')=='0.79.6'
-        q=p.locator('#work79QuickForm');q.locator('[name=cad]').fill('69:40:0000000:53');q.locator('[name=region]').select_option('tver');q.locator('[data-work79-documents]').click()
+        assert p.evaluate('NGRelease.version')=='0.79.7'
+        cad=p.evaluate('Map30.demo().cad') # built-in fictional parcel, not cadastral data from a customer
+        q=p.locator('#work79QuickForm');q.locator('[name=cad]').fill(cad);q.locator('[name=region]').select_option('tver');q.locator('[data-work79-documents]').click()
         p.evaluate("Studio.setWorkView('main'); Studio.go('home')")
         if p.locator('#work792IntakeWrap').get_attribute('open') is None:p.locator('#work792IntakeWrap>summary').click()
-        doc='Градостроительный план земельного участка\nКадастровый номер земельного участка: 69:40:0000000:53\nПлощадь земельного участка: 14 000 м²\nДата выдачи 01.01.2026\fЗемельный участок расположен в территориальной зоне многоэтажной жилой застройки до 17 этажей (Ж5). Установлен градостроительный регламент.\n№ Коэффициент застройки Коэффициент плотности застройки\nЭтажность\nп/п земельного участка (Кз) земельного участка (Кпз)\n1 9 0,38 3,42\n2 10 0,30 3,00\n3 11 0,25 2,75\f4 12 0,23 2,76\n5 13 0,23 2,99\n6 14 0,23 3,22\n7 15 0,23 3,45\n8 16 0,15 2,40\n9 17 0,15 2,55\nПри строительстве многоквартирных домов с переменной этажностью.'
+        doc=f'Градостроительный план земельного участка\nКадастровый номер земельного участка: {cad}\nПлощадь земельного участка: 14 000 м²\nДата выдачи 01.01.2026\fЗемельный участок расположен в территориальной зоне многоэтажной жилой застройки до 17 этажей (Ж5). Установлен градостроительный регламент.\n№ Коэффициент застройки Коэффициент плотности застройки\nЭтажность\nп/п земельного участка (Кз) земельного участка (Кпз)\n1 9 0,38 3,42\n2 10 0,30 3,00\n3 11 0,25 2,75\f4 12 0,23 2,76\n5 13 0,23 2,99\n6 14 0,23 3,22\n7 15 0,23 3,45\n8 16 0,15 2,40\n9 17 0,15 2,55\nПри строительстве многоквартирных домов с переменной этажностью.'
         p.locator('#i781Files').set_input_files({'name':'ГПЗУ контроль.txt','mimeType':'text/plain','buffer':doc.encode()})
         p.wait_for_function('state.shared.land===14000 && state.gip?.land?.provenance?.floorTable?.autoRead===true')
         # Document input opens the engineering workspace. Follow the same

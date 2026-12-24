@@ -151,3 +151,5 @@
 .e794summary dd{overflow-wrap:anywhere;white-space:normal}
 
 .e794casebudget{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px;padding-top:7px;margin:6px 0;border-top:1px solid #e8e4e1;color:#625b55;font-size:.78rem;min-width:0}.e794casebudget strong{color:#1d1d1b;font-size:.9rem;overflow-wrap:anywhere;white-space:normal}
+
+.w797normNotice{border:1px solid #e6d9cd;border-radius:8px;padding:10px 12px;margin:10px 0;background:#fffaf6;line-height:1.45;font-size:13px;overflow-wrap:anywhere;min-width:0}.w797normNotice p{margin:0 0 8px}.w797normNotice button{max-width:100%;white-space:normal}

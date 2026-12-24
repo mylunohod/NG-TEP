@@ -7,3 +7,33 @@
 /* Optional plan-first mode, local overlay; no browser fullscreen permission or body mutations. */
 .c796expandedNote{display:none}.c796main.c796expanded{position:fixed;inset:8px;z-index:2147482000;max-width:none;width:auto;height:auto;overflow:auto;overscroll-behavior:contain;background:#fff;box-shadow:0 0 0 8px #2b2023b0,0 12px 40px #1c191d70;grid-template-rows:auto auto minmax(340px,1fr) auto auto auto;gap:6px;padding:8px;align-content:stretch}.c796main.c796expanded .c796expandedNote{display:block;color:#73151b;font-size:12px;font-weight:800;letter-spacing:.025em;line-height:1.3}.c796main.c796expanded .c796canvas{height:100%;min-height:340px;max-height:none}.c796main.c796expanded .c796layerpanel{padding:0 6px}.c796main.c796expanded .c796layers{grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}.c796main.c796expanded .c796selection{padding:6px}.c796 .c796bar button[data-c796-action=expand]{font-weight:800;border-color:#73151b}.c796main.c796expanded [data-c796-action=expand]{background:#73151b;color:#fff}.c796main.c796expanded .c796selectrow{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
 @media(max-width:600px){.c796main.c796expanded{inset:3px;grid-template-rows:auto auto minmax(280px,1fr) auto auto auto;box-shadow:0 0 0 3px #2b2023b0;padding:5px}.c796main.c796expanded .c796canvas{min-height:280px}.c796main.c796expanded .c796selectrow{grid-template-columns:minmax(0,1fr)}.c796main.c796expanded .c796layers{grid-template-columns:1fr 1fr}.c796main.c796expanded .c796bar{gap:4px}.c796main.c796expanded .c796bar button{font-size:11px;padding:6px}.c796main.c796expanded .c796expandedNote{font-size:11px}}
+/* Pending workspace: visible recovery steps rather than an unexplained blank canvas. */
+.c796canvas.c796pending{height:auto;min-height:clamp(360px,55vh,620px);max-height:none;overflow:visible;touch-action:auto;user-select:text;cursor:default}
+.c796pending .c796pendingbody{justify-self:center;align-self:center;display:grid;gap:12px;width:min(100%,760px);padding:clamp(12px,3vw,24px);text-align:left}
+.c796pendingbody h3{font-size:clamp(16px,2vw,21px);line-height:1.3}
+.c796pendingreason{background:#fffaf0;border:1px solid #e8dcc5;padding:10px;border-radius:8px;font-size:13px;color:#674d20}
+.c796checklist{display:grid;gap:7px;list-style:none;padding:0;margin:0}
+.c796checklist li{display:flex;align-items:flex-start;justify-content:space-between;gap:9px;padding:10px;border:1px solid #e3d6c9;border-left:4px solid #a67326;border-radius:7px;background:#fff}
+.c796checklist li.c796ok{border-left-color:#66855f;background:#f8faf6}
+.c796checklist li strong{font-size:13px;line-height:1.3;font-weight:800}
+.c796checklist li p,.c796preview p{font-size:12px;color:#5f615b;line-height:1.4;margin-top:3px}
+.c796checklist li button{flex:0 0 auto;max-width:42%;align-self:center}
+.c796pendingactions{display:flex;gap:7px;flex-wrap:wrap}
+.c796preview{display:grid;gap:5px;border:1px solid #d5dad9;background:#fff;border-radius:8px;padding:9px;color:#4b5051;font-size:13px}
+.c796preview svg{height:clamp(145px,25vh,250px);background:#f8f7f4;pointer-events:none}
+.c796metrics article button{align-self:start;justify-self:start}
+@media(max-width:480px){.c796checklist li{flex-wrap:wrap;gap:5px}.c796checklist li button{max-width:100%}.c796pending .c796pendingbody{padding:9px}.c796preview svg{height:145px}}
+.c796conditional,.c796conditionalChoice{background:#fffaf0;border:1px solid #e8dcc5;border-radius:8px;padding:9px;color:#674d20;font-size:12px;line-height:1.4}
+.c796conditional{font-weight:800;border-left:4px solid #b07a2a}
+.c796conditionalChoice{display:grid;gap:7px}.c796conditionalChoice strong{font-size:13px}.c796conditionalChoice button{justify-self:start}
+.c796main:has(.c796conditional:not([hidden])).c796expanded{grid-template-rows:auto auto auto minmax(340px,1fr) auto auto auto}
+.c796main:not(.c796expanded) .c796bar{border-radius:7px;padding:6px;background:#73151b;color:#fff}
+.c796main:not(.c796expanded) .c796bar button[aria-pressed=true]{background:#fff;color:#73151b;border-color:#fff}
+.c796main:not(.c796expanded) .c796bar button:not([aria-pressed=true]){background:#ffffff18;color:#fff;border-color:#ffffff60}
+
+/* Keep whole words in the legend; the selected toolbar state is explicit. */
+.c796 .c796layers,.c796main.c796expanded .c796layers{grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))}
+.c796 .c796layers label{overflow-wrap:normal;word-break:normal;align-items:flex-start}
+.c796 .c796layers label i,.c796 .c796layers label input{margin-top:2px}
+.c796 .c796bar button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #c34a4e;font-weight:800}
+@media(max-width:480px){.c796 .c796layers,.c796main.c796expanded .c796layers{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.c796 .c796layers label{font-size:11px}}

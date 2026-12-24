@@ -137,7 +137,7 @@ def main():
             page=browser.new_page(viewport={"width":1920,"height":1080})
             page.on("pageerror",lambda e:js_errors.append(str(e)));page.on("dialog",lambda d:d.accept())
             page.goto(f"http://127.0.0.1:{srv.server_port}/");page.wait_for_function("window.Studio && window.Role69 && window.Work79 && window.Econ77")
-            assert page.evaluate("NGRelease.version")=="0.79.6"
+            assert page.evaluate("NGRelease.version")=="0.79.7"
             def audit(role, route, width, phase):
                 nonlocal screenshots
                 page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
@@ -166,12 +166,12 @@ def main():
                 page.set_viewport_size({"width":w,"height":h});audit("manager","new-project",w,"entry")
             page.set_viewport_size({"width":1920,"height":1080})
             page.evaluate("Studio.setWorkView('legacy')");page.evaluate("Studio.go('wizard')")
-            page.locator("#area27").fill("13997");page.locator("#name27").fill("Учебный ЖК: длинное название для проверки вёрстки")
+            page.locator("#area27").fill("12345");page.locator("#name27").fill("Учебный ЖК: длинное название для проверки вёрстки")
             page.locator('#form27 details summary').click();page.locator('#s27zone').fill('Ж5');page.locator('#form27 button[type=submit]').click()
             page.locator('button[data-act=q55case2]:visible').first.click()
             # Synthetic data enables the economy and sensitivity cards. No
             # confidential cost data and no live service calls.
-            page.evaluate("""()=>{const d=Economy75.blank();d.cases=d.cases.map(()=>({priceHousing:100000,saleCommercial:0,priceCommercial:0,saleParking:0,priceParking:0,buildRate:50000,extraDirect:12000000,soft:10000000,landCost:80000000,fees:1500000,tax:2000000,finance:3500000,reservePct:5,target:15,source:'Учебный источник: '+ 'Уточнение '.repeat(8)}));state.economy75=d;Econ77.session(state).shifts.sales='10'}""")
+            page.evaluate("""()=>{const d=Economy75.blank();d.cases=d.cases.map(()=>({priceHousing:123,saleCommercial:0,priceCommercial:0,saleParking:0,priceParking:0,buildRate:45,extraDirect:678,soft:90,landCost:1234,fees:56,tax:78,finance:90,reservePct:5,target:15,source:'Учебный источник: '+ 'Уточнение '.repeat(8)}));state.economy75=d;Econ77.session(state).shifts.sales='10'}""")
             def sweep(role,routes):
                 for w,h in WIDTHS:
                     page.set_viewport_size({"width":w,"height":h})

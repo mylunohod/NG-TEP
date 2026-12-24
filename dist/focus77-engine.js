@@ -49,7 +49,7 @@ function assess(state={},options={}){
  add('plot','region','Регион и муниципалитет',region?docs.rngp?.state==='record'?'green':'yellow':'red',region?.city||txt(opt.region)||null,'',region?'Настройка проекта':'Не указано',region?'Применимость местной редакции подтверждается отдельно.':'Выберите территорию, региональный профиль не определён.','edit');
  add('plot','area',split?'Площадь расчётного контура':'Площадь участка',!landValueOK?'red':acceptedArea?'green':'yellow',landValueOK?land:null,'м²',acceptedArea?originDoc(docs.egrn):d.landSource||'Ввод проекта',areaMismatch?'Площади или границы расходятся; сверить оригиналы.':!landValueOK?'Введите положительную площадь расчётного контура.':acceptedArea?'Площадь совпадает с паспортом, сверка ЕГРН отмечена специалистом.':'Достаточно для предварительной арифметики; не подтверждение ЕГРН.', 'edit');
  const zone=present(g.zone)?g.zone:present(site.zone)?site.zone:null;
- const zoneConflict=present(g.zone)&&present(site.zone)&&g.zone!==site.zone;
+ const zoneConflict=present(g.zone)&&present(site.zone)&&g.zone!==site.zone&&!(opt.region==='tver'&&P.isZh5(g.zone)&&P.isZh5(site.zone));
  if(split||cadIssue||exact&&!cad)add('plot','cad','Кадастровая привязка','red',cad||explicitCads.join(' / ')||null,'','Паспорт / расчётный контур',ready?.contour?.issue||'Нужен подтверждённый единый КН или отдельный расчёт по каждому участку.','go-gipland');
  else if(cad)add('plot','cad','Кадастровый номер',docs.egrn?.state==='record'?'green':'yellow',cad,'',originDoc(docs.egrn),'Привязка разделов совпадает; статус относится только к зафиксированному источнику.','go-gipland');
  else optional('plot','cad','Кадастровый номер',null,'','Паспорт участка','Для поиска и проверки документов; для быстрой арифметики площадь можно ввести без КН.','go-gipland');
@@ -125,7 +125,17 @@ function assess(state={},options={}){
    if(limit!==null&&!noReg&&!regConflict&&!d.contextError&&!cadIssue&&!split){
      add('tep','limit:'+key,label+' · нормативный предел','yellow',limit,unit,check?.source||'Из ограничений сценария','Для '+(floor!==null?floor+' эт.':'расчётного контура')+': '+fnum(limit)+(key==='kz'?'%':'')+'. '+(val!==null?'Расчётное значение '+fnum(val)+(key==='kz'?'%':'')+'; разница '+fnum(limit-val)+(key==='kz'?' п. п':'')+'. ':'')+'Применимость и редакцию проверяет специалист.',null,'outputs');
      if(val!==null&&val>limit+1e-7)add('tep','exceed:'+key,label+' · превышение','red',val,unit,check?.source||'Известный предел','Расчётное значение превышает '+limit+' '+unit+'. Сверьте основание и исправьте проект.','go-plot');
-   }else optional('tep','limit:'+key,label+' · нормативный предел',null,unit,check?.source||'ГПЗУ / ПЗЗ',(check?.source&&check.source!=='Не задан'?check.source+'. ':'')+'Предел не подтверждён для данной базы; не подставлять ноль.','go-plot');
+   }else{
+     // Explain the *actual* blocking condition on the same dashboard. A dash
+     // must never be confused with a zero or an unknown calculation result.
+     let missingLabel='Нет предела',reason='Нужна точная строка применимого регламента для '+(floor!==null?floor+' эт.':'расчётного контура')+'.',act='go-plot';
+     if(noReg||check?.source===D.NOT_SET){missingLabel='Нет регламента';reason='Градостроительный регламент не установлен. Это не нулевой предел; уточните применимый порядок использования участка.';act='go-gipland';}
+     else if(cadIssue||split||d.contextError||areaMismatch||d.areaError||regConflict||zoneConflict){missingLabel='Сверить контур';reason=d.contextError||d.areaError||(zoneConflict||regConflict?'Регламент или территориальная зона в источниках различаются. Сверьте оригинал.':'Расчётный контур расходится с документами участка. Сверьте номер, площадь и принадлежность.');act='go-gipland';}
+     else if(!zone&&!present(d.site?.zone)&&!d.site?.floorTable){missingLabel='Зона не задана';reason='Кадастровый номер и площадь не определяют нормативный предел. '+(present(g.gpzu)?'Источник ГПЗУ указан, но территориальная зона ещё не принята. ':'В проекте нет принятого ГПЗУ с территориальной зоной. ' )+'Загрузите читаемый PDF ГПЗУ именно в этот проект.';act='go-gipland';}
+     else if(check?.source&&check.source!=='Не задан'){missingLabel='Нужна сверка';reason=check.source;}
+     else if(present(g.gpzu)&&!d.site?.floorTable){missingLabel='Нет таблицы';reason='Реквизиты ГПЗУ есть, но применимый коэффициент или таблица по этажности не приняты. Повторно загрузите PDF или сверьте документ.';act='go-gipland';}
+     const rr={id:'limit:'+key,label:label+' · нормативный предел',value:null,unit,origin:check?.source||'ГПЗУ / ПЗЗ',detail:reason+' Предел не подтверждён; ноль не подставляется.',action:act,actionLabel:actLabel(act),scope,missingLabel};put('tep',rr,'optional');
+   }
  }
  // Normative needs and project provisions are separate; use established engine outputs.
  const facts=[['parking','Потребность в парковке','м/м',usingCase?selected.parking:c.total],['green',usingCase?'Озеленение · резерв сценария':c.vegetationHighRise?'Озеленение · условный ориентир (>17 эт.)':'Озеленение · потребность','м²',usingCase?selected.greenArea:c.vegetation],['doo','Детский сад · потребность','мест',usingCase?selected.doo:c.doo],['school','Школа · потребность','мест',usingCase?selected.school:c.school],['kids','Детские площадки · ориентир','м²',usingCase?selected.kids:c.kids],['sport','Спортивные площадки · ориентир','м²',usingCase?selected.sport:c.sport]];

@@ -27,7 +27,7 @@ if(s.review34!=null)(typeof module==='object'?require('./review34-engine.js'):ro
 if(s.input60!=null)(typeof module==='object'?require('./input60'):root.Input60).validate(s.input60);
 if(s.concept63!=null)(typeof module==='object'?require('./concept63'):root.Concept63).validate(s.concept63);
 if(s.power60!=null)(typeof module==='object'?require('./power60'):root.Power60).validate(s.power60);
-if(s.maps30!=null){(typeof module==='object'?require('./map-engine'):root.Map30).checkDB(s.maps30);for(const p of s.maps30){(typeof module==='object'?require('./zone57'):root.Zone57).validateMapData(p);(typeof module==='object'?require('./geo60'):root.Geo60).validateMapData(p);}}
+if(s.maps30!=null){(typeof module==='object'?require('./map-engine'):root.Map30).checkDB(s.maps30);for(const p of s.maps30){if(p.gpzu797!=null)(typeof module==='object'?require('./gpzuGeo797'):root.GpzuGeo797).validateMetadata(p);(typeof module==='object'?require('./zone57'):root.Zone57).validateMapData(p);(typeof module==='object'?require('./geo60'):root.Geo60).validateMapData(p);}}
 if(s.sources75!=null)(typeof module==='object'?require('./sources75'):root.Sources75).validate(s.sources75);
 if(s.parcels46!=null)(typeof module==='object'?require('./parcel46'):root.Parcel46).validate(s.parcels46);
 if(s.grid29!=null&&root.Cad29)root.Cad29.validGrid(s.grid29);

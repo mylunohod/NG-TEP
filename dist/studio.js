@@ -394,16 +394,17 @@ async function read(e){
  const file=e.target.files[0];if(!file)return;const s=state,old=JSON.stringify(s),stage=page==='wizard'?wizard:null;
  try{
  if(file.size>33554432)throw Error('Файл превышает 32 МиБ');
- let rows,rs,template=false;
+ let rows,rs,template=false,modernBackup=false;
  const sig=new Uint8Array(await file.slice(0,4).arrayBuffer());
  if(sig[0]===0x50&&sig[1]===0x4b&&sig[2]===3&&sig[3]===4){rows=await NGExcel.read(file);template=rows[0]?.[0]!==NGSnapshot.schema;rs=template?A.importRows(rows):NGSnapshot.fromRows(rows)}
- else {const input=(await file.text()).replace(/^\uFEFF/,'').trimStart();if(!input.startsWith('{')&&!input.startsWith('['))throw Error('Нужен файл XLSX или резервная копия JSON.');rs=NGSnapshot.unpack(JSON.parse(input))}
+ else {const input=(await file.text()).replace(/^\uFEFF/,'').trimStart();if(!input.startsWith('{')&&!input.startsWith('['))throw Error('Нужен файл XLSX или резервная копия JSON.');const parsed=JSON.parse(input);modernBackup=parsed?.schema===NGSnapshot.schema&&typeof parsed.app==='string'&&/^0\.(?:2[6-9]|[3-9]\d)(?:\.|$)/.test(parsed.app);rs=NGSnapshot.unpack(parsed)}
  if(stage==='C'&&template&&rs.some(r=>r.snapshot.opt.stage!=='pd'))throw Error('Для утверждённой ПД укажите стадию pd в шаблоне или откройте его как ТЭП архитектора.');
  if(!rs.length)throw Error('Нет проектов');
  const i=rs.length===1?0:Number(prompt(rs.slice(0,20).map((r,i)=>(i+1)+' · '+r.snapshot.opt.name+' / '+r.variant).join('\n')+'\nВыберите номер от 1 до '+rs.length))-1;
  if(!rs[i])throw Error('Проект не выбран');
  const next=A.normalize(NGSnapshot.validate(rs[i].snapshot));
- if(!template&&next.opt.balance24==null&&next.opt.scope!=='separate'&&!PlanningEngine.study(next).hasTEP&&confirm('В файле нет указания метода расчёта. Использовать геометрию 0.24 без авторезервов? Отмена сохранит основной метод 0.26 с балансом территории.'))next.opt.balance24='geometry';
+ if(modernBackup&&next.opt.balance24==null)next.opt.balance24='balance';
+ if(!template&&!modernBackup&&next.opt.balance24==null&&next.opt.scope!=='separate'&&!PlanningEngine.study(next).hasTEP&&confirm('В файле нет указания метода расчёта. Использовать геометрию 0.24 без авторезервов? Отмена сохранит основной метод 0.26 с балансом территории.'))next.opt.balance24='geometry';
  if(template){next.stage27=stage==='C'?'C':'B';next.link27=next.stage27==='C'?'fact':'project';next.linkLand27=true;PlanningEngine.attachExcel(next,rs[i].id,file.name)}
  if(state!==s||old!==JSON.stringify(s))throw Error('Проект изменился во время чтения');
  if(replace(next)){render();C.sync(state);P.render();storeCurrent();go('home')}

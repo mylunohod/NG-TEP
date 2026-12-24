@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1] / 'dist'
 ORIGIN = 'https://history.invalid/'
@@ -59,17 +59,25 @@ def main():
                 p.locator('#ng27 button[data-act=new]').first.click()
             form.wait_for()
 
-        def open_history():
+        def open_history(expected, empty_status='пока нет'):
             summary.press('Enter')
-            history.locator('[role=status]').wait_for()
-            return picks.all_text_contents()
+            # <details> exposes the previous status before the toggle handler
+            # rebuilds the rows. Wait for the requested result, including order.
+            status = history.locator('[role=status]')
+            expect(status).to_be_visible()
+            if expected:
+                expect(picks).to_have_text(expected)
+            else:
+                expect(status).to_contain_text(empty_status)
+                expect(picks).to_have_count(0)
+            assert picks.all_text_contents() == expected
 
-        assert open_history() == [] and 'пока нет' in history.inner_text()
+        open_history([])
         summary.press('Escape')
         form.locator('[name=region]').select_option('tver')
         cad.fill('bad')
         docs.click()
-        assert open_history() == []
+        open_history([])
         summary.press('Escape')
         cad.fill('  '+CAD.replace(':', ' : ')+'  ')
         docs.click()
@@ -79,9 +87,9 @@ def main():
         draft()
         assert not cad.input_value()
         before = p.evaluate('JSON.stringify(state)')
-        assert open_history() == [CAD]
+        open_history([CAD])
         assert history.locator('time').get_attribute('datetime')
-        for width in (1366, 320, 390):
+        for width in (1920, 1366, 320, 390):
             p.set_viewport_size(dict(width=width, height=768))
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
             assert picks.first.evaluate('e=>e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+1')
@@ -99,7 +107,8 @@ def main():
         field.fill(OTHER)
         accept = False
         p.locator('#m30Online').click()
-        assert open_history() == [CAD] and not calls
+        open_history([CAD])
+        assert not calls
         accept = True
         p.locator('#m30Online').click()
         p.get_by_text('Учебная ошибка', exact=True).wait_for()
@@ -110,19 +119,19 @@ def main():
         assert field.input_value() == CAD and len(calls) == 1
         p.locator('#m30Region').select_option('tver')
         field.press('Enter')
-        assert open_history() == [CAD, OTHER]
+        open_history([CAD, OTHER])
         p.evaluate("Studio.go('cad29')")
         p.locator('#cr29').select_option('tver')
         ids = ['69:99:9999999:'+str(990000000000+i) for i in range(22)]
         p.locator('#cq29').fill('; '.join(ids))
         p.locator('[data-act=find29]').click()
-        assert open_history() == ids[::-1][:20]
+        open_history(ids[::-1][:20])
         history.get_by_role('button', name='Удалить '+ids[-1]).click()
         assert picks.all_text_contents() == ids[::-1][1:20]
         for profile in ('other', 'demo', 'first'):
             p.reload()
             draft()
-            assert open_history() == (ids[::-1][1:20] if profile == 'first' else [])
+            open_history(ids[::-1][1:20] if profile == 'first' else [])
         clear = history.get_by_text('Очистить историю', exact=True)
         accept = False
         clear.click()
@@ -132,7 +141,7 @@ def main():
         assert not picks.count()
         p.reload()
         draft()
-        assert open_history() == []
+        open_history([])
         summary.press('Escape')
         form.locator('[name=region]').select_option('tver')
         form.locator('[name=area]').fill('12000')
@@ -140,11 +149,12 @@ def main():
         form.locator('[type=submit]').click()
         p.wait_for_function('Number(state.shared.land)===12000')
         draft()
-        assert open_history() == [] and len(calls) == 1
+        open_history([])
+        assert len(calls) == 1
         p.evaluate("""()=>{const get=Storage.prototype.getItem;
           Storage.prototype.getItem=function(k){if(k.startsWith('ng.cadHistory.'))throw Error('blocked');return get.call(this,k)}}""")
         summary.press('Escape')
-        assert open_history() == [] and 'недоступна' in history.inner_text()
+        open_history([], 'недоступна')
         form.locator('[name=region]').select_option('tver')
         cad.fill(CAD)
         docs.click()

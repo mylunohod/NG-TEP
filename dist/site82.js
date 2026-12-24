@@ -54,10 +54,20 @@ function assess(s,work,study){
  const floor=d.concept?d.selected?.fl:w.metrics.find(x=>x.id==='floors')?.value;
  const row=permitted&&D.floorLimits(g.floorTable).find(x=>x.floor===floor);
  const exact=!!row&&d.limits.kz!=null&&d.limits.kpd!=null;
+ const differs=exact&&(row.kz!==d.limits.kz||row.kpd!==d.limits.kpd);
+ const applied=(key,docValue)=>{
+  if(!exact)return 'Применимость предела не подтверждена; нормативная оценка недоступна.';
+  const value=d.limits[key],known=[['Концепция',s.planning?.site?.[key]],
+   ['Паспорт участка',g[key==='kz'?'maxKz':'maxKpd']],['Аудит',s.audit?.[key==='kz'?'kzMax':'kpdMax']]]
+   .filter(([,v])=>v!=null&&String(v).trim()!==''&&Number(String(v).replace(',','.'))===value).map(([label])=>label);
+  return [d.sources[key],value!==docValue?'Применённый предел отличается от строки ГПЗУ'+(known.length?' · '+known.join(', '):''):'Совпадает со строкой ГПЗУ',
+   'Предварительная оценка; сверить источники и применимость'].filter(Boolean).join(' · ');
+ };
+ const factNote=(formula)=>formula+(noReg?' · '+(d.concept?'Сценарное':'Фактическое')+' отношение, регламент не установлен; без оценки соответствия.':!exact?' · '+(d.concept?'Сценарное':'Фактическое')+' отношение, предел не подтверждён; без оценки соответствия.':'');
  const status=noReg?D.NOT_SET:blocked?'Конфликт или устаревшая привязка. Сверьте участок.':
   !cad?'Нужен один кадастровый номер':!d.land?'Нет площади участка':wrongUse?'ВРИ не допускает использование':changedZone?'Зона изменена после импорта. Сверьте ГПЗУ.':
   g.gpzu&&age.status!=='within'?age.message:!bound?'Нет подтверждённой таблицы для участка':
-  !exact?'Нет применимой строки для точной этажности':'По ГПЗУ. Сверьте ВРИ, зону и редакцию ПЗЗ.';
+  !exact?'Нет применимой строки для точной этажности':differs?'Применённый предварительный предел отличается от строки ГПЗУ. Сверьте источники.':'По ГПЗУ. Сверьте ВРИ, зону и редакцию ПЗЗ.';
  const rows=[
   ['Участок',cad||unknown,w.plot.region||'Муниципалитет не указан'],
   ['Площадь',fmt(blocked?null:d.land,'м²'),!blocked&&g.provenance?.land?.parcel===cad&&Number(g.provenance.land.value)===d.land?
@@ -66,10 +76,12 @@ function assess(s,work,study){
   ['Зона',zone||unknown,g.vriText||'ВРИ требует сверки'],
   ['Основание',status,bound?source||'Сверьте страницы ГПЗУ':d.pzzFallback?P.tverZh5Source:'Сверьте документы участка'],
   ['Этажность',fmt(blocked?null:floor,'эт.',0),d.concept?'Сценарий · '+(d.selected?.name||'не выбран'):'Введённые ТЭП'],
-  ['Предел Кз',fmt(exact?row.kz:null,'%'),'По строке ГПЗУ, применимость предварительная'],
-  ['Предел КПЗ',fmt(exact?row.kpd:null),'Без единиц. Только точное совпадение этажности'],
-  ['Расчётный Кз',fmt(blocked||noReg?null:d.kz.current,'%'),'Пятно застройки / площадь ЗУ × 100 %'],
-  ['Расчётный КПЗ',fmt(blocked||noReg?null:d.kpd.current),'Надземная площадь / площадь ЗУ'],
+  ['Кз · по ГПЗУ',fmt(row?row.kz:null,'%'),row?source+' · '+floor+' эт. · Документальное значение; применимость сверить':'Нет применимой строки ГПЗУ'],
+  ['КПЗ · по ГПЗУ',fmt(row?row.kpd:null),row?source+' · '+floor+' эт. · Документальное значение; применимость сверить':'Нет применимой строки ГПЗУ'],
+  ['Предел Кз',fmt(exact?d.limits.kz:null,'%'),applied('kz',row?.kz)],
+  ['Предел КПЗ',fmt(exact?d.limits.kpd:null),applied('kpd',row?.kpd)],
+  ['Расчётный Кз',fmt(blocked?null:d.kz.current,'%'),factNote('Пятно застройки / площадь ЗУ × 100 %')],
+  ['Расчётный КПЗ',fmt(blocked?null:d.kpd.current),factNote('Надземная площадь / площадь ЗУ')],
   ...w.metrics.filter(m=>['apartments','area','sales','gfa','footprint','population'].includes(m.id)).map(m=>
    [m.label,fmt(blocked||m.status==='red'?null:m.value,m.unit,['apartments','population'].includes(m.id)?0:2),m.origin||'Нет источника'])
  ];

@@ -50,3 +50,35 @@ check('Cost source, separate items, no invented budget or repeated multiplier',(
  for(const item of m.results[1].statusRows.filter(r=>r.key in E.scope82))
   A.equal(item.value,E.scope82[item.key]?0:null);
 });
+
+check('Document row versus effective stricter limits, with source and maxima',()=>{
+ const s=ready();s.planning.site={...s.planning.site,kz:25,kpd:2.5};
+ const d=P.study(s),a=S.assess(s),why=k=>a.rows.find(r=>r[0]===k)[2];
+ A.deepEqual([d.kz.limit,d.kpd.limit],[25,2.5]);
+ A.deepEqual([d.kz.maxArea,d.kpd.maxArea],[3500,35000]);
+ A.deepEqual(limits(s),['25,00 %','2,50']);
+ A.deepEqual([row(s,'Кз · по ГПЗУ'),row(s,'КПЗ · по ГПЗУ')],['30,00 %','3,00']);
+ A.match(why('Кз · по ГПЗУ'),/Учебный ГПЗУ/);A.match(why('Предел Кз'),/Концепция/);
+ A.match(a.status,/отличается.*Сверьте источники/);
+ A.doesNotMatch(why('Предел Кз'),/соответствует|PASS/);
+});
+check('Missing regulation preserves entered ratios without a normative PASS',()=>{
+ const s=base();s.shared.land=1000;s.gip.land={cad,regStatus:D.NOT_SET,zone:'ОПЛ'};
+ s.houses=[{method:'direct',name:'Учебный',floors:5,footprint:200,gfa:1000,area:800,apartments:12}];
+ const a=S.assess(s),d=P.study(s),why=k=>a.rows.find(r=>r[0]===k)[2];
+ A.equal(a.status,D.NOT_SET);A.deepEqual(limits(s),none);
+ A.deepEqual([row(s,'Кз · по ГПЗУ'),row(s,'КПЗ · по ГПЗУ')],none);
+ A.deepEqual([row(s,'Расчётный Кз'),row(s,'Расчётный КПЗ')],['20,00 %','1,00']);
+ A.match(why('Расчётный Кз'),/без оценки соответствия/);
+ A.deepEqual([d.kz.limit,d.kpd.limit,d.kz.delta,d.kpd.delta],[null,null,null,null]);
+ const w=require('./dist/work79-engine').assess(s);for(const r of w.metrics.filter(m=>['kz','kpd','limit:kz','limit:kpd'].includes(m.id)))A.notEqual(r.status,'green');
+ delete s.gip.land.regStatus;A.deepEqual(limits(s),none);A.deepEqual([row(s,'Расчётный Кз'),row(s,'Расчётный КПЗ')],['20,00 %','1,00']);
+ A.match(S.assess(s).rows.find(r=>r[0]==='Расчётный Кз')[2],/предел не подтверждён/);
+ delete s.houses[0].footprint;A.equal(row(s,'Расчётный Кз'),'Нет данных');
+});
+check('Conflict blocks document and effective limits, not falsely a verified norm',()=>{
+ const s=ready();s.shared.land++;
+ A.deepEqual(limits(s),none);A.deepEqual([row(s,'Кз · по ГПЗУ'),row(s,'КПЗ · по ГПЗУ')],none);
+ A.deepEqual([row(s,'Расчётный Кз'),row(s,'Расчётный КПЗ')],none);
+ A.match(S.assess(s).status,/Конфликт/);
+});

@@ -4,7 +4,7 @@
 const node=typeof module==='object',dep=(file,global)=>node?require('./'+file):root[global];
 const E=()=>dep('concept796-engine','Concept796'),L=()=>dep('layout77','Layout77'),B=()=>dep('layout75','Layout75'),G=()=>dep('map-engine','Map30'),C=()=>dep('vendor/clip','polygonClipping'),M=()=>dep('model','Model');
 const num=Number.isFinite,eps=1e-6,need=(x,m)=>{if(!x)throw Error(m)},copy=x=>JSON.parse(JSON.stringify(x)),sum=a=>a.reduce((s,v)=>s+v,0),area=r=>r.w*r.h;
-const freeze=x=>{if(x&&typeof x==='object'&&!Object.isFrozen(x)){Object.freeze(x);for(const v of Object.values(x))freeze(v)}return x},created=new WeakSet();
+const freeze=x=>{if(x&&typeof x==='object'&&!Object.isFrozen(x)){Object.freeze(x);for(const v of Object.values(x))freeze(v)}return x},created=new WeakSet(),histories=new WeakMap(),historyLimit=30;
 const types=Object.freeze({perimeter:'Открытый / периметральный квартал',towers:'Башни вокруг двора',sections:'Секции вдоль двора'});
 const defaultInput=Object.freeze({...E().defaultInput,quarterType:'perimeter',count:4,floorsLow:4,floorsHigh:6});
 const demoInput=Object.freeze({...E().demoInput,quarterType:'perimeter',count:3,floorsLow:4,floorsHigh:6,width:10,depth:20,gap:5,step:5,parking:10,green:180,kids:80,sport:50});
@@ -34,6 +34,41 @@ function shape(o,kind,rotation,opposite){
  const all=[...boxes,yard,road],x=Math.min(...all.map(r=>r.x)),y=Math.min(...all.map(r=>r.y));
  return {boxes:boxes.map(r=>shift(r,-x,-y)),yard:shift(yard,-x,-y),road:shift(road,-x,-y),w:Math.max(...all.map(r=>r.x+r.w))-x,h:Math.max(...all.map(r=>r.y+r.h))-y,vertical:!!rotation};
 }
+// Strictly determine the applicable preliminary envelope for the floors actually
+// used, not for unplaced floors in the original input range. Layout77.parse
+// also checks the explicit uniform limits, fixed footprint, parking and proof.
+function limitsFor(c,input,floors){
+ const unique=[...new Set(floors)].sort((a,b)=>a-b);
+ need(unique.length&&unique.every(x=>Number.isSafeInteger(x)&&x>=1&&x<=200),'Проверьте этажность корпуса.');
+ const rows=unique.map(floors=>{const parsed=L().parse({...input,template:'section',floors},c);
+  return {floor:floors,kz:parsed.kz,kpd:parsed.kpd,exact:!!parsed.row};});
+ return {kz:Math.min(...rows.map(x=>x.kz)),kpd:Math.min(...rows.map(x=>x.kpd)),floorsLow:unique[0],floorsHigh:unique.at(-1),rows};
+}
+const actualParts=v=>[v.road,...v.buildings.flatMap(b=>b.parts),...v.paths,...v.parking,...Object.values(v.amenities).flat()];
+// A single arithmetic path for generated and edited variants. Never derive
+// confirmed sales, cost or design compliance from a geometric preview.
+function measure(v,o,c){
+ const g=c.geometry,count=v.buildings.length,footprint=sum(v.buildings.flatMap(b=>b.parts).map(area)),gross=sum(v.buildings.map(b=>sum(b.parts.map(area))*b.floors));
+ const mgnPlaced=v.parking.filter(p=>p.kind==='mgn').length,allocated=Object.fromEntries(Object.entries(v.amenities).map(([k,a])=>[k,sum(a.map(area))])),usedArea=sum(actualParts(v).map(area));
+ const deficits={parking:o.parking===null?null:Math.max(0,o.parking-v.parking.length),mgn:o.mgn===null?null:Math.max(0,o.mgn-mgnPlaced),...Object.fromEntries(Object.entries(allocated).map(([k,n])=>[k,o[k]===null?null:Math.max(0,o[k]-n)]))};
+ need(usedArea<=g.free+eps,'Нарушен баланс свободного контура.');
+ need(footprint<=g.land*v.limits.kz/100+eps,'Пятно превышает применимый консервативный предел Кз.');
+ need(gross<=g.land*v.limits.kpd+eps,'Надземная площадь превышает применимый консервативный предел КПЗ.');
+ need(c.lock?.footprint==null||Math.abs(footprint-c.lock.footprint)<=.005,'Заданные корпуса не совпадают с фиксированным пятном.');
+ const lockParkingDeficit=c.lock?.surface!=null&&v.parking.length<c.lock.surface;
+ Object.assign(v,{allocated,deficits,count,requested:o.count,footprint,gross,kz:footprint/g.land*100,kpd:gross/g.land,usedArea,freeArea:g.free,unused:Math.max(0,g.free-usedArea),mgnPlaced,lockParkingDeficit,complete:count===o.count&&!lockParkingDeficit&&v.approachCount===count&&Object.values(deficits).every(x=>x!=null&&x<=eps),core:null});
+ v.sold=o.eff==null?null:gross*o.eff/100;v.apartments=v.sold==null||o.avg==null?null:Math.floor(v.sold/o.avg);v.people=v.apartments==null||o.people==null?null:Math.ceil(v.apartments*o.people);v.commercial=o.commercial==null?null:gross*o.commercial/100;
+ if(c.project&&v.sold!=null&&v.apartments!=null&&v.people!=null&&v.commercial!=null)try{
+  const mv=M().normalize({land:g.land,footprint,gfa:gross,area:v.sold,sales:v.sold,apartments:v.apartments,population:v.people,commercial:v.commercial});
+  const calc=M().calc(mv,{...M().options(c.project),popMode:'project',reduction:'none'});
+  v.core={total:calc.total??null,long:calc.l??null,short:calc.g??null,kind:calc.kind||'all',doo:calc.doo??null,school:calc.school??null,sourceError:calc.parcelNormError72??null,kids:calc.kids??null,sport:calc.sport??null,green40:calc.green40??null,vegetation:calc.vegetation??null,conditional:!!calc.conditional};
+ }catch{}
+ // Differences remain screening-only: total demand and surface placement are
+ // distinct; underground and external provision is not demonstrated here.
+ const metricGap=(key,actual)=>num(v.core?.[key])?Math.max(0,v.core[key]-actual):null;
+ v.normGaps={parking:metricGap('total',v.parking.length),green:metricGap('green40',v.allocated.green),vegetation:metricGap('vegetation',v.allocated.green),kids:metricGap('kids',v.allocated.kids),sport:metricGap('sport',v.allocated.sport)};
+ return v;
+}
 function build(project,input={},opts={}){
  const demo=opts.demo===true,conditional=!demo&&opts.conditional===true;
  const a={...(demo?demoInput:defaultInput),...copy(input)},kind=a.quarterType;
@@ -45,9 +80,7 @@ function build(project,input={},opts={}){
  // It also proves high-floor row exists; low-floor row is independently required below.
  const base=E().build(project,{...a,count,floors:high,template:'section'},{demo,conditional});
  const c=base.context,o=L().parse({...base.input,count,floors:high,template:'section'},c),g=c.geometry,free=base.free;
- const lo=L().parse({...base.input,count,floors:low,template:'section'},c);
- const kz=Math.min(o.kz,lo.kz),kpd=Math.min(o.kpd,lo.kpd);
- const floors=Array.from({length:count},(_,i)=>i%2===0?low:high);
+ const floors=Array.from({length:count},(_,i)=>i%2===0?low:high),limits=limitsFor(c,base.input,floors),{kz,kpd}=limits;
  const footprint=o.width*o.depth*count,gross=o.width*o.depth*sum(floors);
  const params={...o,kz,kpd,floorsLow:low,floorsHigh:high,quarterType:kind};
  const result={variants:[],reason:'',o:params,lock:c.lock};
@@ -85,20 +118,7 @@ function build(project,input={},opts={}){
     if(q){used.push(q);amenities[key].push(q)}
     else if(key==='green'){for(let i=0;i<4;i++){q=place(value/4,yardBox,[])||place(value/4,scanBox,[yard]);if(!q)break;used.push(q);amenities[key].push(q)}}
    }
-   const mgnPlaced=parking.filter(p=>p.kind==='mgn').length,allocated=Object.fromEntries(Object.entries(amenities).map(([k,a])=>[k,sum(a.map(area))])),usedArea=sum(used.map(area));
-   const deficits={parking:o.parking===null?null:Math.max(0,o.parking-parking.length),mgn:o.mgn===null?null:Math.max(0,o.mgn-mgnPlaced),...Object.fromEntries(Object.entries(allocated).map(([k,n])=>[k,o[k]===null?null:Math.max(0,o[k]-n)]))};
-   need(usedArea<=g.free+eps,'Нарушен баланс свободного контура.');
-   const v={buildings,road,yard,paths,parking,amenities,allocated,deficits,count,requested:count,footprint,gross,kz:footprint/g.land*100,kpd:gross/g.land,usedArea,freeArea:g.free,unused:Math.max(0,g.free-usedArea),mgnPlaced,approachCount,vertical:pattern.vertical,complete:approachCount===count&&Object.values(deficits).every(x=>x!=null&&x<=eps),core:null};
-   v.sold=o.eff==null?null:gross*o.eff/100;v.apartments=v.sold==null||o.avg==null?null:Math.floor(v.sold/o.avg);v.people=v.apartments==null||o.people==null?null:Math.ceil(v.apartments*o.people);v.commercial=o.commercial==null?null:gross*o.commercial/100;
-   if(c.project&&v.sold!=null&&v.apartments!=null&&v.people!=null&&v.commercial!=null)try{
-    const mv=M().normalize({land:g.land,footprint,gfa:gross,area:v.sold,sales:v.sold,apartments:v.apartments,population:v.people,commercial:v.commercial});
-    const calc=M().calc(mv,{...M().options(c.project),popMode:'project',reduction:'none'});
-    v.core={total:calc.total??null,long:calc.l??null,short:calc.g??null,kind:calc.kind||'all',doo:calc.doo??null,school:calc.school??null,sourceError:calc.parcelNormError72??null,kids:calc.kids??null,sport:calc.sport??null,green40:calc.green40??null,vegetation:calc.vegetation??null,conditional:!!calc.conditional};
-   }catch{}
-   // Differences to the shared calculation are screening-only. Surface bays do
-   // not prove total parking provision; other sources and methodologies need review.
-   const metricGap=(key,actual)=>num(v.core?.[key])?Math.max(0,v.core[key]-actual):null;
-   v.normGaps={parking:metricGap('total',v.parking.length),green:metricGap('green40',v.allocated.green),vegetation:metricGap('vegetation',v.allocated.green),kids:metricGap('kids',v.allocated.kids),sport:metricGap('sport',v.allocated.sport)};
+   const v=measure({buildings,road,yard,paths,parking,amenities,approachCount,vertical:pattern.vertical,limits,editRevision:0},params,c);
    const signature=JSON.stringify([boxes,road,yard]);if(!seen.has(signature)){seen.add(signature);candidates.push(v)}
   }
  }
@@ -108,8 +128,81 @@ function build(project,input={},opts={}){
 }
 const assert=p=>need(p&&created.has(p),'Квартальный эскиз не сформирован в текущей сессии.');
 function valid(p,project){try{assert(p);return E().valid(p.basePlan,project)}catch{return false}}
+const safeIndex=(n,arr)=>Number.isInteger(n)&&n>=0&&n<arr.length;
+const own=(o,k)=>Object.hasOwn(o,k);
+function editorVariant(p,index,project){
+ assert(p);need(valid(p,project),'Исходный проект изменился или недоступен. Повторно постройте квартальный эскиз.');
+ need(safeIndex(index,p.result.variants),'Вариант эскиза не найден.');return p.result.variants[index];
+}
+function stateFor(p,i){return histories.get(p)?.[i]||{past:[],future:[]}}
+function history(p,index=0){assert(p);need(safeIndex(index,p.result.variants),'Вариант эскиза не найден.');const h=stateFor(p,index);return {canUndo:h.past.length>0,canRedo:h.future.length>0,undoCount:h.past.length,redoCount:h.future.length,limit:historyLimit};}
+function derive(p,index,variant,h){
+ // Keep the genuine immutable basePlan. Copying it or synthesizing a new map
+ // would invalidate the independently checked CRS/source binding to OSM.
+ const hs={...histories.get(p),[index]:h};
+ const manualEdits=Object.entries(hs).flatMap(([i,x])=>x.past.map(y=>({variantIndex:+i,...y.op})));
+ const variants=p.result.variants.map((v,i)=>i===index?variant:v);
+ const plan=freeze({...p,result:{...p.result,variants},manualEdits});created.add(plan);histories.set(plan,hs);return plan;
+}
+function finiteRect(r){return r&&[r.x,r.y,r.w,r.h].every(num)&&r.w>eps&&r.h>eps;}
+function inside(r,free){return finiteRect(r)&&B().area(C().difference(poly(r),free))<=Math.max(eps,area(r)*1e-10);}
+function fitsEdit(r,free,used){return inside(r,free)&&used.every(q=>L().overlap(r,q)<=eps);}
+function recheckAndRepath(v,p){
+ const o=p.result.o,free=p.free;
+ const nonBuildings=[v.road,...v.parking,...Object.values(v.amenities).flat()];
+ need(inside(v.yard,free),'Контур двора выходит за известную область.');
+ const used=[];
+ for(const r of nonBuildings){need(fitsEdit(r,free,used),'Геометрия проезда, парковок или площадок нарушает свободный контур.');used.push(r);}
+ for(let i=0;i<v.buildings.length;i++){
+  const b=v.buildings[i],box=b.box;
+  // Quarter800 has a single rectangular section per building. Check both
+  // representation and retained footprint, rather than accepting arbitrary parts.
+  need(b.parts.length===1&&['x','y','w','h'].every(k=>b.parts[0][k]===box[k]),'Неподдерживаемая форма корпуса.');
+  need(v.buildings.slice(0,i).every(q=>B().dist(box,q.box)>=o.gap-eps&&L().overlap(box,q.box)<=eps),'Нарушен заданный интервал между корпусами или их пятна пересекаются.');
+  need(fitsEdit(box,free,[...used,v.yard]),'Корпус пересекает проезд, парковку, площадку, двор или выходит за доступный контур.');
+  used.push(box);
+ }
+ // No stale approaches: recompute all straight geometric paths; a blocked
+ // approach is an explicit incomplete condition, not an automatic relocation
+ // of some other user object. A touching edge can count as zero-area access.
+ v.paths=[];v.approachCount=0;
+ for(const [i,b] of v.buildings.entries()){
+  const path=(L().connectedPath(b.box,v.road,v.vertical,o.pathWidth)||[]).find(q=>[q.x,q.y,q.w,q.h].every(num)&&q.w>=0&&q.h>=0&&(q.w<=eps||q.h<=eps||fitsEdit(q,free,[...used,v.yard])));
+  if(path){v.approachCount++;if(area(path)>eps){used.push(path);v.paths.push({...path,id:i+1});}}
+ }
+ return measure(v,o,p.context);
+}
+function edit(p,index,buildingIndex,patch,project){
+ const old=editorVariant(p,index,project);need(safeIndex(buildingIndex,old.buildings),'Корпус не найден.');
+ need(patch&&typeof patch==='object'&&!Array.isArray(patch)&&Object.keys(patch).every(k=>['dx','dy','rotate','rotation','floors'].includes(k))&&!(own(patch,'rotate')&&own(patch,'rotation')),'Параметр редактирования не поддерживается.');
+ const dx=own(patch,'dx')?patch.dx:0,dy=own(patch,'dy')?patch.dy:0,rotation=own(patch,'rotate')?patch.rotate:own(patch,'rotation')?patch.rotation:0,b0=old.buildings[buildingIndex];
+ const floors=own(patch,'floors')?patch.floors:b0.floors;
+ need(num(dx)&&num(dy)&&Math.abs(dx)<1e7&&Math.abs(dy)<1e7&&[-90,0,90].includes(rotation),'Смещение в метрах и поворот 0°/±90° должны быть конечными числами.');
+ need(Number.isSafeInteger(floors)&&floors>=1&&floors<=200,'Проверьте этажность корпуса (целое число 1–200).');
+ need(!p.conditional||floors===b0.floors,'Исторический ГПЗУ: смена этажности недопустима. Постройте новую условную схему по точной строке принятого сценария.');
+ if(dx===0&&dy===0&&rotation===0&&floors===b0.floors)return p;
+ const v=copy(old),b=v.buildings[buildingIndex],w=rotation?b.box.h:b.box.w,h=rotation?b.box.w:b.box.h;
+ // A 90° turn is around the centre of the existing footprint. dx/dy are
+ // relative metres in the immutable source frame, applied after rotation.
+ const r=rect(b.box.x+(b.box.w-w)/2+dx,b.box.y+(b.box.h-h)/2+dy,w,h);
+ need(finiteRect(r)&&Math.abs(area(r)-area(b.box))<=eps,'Изменение площади пятна корпуса недопустимо.');
+ v.buildings[buildingIndex]={...b,box:r,parts:[r],floors,flipped:rotation?!b.flipped:b.flipped};
+ v.limits=limitsFor(p.context,p.input,v.buildings.map(q=>q.floors));
+ v.editRevision=(old.editRevision||0)+1;
+ recheckAndRepath(v,p);
+ const h0=stateFor(p,index),op=freeze({buildingIndex,dx,dy,rotate:rotation,floors,at:new Date().toISOString()});
+ return derive(p,index,v,{past:[...h0.past,{variant:old,op}].slice(-historyLimit),future:[]});
+}
+function undo(p,index,project){
+ const current=editorVariant(p,index,project),h=stateFor(p,index);if(!h.past.length)return p;
+ const entry=h.past.at(-1);return derive(p,index,entry.variant,{past:h.past.slice(0,-1),future:[...h.future,{variant:current,op:entry.op}].slice(-historyLimit)});
+}
+function redo(p,index,project){
+ const current=editorVariant(p,index,project),h=stateFor(p,index);if(!h.future.length)return p;
+ const entry=h.future.at(-1);return derive(p,index,entry.variant,{past:[...h.past,{variant:current,op:entry.op}].slice(-historyLimit),future:h.future.slice(0,-1)});
+}
 function scene(p,index=0){
- assert(p);const v=p.result.variants[index],o=p.result.o,c=p.context;need(Number.isInteger(index)&&v,'Эскиз не найден. '+p.result.reason);
+ assert(p);const v=p.result.variants[index],o=p.result.o,c=p.context;need(Number.isInteger(index)&&v,'Эскиз не найден. '+p.result.reason);const limits=v.limits||o;
  const objects=[],add=(kind,id,parts,extra={})=>objects.push({kind,id,label:kinds[kind],parts:copy(parts),...extra}),metrics=[];
  // yard is an outline-only informational object. Portions of amenities may lie inside it.
  add('yard','yard',[v.yard],{outlineOnly:true,overlapAllowed:true});add('road','road',[v.road]);
@@ -119,8 +212,9 @@ function scene(p,index=0){
  for(const [k,rs] of Object.entries(v.amenities))rs.forEach((r,i)=>add(k,k+'-'+i,[r]));
  const f=(id,label,value,unit,detail='',status)=>metrics.push({id,label,value:num(value)?value:null,unit,detail,status:status||(num(value)?'preliminary':'unknown')});
  f('land','Площадь участка',c.geometry.land,'м²');f('free','Известная доступная область',v.freeArea,'м²');f('buildings','Корпусов размещено',v.count,'шт.');
- f('footprint','Пятно зданий',v.footprint,'м²','Σ непересекающихся пятен');f('gfa','Надземная площадь',v.gross,'м²','Σ пятно каждого корпуса × его этажность');f('kz','Кз',v.kz,'%');f('kzLimit','Консервативное ограничение Кз',o.kz,'%','Минимум применимых строк; не норматив смешанной этажности');f('kpd','КПЗ',v.kpd,'');f('kpdLimit','Консервативное ограничение КПЗ',o.kpd,'','Минимум применимых строк; не норматив смешанной этажности');
- f('housing','Площадь квартир (оценка)',v.sold,'м²');f('apartments','Квартиры (оценка)',v.apartments,'шт.');f('people','Жители (оценка)',v.people,'чел.');f('commercial','Оценка коммерции',v.commercial,'м²');f('sales','Реализуемая площадь',null,'м²');f('budget:housing','Бюджет',null,'₽','Не переносится автоматически');
+ f('footprint','Пятно зданий',v.footprint,'м²','Σ непересекающихся пятен');f('gfa','Надземная площадь',v.gross,'м²','Σ пятно каждого корпуса × его этажность');f('kz','Кз',v.kz,'%');f('kzLimit','Консервативное ограничение Кз',limits.kz,'%','Минимум применимых пределов по фактической этажности; не норматив смешанной этажности');f('kpd','КПЗ',v.kpd,'');f('kpdLimit','Консервативное ограничение КПЗ',limits.kpd,'','Минимум применимых пределов по фактической этажности; не норматив смешанной этажности');
+ f('housing','Площадь квартир (оценка)',v.sold,'м²');f('apartments','Квартиры (оценка)',v.apartments,'шт.');f('people','Жители (оценка)',v.people,'чел.');f('commercial','Оценка коммерции',v.commercial,'м²');f('sales','Реализуемая площадь',null,'м²');let budget=null;try{if(!p.demo&&p.basePlan.budgetBasis&&num(v.sold))budget=dep('economy75','Economy75').calc({housing:v.sold,commercial:v.commercial,gfa:v.gross,parking:null,land:c.geometry.land},p.basePlan.budgetBasis).housingBuild??null}catch(_){}
+ f('budget:housing','Оценка жилья по площади квартир',budget,'₽',budget==null?(p.basePlan.budgetReason||'Площадь квартир или проверенная ставка не заданы.')+' Не полный бюджет проекта.':'Условная площадь квартир × проверенная сопоставимая ставка. Не полная себестоимость и не прогноз прибыли; коммерция, отдельные расходы и сопоставимость с реализуемой площадью требуют сверки.');
  f('yard','Геометрическая площадь двора',area(v.yard),'м²','Контур, не дополнительная площадь. Площадки и зелень могут находиться внутри.');f('road','Проезд',area(v.road),'м²','Не нормативный пожарный проезд');f('approach','Прямые геометрические подходы',v.approachCount,'корп.','Из '+v.count+'; остальные подходы не проверены',v.approachCount<v.count?'deficit':'preliminary');
  f('parking','Наземных мест размещено',v.parking.length,'м/м');f('mgn','Из них МГН',v.mgnPlaced,'м/м');
  for(const k of ['green','kids','sport','other'])f(k,kinds[k],v.allocated[k],'м²');
@@ -131,13 +225,13 @@ function scene(p,index=0){
  const value=v.normGaps[id];f('normGap:'+id,label,value,unit,detail,value==null?'unknown':value>eps?'deficit':'preliminary');
  }
  f('actual:doo','Размещено мест ДОО',null,'мест');f('actual:school','Размещено мест школы',null,'мест');
- const warnings=[p.demo?'Учебная синтетическая схема, не проект.':p.conditional?'Исторический ГПЗУ: условная компоновка, не подтверждение актуального регламента.':'Проверенная исходная геометрия; эскиз не означает нормативное соответствие.',o.floorsLow!==o.floorsHigh?'Разная этажность. Применён минимум ограничений выбранных точных строк как консервативный фильтр; юридическая методика смешанной этажности не подтверждена.':'Единая этажность. Пределы не подтверждают нормативное соответствие.', 'Внутренний проезд не проверен как пожарный или внешний въезд. Прямые геометрические подходы: '+v.approachCount+' из '+v.count+' корпусов, доступность всех входов не подтверждена. Инсоляция, разрывы, МГН, рельеф, ЗОУИТ площадок и инженерные сети не рассчитаны.', 'Двор — контур, не дополнительная площадь. Неизвестные нормы/потребности не заменяются нулём.',...(q.sourceError?[q.sourceError]:[])];
+ const warnings=[p.demo?'Учебная синтетическая схема, не проект.':p.conditional?'Исторический ГПЗУ: условная компоновка, не подтверждение актуального регламента.':'Проверенная исходная геометрия; эскиз не означает нормативное соответствие.',limits.floorsLow!==limits.floorsHigh?'Разная этажность. Применён минимум ограничений по фактическим этажам (точные строки при наличии таблицы) как консервативный фильтр; юридическая методика смешанной этажности не подтверждена.':'Единая этажность. Пределы не подтверждают нормативное соответствие.', 'Внутренний проезд не проверен как пожарный или внешний въезд. Прямые геометрические подходы: '+v.approachCount+' из '+v.count+' корпусов, доступность всех входов не подтверждена. Инсоляция, разрывы, МГН, рельеф, ЗОУИТ площадок и инженерные сети не рассчитаны.', 'Двор — контур, не дополнительная площадь. Неизвестные нормы/потребности не заменяются нулём.',...(v.editRevision?['Ручной черновик. Проверены пересечения, известный контур, заданный интервал и Кз/КПЗ; прямые подходы пересчитаны, остальные размещённые объекты не передвигались. Изменения не перенесены в проект.']:[]),...(v.lockParkingDeficit?['Фиксированная наземная вместимость не достигнута.']:[]),...(q.sourceError?[q.sourceError]:[])];
  const zones=c.map.zones.map((z,i)=>({id:'zone-'+i,label:z.name,kind:z.kind,mode:z.mode,polys:copy(z.polys),modeLabel:G().modes[z.mode]}));
- return {quarter:true,quarterType:o.quarterType,bounds:bound(c.map.polys),boundary:copy(c.map.polys),free:copy(p.free),zones,objects,metrics,warnings,source:c.map.source,demo:p.demo,conditional:p.conditional,normativeStatus:'preliminary',targets:Object.fromEntries(['parking','mgn','green','kids','sport','other'].map(k=>[k,o[k]])),placed:{parking:v.parking.length,mgn:v.mgnPlaced,...copy(v.allocated)},deficits:copy(v.deficits),normGaps:copy(v.normGaps),complete:v.complete,core:copy(v.core),floors:o.floorsHigh,height:p.input.floorHeight==null?null:o.floorsHigh*p.input.floorHeight,floorRange:[o.floorsLow,o.floorsHigh],index,variantCount:p.result.variants.length};
+ return {quarter:true,quarterType:o.quarterType,bounds:bound(c.map.polys),boundary:copy(c.map.polys),free:copy(p.free),zones,objects,metrics,warnings,source:c.map.source,normativeEvidence:copy(c.normativeEvidence||[]),tableSource:c.tableSource||null,limits:copy(limits),editRevision:v.editRevision||0,demo:p.demo,conditional:p.conditional,normativeStatus:'preliminary',targets:Object.fromEntries(['parking','mgn','green','kids','sport','other'].map(k=>[k,o[k]])),placed:{parking:v.parking.length,mgn:v.mgnPlaced,...copy(v.allocated)},deficits:copy(v.deficits),normGaps:copy(v.normGaps),complete:v.complete,core:copy(v.core),floors:limits.floorsHigh,height:p.input.floorHeight==null?null:limits.floorsHigh*p.input.floorHeight,floorRange:[limits.floorsLow,limits.floorsHigh],index,variantCount:p.result.variants.length};
 }
-function shareScene(s){const out=E().shareScene(s);out.quarter=true;out.quarterType=s.quarterType;out.floorRange=copy(s.floorRange);out.objects.forEach((o,i)=>{if(o.kind==='yard'){o.label='Внутренний двор';o.outlineOnly=true}if(o.kind==='building')o.index=s.objects[i].index});out.warnings=['Предварительная схема, не нормативное соответствие.'];return out}
+function shareScene(s){const out=E().shareScene(s);out.quarter=true;out.quarterType=s.quarterType;out.floorRange=copy(s.floorRange);out.normGaps=copy(s.normGaps);const safeIds=new Set(['kzLimit','kpdLimit','normGap:parking','normGap:green','normGap:vegetation','normGap:kids','normGap:sport']);out.metrics.push(...s.metrics.filter(x=>safeIds.has(x.id)).map(({id,label,value,unit,status})=>({id,label,value,unit,status})));out.objects.forEach((o,i)=>{if(o.kind==='yard'){o.label='Внутренний двор';o.outlineOnly=true}if(o.kind==='building')o.index=s.objects[i].index});out.warnings=['Предварительная схема, не нормативное соответствие.'];return out}
 function exportShare(p){assert(p);return {kind:'ng-tep-quarter-discussion',status:'Предварительный эскиз квартала, не утверждённые ТЭП. Относительные координаты.',demo:p.demo,conditional:p.conditional,scenes:p.result.variants.map((_,i)=>shareScene(scene(p,i)))}}
-function exportDraft(p){assert(p);return {kind:'ng-tep-quarter-draft',status:'Предварительный квартальный эскиз; не утверждённые ТЭП.',demo:p.demo,conditional:p.conditional,scenes:p.result.variants.map((_,i)=>scene(p,i))}}
+function exportDraft(p){assert(p);return {kind:'ng-tep-quarter-draft',status:'Предварительный квартальный эскиз; не утверждённые ТЭП.',demo:p.demo,conditional:p.conditional,edits:copy(p.manualEdits),history:p.result.variants.map((_,i)=>history(p,i)),scenes:p.result.variants.map((_,i)=>scene(p,i))}}
 function takeGoals(project,input){const z=E().takeGoals(project,input);if(z.available){z.input.floorsLow=z.input.floors;z.input.floorsHigh=z.input.floors}return z}
-return Object.freeze({types,defaultInput,demoInput,build,scene,valid,takeGoals,exportDraft,exportShare,shareScene});
+return Object.freeze({types,defaultInput,demoInput,build,scene,valid,edit,editBuilding:edit,undo,redo,history,takeGoals,exportDraft,exportShare,shareScene});
 });

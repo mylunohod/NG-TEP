@@ -89,3 +89,22 @@
 .c796layers label[hidden]{display:none!important}
 
 .q800norm{border-top:1px solid #e5dfd9;padding-top:8px;margin-top:8px;color:#403b38;font-size:12px;line-height:1.55}.q800norm p{margin:4px 0;overflow-wrap:anywhere}.q800norm .q800table{margin-top:5px}.q800norm .q800table th:first-child{width:44%}.q800norm .q800table td{white-space:nowrap}
+
+/* 0.81 validated quarter editing. This layer only presents draft actions. */
+.q810editor{border-top:1px solid #e4dfd8;padding-top:10px;margin-top:8px;min-width:0}
+.q810actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.q810actions b{color:#512126;font-size:13px;margin-right:auto}
+.q810actions button{min-height:32px;white-space:normal}
+.q810actions button[aria-pressed=true]{color:white;background:#73151b;border-color:#73151b}
+.q810fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;align-items:end}
+.q810fields label{min-width:0;display:grid;gap:4px;font-size:12px;font-weight:650;color:#514941}
+.q810fields input,.q810fields select{width:100%;min-width:0;box-sizing:border-box;padding:7px 5px}
+.q810fields button{grid-column:1/-1;justify-self:start;white-space:normal}
+.c796[data-q810-move=true] .c796canvas [data-c796-object^=building]{cursor:move}
+.ctx799viewport .ctx799camera{pointer-events:none}.ctx799viewport .ctx799camera button{pointer-events:auto}
+.ctx810map[hidden]{display:none!important}.ctx810map{min-width:0;width:100%;min-height:330px}
+@media(max-width:540px){.q810fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.q810actions [hidden]{display:none!important}
+
+.q810keys{font-size:12px;color:#625b56;line-height:1.55}.q810keys summary{cursor:pointer;color:#642b2e;font-weight:650}.q810keys p{margin:4px 0 0}.q810keys kbd{font:inherit;font-weight:650;background:#f1ece8;border:1px solid #ded5d0;border-radius:4px;padding:1px 3px;white-space:nowrap}

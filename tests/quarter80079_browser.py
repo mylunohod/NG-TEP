@@ -54,12 +54,12 @@ try:
         with p.expect_download() as e:btn('svg').click()
         assert 'ПРЕДВАРИТЕЛЬНЫЙ ЭСКИЗ' in Path(e.value.path()).read_text()
         assert p.evaluate('JSON.stringify(state)')==core
-        # Both views survive switching roles; manual geometry edit intentionally unavailable.
+        # Both views survive switching roles; quarter uses its own validated editor.
         p.locator('[data-act="pro"]').click();p.locator('[data-c796-root]').wait_for()
         if btn('quarter').get_attribute('aria-pressed')!='true':btn('quarter').click()
         btn('demo').click();p.locator('[data-c796-variant="2"]').wait_for(timeout=30000)
         assert p.locator('.q800detail').count()==1;p.locator('.q800detail summary').click();assert p.locator('.q800detail .q800table tbody tr').count()==3 and p.locator('.q800norm .q800table tbody tr').count()==5
-        p.locator('[data-c796-select]').select_option('building-0');assert p.locator('[data-c796-edit]').count()==0
+        p.locator('[data-c796-select]').select_option('building-0');assert p.locator('[data-c796-edit]').count()==0;assert btn('q810-apply').is_visible()
         btn('ordinary').click();btn('demo').click();p.locator('[data-c796-variant="2"]').wait_for(timeout=30000)
         assert not p.locator('[data-q800-result]').is_visible();assert not svg().locator('[data-c796-object=yard]').count()
         btn('iso').click();assert svg().locator('.f798opening').count()>0

@@ -1,0 +1,4 @@
+Three.js r180 (npm three@0.180.0)
+Source: https://www.npmjs.com/package/three/v/0.180.0
+SHA512 (npm tarball): sha512-o+qycAMZrh+TsE01GqWUxUIKR1AL0S8pq7zDkYOQw8GqfX8b8VoCKYUoHbhiX5j+7hr8XsuHDVU6+gkQJQKg9w==
+MIT license — see LICENSE.txt. Unmodified distribution modules.

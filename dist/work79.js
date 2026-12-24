@@ -136,15 +136,20 @@ function mount(host,opts={}){
  main.querySelector('[data-work79-legacy]')?.addEventListener('click',()=>opts.showLegacy?.());
  const intakeWrap=main.querySelector('#work792IntakeWrap'),intakeOpen=[...main.querySelectorAll('[data-work792-intake-open],[data-work797-norm-open]')];
  if(intakeWrap&&intakeOpen.length){intakeOpen.forEach(b=>b.addEventListener('click',()=>{intakeWrap.open=true;intakeWrap.scrollIntoView({block:'start'});intakeWrap.querySelector('summary')?.focus({preventScroll:true});}));intakeWrap.addEventListener('toggle',()=>intakeOpen.forEach(b=>b.setAttribute('aria-expanded',String(intakeWrap.open))));} 
+ if(!quick&&root.Site82){
+  const result=main.querySelector('.w79top');
+  result?.insertAdjacentHTML('afterend',root.Site82.view(s,model));
+ }
  if(form){
   root.CadHistory?.mount(form.elements.cad,form.elements.cad.closest('label'));
   const msg=form.parentElement.querySelector('#work79QuickMessage');
-  async function submit(documents=false){
+  root.Site82?.attach(form,submit,msg);
+  async function submit(documents=false,gpzu=null){
    const fd=new FormData(form),raw=String(fd.get('area')||'').trim(),area=raw===''?'':/^\d+(?:[.,]\d+)?$/.test(raw)?Number(raw.replace(',','.')):NaN,region=String(fd.get('region')||''),cad=String(fd.get('cad')||'').trim().replace(/\s*:\s*/g,':'),name=String(fd.get('name')||'').trim();
    if(!region||(!documents&&(!finite(area)||area<0.01))||(documents&&raw!==''&&(!finite(area)||area<0.01))){msg.textContent=!region?'Явно выберите муниципалитет.':'Площадь для расчёта должна быть не менее 0,01 м².';return;}
    if(!draft&&opts.read()!==s){msg.textContent='Проект изменился. Откройте рабочий стол заново.';return;}
    try{
-    const res=await opts.quickStart({area,region,cad,name,documents});
+    const res=await opts.quickStart({area,region,cad,name,documents,gpzu});
     if(documents&&res!==false)root.CadHistory?.record(cad);
     if(res===false&&msg.isConnected)msg.textContent='Данные не применены. Проверьте проект.';
    }catch(err){if(msg.isConnected)msg.textContent=err.message||'Не удалось применить исходные данные.'}

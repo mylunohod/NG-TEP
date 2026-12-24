@@ -107,7 +107,11 @@ function parcelContext(s){
  const fields={land:'land',minArea:'minArea',maxArea:'maxArea',maxKz:'kz',maxKpd:'kpd',maxHeight:'height',maxFloors:'floors',excluded:'excluded',regStatus:'regStatus',floorTable:'floorTable',zone:'zone',vriText:'vri',vri:'vri'};
  for(const [key,target] of Object.entries(fields)){
   const a=raw.provenance?.[key];
-  if(!a||!(docs().stale(raw,a)||docs().contextError(s,a.parcel)||a.parcel&&s.opt?.scope==='separate'))continue;
+  if(!a)continue;
+  // A cadastral district prefix alone cannot distinguish municipalities.
+  const foreign=a.parcel&&s.sources75?.docs?.some(d=>d.bound&&d.cad===a.parcel&&d.key===key&&
+   d.region!==s.opt?.region&&d.acceptedAt===a.acceptedAt&&a.sources?.some(z=>z.file===d.file&&z.page===d.page));
+  if(!(foreign||docs().stale(raw,a)||docs().contextError(s,a.parcel)||a.parcel&&s.opt?.scope==='separate'))continue;
   const carried=v=>!empty(v)&&(String(v)===String(a.value)||n(v)!=null&&n(v)===n(a.value));
   if(!carried(g[key])&&!carried(site[target]))continue;
   if(carried(g[key]))delete g[key];

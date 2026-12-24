@@ -170,3 +170,18 @@
  .cadHistoryList button:last-child{grid-row:2;grid-column:2}
 }
 #work79QuickForm>.cadHistory{grid-row:2}
+
+.site82import{grid-column:1/-1;min-width:0}
+.site82import label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:600}
+.site82import input{min-width:0;max-width:100%;box-sizing:border-box}
+.site82{min-width:0;background:#fff;border:1px solid #dedbd8;padding:14px;border-radius:8px;overflow-wrap:anywhere;margin-block:10px}
+.site82>p{color:#73151b;font-weight:600}
+.site82 summary{cursor:pointer;padding:9px 0;font-weight:650}
+.site82 dl{margin:0}
+.site82 dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,2fr);gap:8px;padding:8px 0;border-bottom:1px solid #e8e5e2;break-inside:avoid}
+.site82 dd{margin:0;font-variant-numeric:tabular-nums}
+.site82 dd:first-of-type{font-weight:650}
+.site82 dd:last-child{color:#575451}
+@media(max-width:650px){.site82 dl>div{grid-template-columns:minmax(0,1fr);gap:3px}.site82 dd:last-child{font-size:.9em}}
+
+.site82 summary,.w792balance summary{scroll-margin-block-start:190px}

@@ -37,6 +37,12 @@ function appendix(s,z){
  const kit=K().assess(s);
  const w=W().assess(s);
  const sections=[];
+ const site82=dep('site82','Site82');
+ if(site82){
+  const passport=site82.assess(s,null,p);
+  sections.push(table('Предварительный паспорт участка',['Показатель','Значение','Основание'],passport.rows),
+   table('Инженерные нагрузки участка',['Направление','Потребность','Источник'],passport.nets));
+ }
  const open=a.open||a.rows?.filter(r=>['block','stale','need'].includes(r.level))||[];
  const all=a.rows||[];
  const sort=(x,y)=>({block:0,stale:1,need:2}[x.level]??3)-({block:0,stale:1,need:2}[y.level]??3);

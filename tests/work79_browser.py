@@ -60,7 +60,7 @@ def main():
             p.on('dialog',answer)
             p.goto(f'http://127.0.0.1:{srv.server_port}/')
             p.wait_for_function('window.Studio && window.Work79 && window.Work79Engine')
-            assert p.evaluate('NGRelease.version')=='0.81.1'
+            assert p.evaluate('NGRelease.version')=='0.82'
             root=lambda:p.locator('#work79')
             snap=lambda:p.evaluate('JSON.stringify(state)')
             active=lambda:p.evaluate('document.body.classList.contains("pro27")')

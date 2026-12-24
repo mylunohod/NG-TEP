@@ -62,10 +62,15 @@ function navigation(){
 function removeIntake781(){document.querySelectorAll('[data-intake781-container]').forEach(el=>el.remove())}
 function intake781(target,open=false){
  if(!target||!window.Intake781)return;
+ if(target.dataset.module==='gipland'&&window.Site82){
+  target.querySelector('.site82')?.remove();
+  target.insertAdjacentHTML('afterbegin',Site82.view(state));
+ }
  removeIntake781();
  const wrap=document.createElement('details');wrap.dataset.intake781Container='1';wrap.id='intake781Home';wrap.className='box27 i781entry';wrap.open=!!open;
  const title=document.createElement('summary');title.textContent='Загрузить исходные документы';
- const host=document.createElement('div');host.id='intake781Host';wrap.append(title,host);target.prepend(wrap);
+ const host=document.createElement('div');host.id='intake781Host';wrap.append(title,host);const passport=target.querySelector('.site82');
+ if(passport)passport.after(wrap);else target.prepend(wrap);
  Intake781.mount(host,{read:()=>state,go,openTep:()=>{mode=true;go('reports')}});
 }
 function route(k){
@@ -157,10 +162,15 @@ function quickStart79(payload={}){
  draft.planning??={};draft.planning.site={cad,zone:'',vri:''};draft.gip??={};draft.gip.land??={};
  if(cad)draft.gip.land.cad=cad;
  if(payload.radarContext){if(document.querySelector('meta[name=ng-public-demo][content=true]'))throw Error('В демоверсии передача недоступна.');draft.radar82=RadarEngine.validateTransfer(payload);}
- const next=A.normalize(NGSnapshot.validate(draft));
+ if(!draft.economy75){
+  draft.economy75=Economy75.blank();
+  for(const c of draft.economy75.cases)Object.assign(c,{buildBasis:'realizable',coverage:{...Economy75.scope82}});
+ }
+ const prepared=payload.gpzu?Site82.prepare(draft,payload.gpzu,text=>confirm(text)):draft;
+ const next=A.normalize(NGSnapshot.validate(prepared));
  if(!replace(next))throw Error('Создание отменено. Текущий проект не изменён.');
  freshStart=false;work79Draft=null;work79Legacy=false;wizard='A';
- C.sync(state);render();storeCurrent();go(documents?'gipland':'home')
+ C.sync(state);render();storeCurrent();go(documents&&!payload.gpzu?'gipland':'home')
 }
 function mountWork79(){
  // Previewing a new project is read-only. Files cannot be attached to a previous project.

@@ -65,7 +65,7 @@ check('Экономика руководителя: неполная себес�
  const s=fixture();s.opt.stage='pd';s.opt.popMode='project';s.shared.land=8000;s.shared.publicActual=0;s.shared.long=60;s.shared.short=10;
  s.houses=[{method:'direct',apartments:100,population:240,area:6000,gfa:8000,footprint:1100,floors:7,sales:5500,commercial:0}];
  let d=global.Economy75.blank();d.cases[1]={priceHousing:100000,saleCommercial:0,priceCommercial:0,saleParking:0,priceParking:0,extraDirect:12000000,soft:10000000,landCost:80000000,fees:1500000,tax:2000000,finance:3500000,reservePct:5,target:15,source:'Тест'};s.economy75=d;
- let h=UI.render(W.assess(s),s);A.ok(h.includes('Недостаточно данных.'));A.equal(tagCount(h,/data-work79-metric="economy:/g),0);
+ let h=UI.render(W.assess(s),s);A.ok(h.includes('Недостаточно данных.'));A.ok(h.includes('Известная часть бюджета'));A.ok(!h.includes('data-work79-metric="economy:Выручка"'));A.ok(!h.includes('data-work79-metric="economy:Разница"'));
  d.cases[1].buildRate=40000;const core=global.Economy75.model(s).results[1];A.ok(Number.isFinite(core.profit));
  h=UI.render(W.assess(s),s);for(const [label,val] of [['Выручка',core.rev],['Затраты',core.cost],['Разница',core.profit],['Маржа',core.margin]]){const pos=idx(h,'data-work79-metric="economy:'+label+'"'),end=h.indexOf('</dd>',pos);A.ok(h.slice(pos,end).includes(new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(val)));}
 });

@@ -169,3 +169,32 @@
     overflow-y:auto;
   }
 }
+
+/* 0.83 — compact workstation toolbar. Break at the plan's actual width, not
+   the viewport width: a side panel can narrow the plan on desktop too. */
+.c796barWrap{container-type:inline-size;min-width:0;max-width:100%}
+.c796 .c796bar{justify-content:flex-start;align-items:center;gap:6px;flex-wrap:wrap}
+.c796 .c796bar :is(.c796switch,.c796tools,.c796variants){gap:3px;flex-wrap:wrap;flex:0 1 auto;min-width:0;max-width:100%;margin:0}
+.c796 .c796bar .c796switch{order:1}
+.c796 .c796bar .c796tools{order:2;border-left:1px solid currentColor;padding-left:6px}
+.c796 .c796bar .c796variants{order:3;border-left:1px solid currentColor;padding-left:6px}
+.c796 .c796bar .c796variants:empty{display:none}
+.c796 .c796bar button{font-size:12px;line-height:1.2;font-weight:650;min-height:32px;min-width:30px;padding:5px 6px;white-space:nowrap;overflow-wrap:normal;flex:0 0 auto}
+.c796 .c796bar button:focus-visible{outline:2px solid #e8ad47;outline-offset:1px}
+.c796 .c796bar [data-c796-action=plus],.c796 .c796bar [data-c796-action=minus]{font-size:18px;padding:0 6px}
+.c796 .c796bar [data-c796-action=expand]{display:inline-grid;place-items:center;padding:5px}
+.c796 .c796bar [data-c796-action=expand] svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.c796 .c796bar .c796-expand-in,.c796 .c796bar [aria-expanded=true] .c796-expand-out{display:none}
+.c796 .c796bar [aria-expanded=true] .c796-expand-in{display:block}
+.c796 .c796bar [data-c796-variant]{min-width:28px}
+@container(max-width:500px){
+ .c796 .c796bar{align-items:flex-start;gap:6px}
+ .c796 .c796bar :is(.c796switch,.c796tools,.c796variants){width:100%;flex:1 1 100%;border-left:0;padding:0}
+ .c796 .c796bar :is(.c796tools,.c796variants){border-top:1px solid currentColor;padding-top:5px}
+ .c796 .c796bar button{min-height:38px;flex:1 1 auto;padding:6px 7px}
+}
+@container(max-width:340px){
+ .c796 .c796bar .c796switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .c796 .c796bar .c796switch button{min-width:0;white-space:normal;overflow-wrap:normal;padding-inline:3px}
+ .c796 .c796bar :is(.c796tools,.c796variants) button{min-width:34px}
+}

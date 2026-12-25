@@ -45,6 +45,19 @@ function limitsFor(c,input,floors){
  return {kz:Math.min(...rows.map(x=>x.kz)),kpd:Math.min(...rows.map(x=>x.kpd)),floorsLow:unique[0],floorsHigh:unique.at(-1),rows};
 }
 const actualParts=v=>[v.road,...v.buildings.flatMap(b=>b.parts),...v.paths,...v.parking,...Object.values(v.amenities).flat()];
+// The solver remains conservative: ban/foot contours are already excluded
+ // by its accepted free geometry. For zones still marked check, use a soft
+ // preference to avoid intersection, never a hidden additional legal ban.
+function screenPlacement(v,o,c){
+ const known=['parking','mgn','green','kids','sport','other'].filter(k=>num(o[k])&&o[k]>0),coverage=known.length?sum(known.map(k=>Math.max(0,1-(v.deficits[k]??o[k])/o[k])))/known.length:null;
+ let uncertainOccupied=null,uncertainBuilding=null;try{if(!c.conditional){const checks=(c.map?.zones||[]).filter(z=>z.mode==='check'&&z.polys?.length),u=checks.length?C().union(...checks.map(z=>z.polys)):[],all=actualParts(v),bs=v.buildings.flatMap(b=>b.parts);uncertainOccupied=u.length&&all.length?B().area(C().intersection(u,C().union(...all.map(poly)))):0;uncertainBuilding=u.length&&bs.length?B().area(C().intersection(u,C().union(...bs.map(poly)))):0;}}catch{}
+ return {coverage,knownGoals:known.length,uncertainOccupied,uncertainBuilding,approachCount:v.approachCount};
+}
+function comparePlacement(a,b){
+ const A=a.priority||{},B=b.priority||{},low=(x,y)=>num(x)&&num(y)?x-y:0,high=(x,y)=>num(x)&&num(y)?y-x:0;
+ return Number(b.complete)-Number(a.complete)||b.approachCount-a.approachCount||low(A.uncertainBuilding,B.uncertainBuilding)||low(A.uncertainOccupied,B.uncertainOccupied)||high(A.coverage,B.coverage)||b.parking.length-a.parking.length||sum(Object.values(b.allocated))-sum(Object.values(a.allocated));
+}
+
 // A single arithmetic path for generated and edited variants. Never derive
 // confirmed sales, cost or design compliance from a geometric preview.
 function measure(v,o,c){
@@ -67,6 +80,7 @@ function measure(v,o,c){
  // distinct; underground and external provision is not demonstrated here.
  const metricGap=(key,actual)=>num(v.core?.[key])?Math.max(0,v.core[key]-actual):null;
  v.normGaps={parking:metricGap('total',v.parking.length),green:metricGap('green40',v.allocated.green),vegetation:metricGap('vegetation',v.allocated.green),kids:metricGap('kids',v.allocated.kids),sport:metricGap('sport',v.allocated.sport)};
+ v.priority=screenPlacement(v,o,c);
  return v;
 }
 function build(project,input={},opts={}){
@@ -84,7 +98,7 @@ function build(project,input={},opts={}){
  const footprint=o.width*o.depth*count,gross=o.width*o.depth*sum(floors);
  const params={...o,kz,kpd,floorsLow:low,floorsHigh:high,quarterType:kind};
  const result={variants:[],reason:'',o:params,lock:c.lock};
- const finish=()=>{const p=freeze({kind:'ng-tep-quarter800',basePlan:base,context:c,free,result,input:{...base.input,count,floorsLow:low,floorsHigh:high,quarterType:kind},demo,conditional,stamp:base.stamp,createdAt:new Date().toISOString(),manualEdits:[],searchNote:'Ограниченный поиск эскизных групп; не глобальная оптимизация.'});created.add(p);return p};
+ const finish=()=>{const p=freeze({kind:'ng-tep-quarter800',basePlan:base,context:c,free,result,input:{...base.input,count,floorsLow:low,floorsHigh:high,quarterType:kind},demo,conditional,stamp:base.stamp,createdAt:new Date().toISOString(),manualEdits:[],searchNote:'Ограниченный поиск; приоритет полноценным схемам, большему числу геометрических подходов, меньшим пересечениям со слоями «Проверить» и доле выполненных заданных целей. Не глобальная оптимизация и не нормативное соответствие.'});created.add(p);return p};
  if(footprint>g.land*kz/100+eps||gross>g.land*kpd+eps||footprint>g.free+eps||!free.length){result.reason='Группа не помещается по принятому консервативному ограничению Кз/КПЗ или доступному контуру; измените число, размеры или этажность.';return finish()}
  const b=bound(free),scanBox={x:b.minX,y:b.minY,r:b.maxX,t:b.maxY};let operations=0;
  const fits=(p,used)=>{need(++operations<=120000,'Слишком сложная квартальная компоновка. Увеличьте шаг поиска.');return p.w>eps&&p.h>eps&&!used.some(x=>L().overlap(p,x)>eps)&&B().area(C().difference(poly(p),free))<=Math.max(eps,area(p)*1e-10)};
@@ -131,7 +145,7 @@ function build(project,input={},opts={}){
    const signature=JSON.stringify([boxes,road,yard]);if(!seen.has(signature)){seen.add(signature);candidates.push(v)}
   }
  }
- candidates.sort((a,b)=>Number(b.complete)-Number(a.complete)||b.parking.length-a.parking.length||sum(Object.values(b.allocated))-sum(Object.values(a.allocated))||b.paths.length-a.paths.length);
+ candidates.sort(comparePlacement);
  result.variants=candidates.slice(0,3);result.reason=result.variants.length?'':'Ограниченный поиск не нашёл целостную группу с двором и проездом. Это не доказательство невозможности; измените размеры/число/шаг.';
  return finish();
 }
@@ -228,6 +242,7 @@ function scene(p,index=0){
  f('parking','Наземных мест размещено',v.parking.length,'м/м');f('mgn','Из них МГН',v.mgnPlaced,'м/м');
  for(const k of ['green','kids','sport','other'])f(k,kinds[k],v.allocated[k],'м²');
  for(const k of ['parking','mgn','green','kids','sport','other']){f('target:'+k,'По заданию · '+kinds[k],o[k],['parking','mgn'].includes(k)?'м/м':'м²');f('deficit:'+k,'Недостаток · '+kinds[k],v.deficits[k],['parking','mgn'].includes(k)?'м/м':'м²','Сравнение с пользовательской целью',v.deficits[k]==null?'unknown':v.deficits[k]>eps?'deficit':'preliminary')}
+ const priority=v.priority||{};f('priority:coverage','Средняя доля выполненных целей',num(priority.coverage)?priority.coverage*100:null,'%','Только положительные известные цели; не показатель соответствия нормам.');f('priority:checkBuilding','Корпуса в слоях «Проверить»',priority.uncertainBuilding,'м²','Геометрическое пересечение; правовой режим не установлен.');f('priority:checkOccupied','Размещённая геометрия в слоях «Проверить»',priority.uncertainOccupied,'м²','Объединение частей без дублей; мягкий приоритет, не новый юридический запрет.');
  f('used','Занятая свободная площадь',v.usedArea,'м²','Двор не добавляется второй раз');f('unused','Остаток свободной площади',v.unused,'м²');
  const q=v.core||{};for(const [id,label,key,unit] of [['parking','Потребность парковок','total','м/м'],['doo','Потребность ДОО','doo','мест'],['school','Потребность школы','school','мест'],['green','Расчётное озеленение','green40','м²'],['vegetation','Расчётная территория озеленения','vegetation','м²'],['kids','Расчётная детская площадка','kids','м²'],['sport','Расчётная спортивная площадка','sport','м²']])f('norm:'+id,label,q[key],unit,'Из общего Model по пересчитанной численности; применимость уточнить');
  for(const [id,label,unit,detail] of [['parking','Не покрыто наземной расстановкой','м/м','Общая потребность минус наземные места; подземные и вынесенные места не проверены, это не окончательный дефицит.'],['green','Разница по озеленению','м²','Расчётное озеленение минус размещённая зелень; применимость методики проверить.'],['vegetation','Разница по территории озеленения','м²','Альтернативный показатель Model, не складывать с озеленением.'],['kids','Недостаток детских площадок (ориентир)','м²','Расчёт Model минус размещённая площадь; форма и доступность не проверены.'],['sport','Недостаток спортивных площадок (ориентир)','м²','Расчёт Model минус размещённая площадь; форма и доступность не проверены.']]){
@@ -242,5 +257,5 @@ function shareScene(s){const out=E().shareScene(s);out.quarter=true;out.quarterT
 function exportShare(p){assert(p);return {kind:'ng-tep-quarter-discussion',status:'Предварительный эскиз квартала, не утверждённые ТЭП. Относительные координаты.',demo:p.demo,conditional:p.conditional,scenes:p.result.variants.map((_,i)=>shareScene(scene(p,i)))}}
 function exportDraft(p){assert(p);return {kind:'ng-tep-quarter-draft',status:'Предварительный квартальный эскиз; не утверждённые ТЭП.',demo:p.demo,conditional:p.conditional,edits:copy(p.manualEdits),history:p.result.variants.map((_,i)=>history(p,i)),scenes:p.result.variants.map((_,i)=>scene(p,i))}}
 function takeGoals(project,input){const z=E().takeGoals(project,input);if(z.available){z.input.floorsLow=z.input.floors;z.input.floorsHigh=z.input.floors}return z}
-return Object.freeze({types,defaultInput,demoInput,build,scene,valid,edit,editBuilding:edit,undo,redo,history,takeGoals,exportDraft,exportShare,shareScene});
+return Object.freeze({types,defaultInput,demoInput,build,scene,valid,edit,editBuilding:edit,undo,redo,history,takeGoals,screenPlacement,comparePlacement,exportDraft,exportShare,shareScene});
 });

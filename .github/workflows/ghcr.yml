@@ -31,10 +31,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Discover and execute all Python tests
+      - name: Discover and execute all Python tests, including independent GEOS oracle
         shell: bash
+        env:
+          NG_QA_REQUIRE_GEOS: "1"
         run: |
           set -euo pipefail
+          # QA-only environment; no packages or secrets are added to the release image.
+          python3 -m venv "$RUNNER_TEMP/ng-geometry-check"
+          source "$RUNNER_TEMP/ng-geometry-check/bin/activate"
+          if ! pip install --only-binary=:all: "numpy==2.3.5" "shapely==2.2.0"; then
+            echo "Shapely wheel unavailable; use independent GEOS C API oracle."
+            if ! ldconfig -p | grep 'libgeos_c' >/dev/null; then
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends libgeos-c1v5
+            fi
+          fi
+          pip install "pdfplumber==0.11.9" "reportlab==4.4.10"
+          python tools/test_pdfplumber_extract.py
           python3 - <<'PY'
           import sys, unittest
           suite = unittest.defaultTestLoader.discover("tests", pattern="test_*.py")

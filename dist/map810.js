@@ -117,8 +117,11 @@ function mount(host,args){
  let marker=null,current={...args,publicDemo},base,map=null,destroyed=false,tileActive=false,tileError=false,imported=null,ro=null,loaded=false,fallingBack=false;
  host.innerHTML='<section class="m810" aria-label="Карта участка MapLibre"><div class="m810bar"><strong>Карта 3D · MapLibre</strong><div><button type="button" data-map810-top disabled>План</button><button type="button" data-map810-3d disabled>Объём</button><button type="button" data-map810-fit disabled>Вписать</button><button type="button" data-map810-tiles hidden>Показать подложку OSM</button></div></div><div class="m810map" data-map810-canvas></div><p data-map810-status role="status">Подготавливаем карту…</p><p class="m810hint" data-map810-note></p><details class="m810import" hidden><summary>Импорт справочного окружения (Overpass JSON)</summary><label>Файл ответа Overpass, до 3 МБ <input type="file" accept=".json,application/json" data-map810-import></label><button type="button" data-map810-clear>Очистить импорт</button><p>Файл обрабатывается локально, только известные геометрические объекты и условные высоты. Проект не меняется.</p></details><div class="m810attrib" hidden><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors · ODbL</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Сообщить об ошибке карты</a></div></section>';
  const el=host.firstElementChild,q=s=>el.querySelector(s),status=q('[data-map810-status]'),note=q('[data-map810-note]'),tileButton=q('[data-map810-tiles]'),at=q('.m810attrib'),importBox=q('.m810import');
+ let draftEditor=null;
+ function closeDraft(){try{draftEditor?.destroy();}catch(_){}draftEditor=null;}
+ function setupDraft(){closeDraft();if(!publicDemo&&base?.ref?.georeferenced&&root.Studio?.isEngineer?.()&&map&&loaded&&!destroyed)try{draftEditor=root.MapDraft83?.mount({host:el,map,ref:base.ref,allowEdit:()=>!destroyed&&!publicDemo&&!!root.Studio?.isEngineer?.(),currentRef:()=>geoFrame(current.scene,current.plan,current.projectState,publicDemo)});}catch(_){draftEditor=null;say('Экспериментальный редактор черновых контуров недоступен. Исходные данные не изменены.');}}
  function say(t){if(!destroyed)status.textContent=t}
- function fallback(){if(destroyed||fallingBack)return;fallingBack=true;try{ro?.disconnect();const previous=map;map=null;previous?.remove();}catch(_){}loaded=false;tileActive=false;tileButton.hidden=true;importBox.hidden=true;at.hidden=true;for(const k of ['top','3d','fit'])q('[data-map810-'+k+']').disabled=true;try{if(base)q('[data-map810-canvas]').innerHTML=fallbackSvg(base.fc);}catch(_){}say('WebGL недоступен. Показан резервный 2D-план без фоновой карты; можно вернуться к обычной 3D-схеме.');note.textContent='Исходные данные и расчёты не изменены. Внешних запросов нет.';}
+ function fallback(){if(destroyed||fallingBack)return;fallingBack=true;closeDraft();try{ro?.disconnect();const previous=map;map=null;previous?.remove();}catch(_){}loaded=false;tileActive=false;tileButton.hidden=true;importBox.hidden=true;at.hidden=true;for(const k of ['top','3d','fit'])q('[data-map810-'+k+']').disabled=true;try{if(base)q('[data-map810-canvas]').innerHTML=fallbackSvg(base.fc);}catch(_){}say('WebGL недоступен. Показан резервный 2D-план без фоновой карты; можно вернуться к обычной 3D-схеме.');note.textContent='Исходные данные и расчёты не изменены. Внешних запросов нет.';}
 
  function cleanTiles(){if(!map)return;try{if(map.getLayer('osm810-raster'))map.removeLayer('osm810-raster');if(map.getSource('osm810-raster'))map.removeSource('osm810-raster');}catch(_){}tileActive=false;tileError=false;tileButton.textContent='Показать подложку OSM';}
  function fit(pitch=map?.getPitch()||0){if(!map||!base)return;const b=base.parcelBounds;try{map.fitBounds(b,{padding:50,maxZoom:18.8,duration:0,pitch});}catch(_){}}
@@ -166,7 +169,7 @@ function mount(host,args){
     return {url};
    }});
    map.on('click',ev=>{
-    if(!loaded||destroyed||!base.ref.georeferenced||publicDemo)return;
+    if(!loaded||destroyed||!base.ref.georeferenced||publicDemo||draftEditor?.active())return;
     try{
      const ll=[ev.lngLat.lng,ev.lngLat.lat];
      const result=identify(current.plan.context.map,ll);
@@ -176,13 +179,13 @@ function mount(host,args){
     }catch(_){say('Не удалось сопоставить точку с контурами. Проверьте геопривязку.');}
    });
    map.on('error',()=>{if(destroyed)return;if(tileActive&&!tileError){tileError=true;say('Часть подложки OSM недоступна. Геометрия эскиза сохранена; подложку можно скрыть.');}else if(!loaded)say('Карта не смогла завершить загрузку. Вернитесь к плану или обычной 3D-схеме.');});
-   map.once('load',()=>{if(destroyed)return;loaded=true;for(const k of ['top','3d','fit'])q('[data-map810-'+k+']').disabled=false;map.addControl(new M.NavigationControl({visualizePitch:true}),'top-right');if(ref.georeferenced){const [s,w,n,e]=ref.frame.bbox;map.setMaxBounds([[w,s],[e,n]]);tileButton.hidden=false;importBox.hidden=false;}fit(55);say(ref.georeferenced?'Карта готова. Подложка не загружена; включите при необходимости.':'Учебный или локальный эскиз. Внешних запросов нет.');at.hidden=!(current.world&&ref.georeferenced);});
+   map.once('load',()=>{if(destroyed)return;loaded=true;for(const k of ['top','3d','fit'])q('[data-map810-'+k+']').disabled=false;map.addControl(new M.NavigationControl({visualizePitch:true}),'top-right');if(ref.georeferenced){const [s,w,n,e]=ref.frame.bbox;map.setMaxBounds([[w,s],[e,n]]);tileButton.hidden=false;importBox.hidden=false;}fit(55);say(ref.georeferenced?'Карта готова. Подложка не загружена; включите при необходимости.':'Учебный или локальный эскиз. Внешних запросов нет.');at.hidden=!(current.world&&ref.georeferenced);setupDraft();});
    if(typeof ResizeObserver==='function'){ro=new ResizeObserver(()=>map?.resize());ro.observe(q('[data-map810-canvas]'));}
    map.on('webglcontextlost',fallback);
   }catch(e){fallback();}
  }
  init();
- return {destroy(){destroyed=true;ro?.disconnect();try{map?.remove();}catch(_){}map=null;},update(next){if(destroyed)return;cleanTiles();imported=null;current={...next,publicDemo};applyFeatures();if(fallingBack&&base)q('[data-map810-canvas]').innerHTML=fallbackSvg(base.fc);else fit();},get georeferenced(){return !!base?.ref.georeferenced;}};
+ return {destroy(){destroyed=true;closeDraft();ro?.disconnect();try{map?.remove();}catch(_){}map=null;},update(next){if(destroyed)return;closeDraft();cleanTiles();imported=null;current={...next,publicDemo};applyFeatures();if(fallingBack&&base)q('[data-map810-canvas]').innerHTML=fallbackSvg(base.fc);else {fit();setupDraft();}},get georeferenced(){return !!base?.ref.georeferenced;}};
 }
 return Object.freeze({locate,identify,geoFrame,features,style,fallbackSvg,mount,tiles});
 });

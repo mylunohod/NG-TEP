@@ -245,8 +245,10 @@ function extract(pages,source='Документ',kind='other'){
    return lines.map(line=>({line,page:p?.page||i+1,ocr:!!p?.ocr}));
   });
   const issueDates=first.flatMap(x=>{const m=/^Дата\s+выдачи\s*[_:–—-]*\s*(\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})/iu.exec(x.line);return m?[{...x,date:calendarDate(m[1])}]:[]});
-  const uniqueDates=[...new Set(issueDates.map(x=>x.date))];
-  if(uniqueDates.length===1&&uniqueDates[0]){
+  // Date printed in a numbered title reference must agree with the explicit issue date.
+  const titleRefDates=first.flatMap(x=>{const m=/^(?:ГПЗУ|Градостроительный план земельного участка)\s*№\s*РФ[-–—\d]+\s+от\s+(\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})/iu.exec(x.line);return m?[calendarDate(m[1])]:[]});
+  const uniqueDates=[...new Set([...issueDates.map(x=>x.date),...titleRefDates])];
+  if(uniqueDates.length===1&&uniqueDates[0]&&issueDates.length){
    const evidence=issueDates[0],numbers=first.filter(x=>x.page===1).flatMap(x=>{
     const m=/^\s*(?:№\s*)?(РФ-\d{2}-\d-\d{2}-\d-\d{2}-\d{4}-\d{4})\s*$/u.exec(x.line.replace(/\s+/g,''));
     return m?[m[1]]:[];
@@ -254,7 +256,17 @@ function extract(pages,source='Документ',kind='other'){
    const refs=found.filter(x=>x.key==='gpzu');
    if(!refs.length){const distinct=[...new Set(numbers)];const ref=(distinct.length===1?'ГПЗУ № '+distinct[0]+'; ':'ГПЗУ; ')+ 'Дата выдачи '+uniqueDates[0];
     add('gpzu',ref,evidence.page,evidence.line,true);
-   }else warnings.push('Дата выдачи ГПЗУ по тексту: '+uniqueDates[0]+'. В реквизиты паспорта внесите именно её; не дату заявления.');
+   }else{
+    // An explicitly labelled issue date on this readable title may be joined
+    // to the one unambiguous title reference. Never use application dates,
+    // a filename or dates from OCR; retain competing references for review.
+    const distinct=[...new Set(refs.map(r=>r.value))],title=refs.find(r=>r.page===1);
+    const refDates=(String(distinct[0]||'').match(/(?:\b\d{2}\.\d{2}\.\d{4}\b|\b\d{4}-\d{2}-\d{2}\b)/g)||[]).map(calendarDate);
+    if(distinct.length===1&&title&&!evidence.ocr&&!pages.find((p,i)=>(p?.page||i+1)===title.page)?.ocr&&refDates.every(x=>x===uniqueDates[0])){
+     for(let j=found.length-1;j>=0;j--)if(found[j].key==='gpzu')found.splice(j,1);
+     add('gpzu',distinct[0]+'; Дата выдачи '+uniqueDates[0],title.page,title.quote+' · явно указанная дата выдачи (стр. '+evidence.page+'): '+evidence.line,true);
+    }else warnings.push('Дата выдачи ГПЗУ по тексту: '+uniqueDates[0]+'. Реквизиты неоднозначны или требуют сверки; не использовать дату заявления.');
+   }
    const age=gpzuAge(uniqueDates[0]);if(age.status!=='within')warnings.push(age.message);
   }else if(uniqueDates.length)warnings.push('Дата выдачи ГПЗУ противоречива или некорректна. Проверьте оригинал.');
   const parsed=table43(pages);warnings.push(...parsed.warnings);

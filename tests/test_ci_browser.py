@@ -23,9 +23,11 @@ class BrowserPartitionTests(unittest.TestCase):
         # Independently express the previous workflow's complete discovery.
         expected = [tests / 'print_pdf_browser.py']
         for pattern in ('*76_browser.py', '*761_browser.py', '*77_browser.py',
-                        '*771_browser.py', '*78*_browser.py', '*79*_browser.py'):
+                        '*771_browser.py', '*78*_browser.py', '*79*_browser.py', '*83*_browser.py'):
             expected.extend(sorted(tests.glob(pattern)))
-        self.assertEqual(len(expected), len(set(expected)))
+        # A new release-specific name can also match an older substring pattern.
+        # Discovery is a union; each script must still execute exactly once.
+        expected = sorted(set(expected))
         actual = CI.discover(ROOT)
         self.assertEqual(Counter(actual), Counter(expected))
         groups = CI.partition(actual)
@@ -34,8 +36,8 @@ class BrowserPartitionTests(unittest.TestCase):
         self.assertTrue(all(groups))
         self.assertEqual(CI.partition(list(reversed(actual))), groups)
         for group in groups:
-            if expected[0] in group:
-                self.assertEqual(group[0], expected[0])
+            if tests / 'print_pdf_browser.py' in group:
+                self.assertEqual(group[0], tests / 'print_pdf_browser.py')
 
     def test_new_matching_script_automatically_selected_once(self):
         with tempfile.TemporaryDirectory() as td:
@@ -43,7 +45,7 @@ class BrowserPartitionTests(unittest.TestCase):
             tests = root / 'tests'
             tests.mkdir()
             names = ('print_pdf_browser.py', 'future76_browser.py',
-                     'future79_browser.py', 'future7901_browser.py')
+                     'future79_browser.py', 'future7901_browser.py', 'future83_browser.py')
             for name in (*names, 'not_a_browser_case.py'):
                 (tests / name).touch()
             groups = CI.partition(CI.discover(root))

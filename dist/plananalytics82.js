@@ -40,11 +40,31 @@ function connections(scene){
  }
  return out;
 }
+// Independent spatial area reconciliation: the union is authoritative for
+ // geometric occupancy; the sum of object areas exposes double-counting.
+const balanceKinds=Object.freeze({building:'Пятно зданий',parking:'Наземные стоянки (вкл. МГН)',road:'Проезды',path:'Пешеходные подходы',green:'Озеленение',kids:'Детские площадки',sport:'Спортивные площадки',other:'Прочие площадки'});
+function landBalance(scene){
+ if(!scene||scene.preview||!scene.boundary?.length||!Array.isArray(scene.free)||!Array.isArray(scene.objects))return null;
+ try{const C=clip(),site=C.union(scene.boundary),free=scene.free.length?C.union(scene.free):[],siteArea=area(site),freeArea=area(free),freeInside=free.length?C.intersection(free,site):[],insideFreeArea=area(freeInside);
+  const groups=Object.fromEntries(Object.keys(balanceKinds).map(k=>[k,[]])),raw=[];let invalid=0;
+  for(const o of scene.objects){const key=o.kind==='mgn'?'parking':o.kind;if(!Object.hasOwn(groups,key))continue;const ps=parts(o);if(!ps.length){invalid++;continue;}const pg=polygons(ps);groups[key].push(pg);raw.push(pg);}
+  if(invalid)return null;
+  const occupied=raw.length?C.union(...raw):[],occArea=area(occupied),inside=occupied.length?area(C.intersection(occupied,site)):0,insideFree=occupied.length&&freeInside.length?area(C.intersection(occupied,freeInside)):0,objectSum=raw.reduce((s,p)=>s+area(p),0),category=Object.fromEntries(Object.entries(groups).map(([k,arr])=>[k,arr.length?area(C.union(...arr)):0]));
+  const outsideSite=Math.max(0,occArea-inside),outsideFree=Math.max(0,occArea-insideFree),overlap=Math.max(0,objectSum-occArea),outsideContour=Math.max(0,freeArea-insideFreeArea),remaining=Math.max(0,insideFreeArea-insideFree),outsideAvailable=Math.max(0,siteArea-insideFreeArea);
+  if(![siteArea,freeArea,occArea,inside,insideFree,overlap,...Object.values(category)].every(num)||siteArea<=0)return null;
+  return {siteArea,freeArea:insideFreeArea,outsideAvailable,occupied:occArea,occupiedInside:inside,insideFree,remaining,outsideSite,outsideFree,overlap,outsideContour,category,hardscape:category.road+category.path+category.parking,balanced:outsideSite<1e-5&&outsideFree<1e-5&&overlap<1e-5&&outsideContour<1e-5,method:'Объединение фактических полигонов; двор не суммируется. Вне доступного контура не означает юридический запрет.'};
+ }catch(_){return null;}
+}
+function balanceMetrics(b){if(!b)return [];const item=(id,label,value,detail,status='preliminary')=>({id:'balance:'+id,label,value,unit:'м²',detail,status});
+ return [...Object.entries(balanceKinds).map(([k,l])=>item(k,l,b.category[k],'Объединение частей размещённых объектов; МГН внутри общей площади стоянок.')),
+ item('hardscape','Проезды + подходы + стоянки',b.hardscape,'Геометрическая сумма, не нормативный баланс покрытий.'),item('free','Доступная часть участка',b.freeArea,'Из известного свободного контура.'),item('outsideAvailable','Вне доступной части участка',b.outsideAvailable,'Отступы, исключения либо ограниченный контур исторического документа; не юридический вывод.'),item('occupied','Занятая геометрия без дублей',b.occupied,'Объединение фактических частей, двор повторно не учитывается.'),item('remaining','Свободный остаток',b.remaining,'Свободный контур минус фактическое размещение.'),item('overlap','Повторный учёт площади',b.overlap,'Сумма отдельных объектов минус их геометрическое объединение.',b.overlap>1e-5?'deficit':'preliminary'),item('outside','Размещение за доступным контуром',b.outsideFree,'Объединённая фактическая геометрия вне доступного контура.',b.outsideFree>1e-5?'deficit':'preliminary')];
+}
 function decorate(scene,project){
- if(!scene)return scene;return {...scene,analysisClass:scenarioClass(scene,project),analysisConnections:connections(scene)};
+ if(!scene)return scene;const balance=landBalance(scene);return {...scene,balanceRows:balanceMetrics(balance),landBalance:balance,analysisClass:scenarioClass(scene,project),analysisConnections:connections(scene)};
 }
 function overview(scene){
  const rows=['gfa','housing','apartments','people','commercial','budget:housing'].map(id=>metric(scene,id));
+ rows.push(...balanceMetrics(scene.landBalance).map(x=>row(x.label,x.value,x.unit,x.detail)));
  rows.push(metric(scene,'norm:doo','Потребность в ДОО'),metric(scene,'actual:doo','Мест ДОО размещено'),metric(scene,'norm:school','Потребность в школе'),metric(scene,'actual:school','Мест школы размещено'));
  return {rows,notes:['Квартиры, жители и коммерция — общие оценки варианта; распределение по корпусам и этажам не рассчитано.','Школы, ДОО и встроенные помещения не размещались геометрически. Их потребность и площадь коммерции показаны отдельно, без маркеров и вымышленных адресов.','Внешние въезды и подключения к дорогам не установлены. На схеме только геометрические примыкания внутренних подходов.']};
 }
@@ -72,5 +92,5 @@ function panel(scene,selected=''){
  return '<section class="a82panel"><header><b>Аналитика генплана</b><span>Эскиз · не ПД / РД</span></header><label>Карточка объекта<select data-a82-select><option value="">Вся схема</option>'+[...os,...con].map((o,i)=>'<option value="'+esc(o.id)+'"'+(selected===o.id?' selected':'')+'>'+esc(o.label||names[o.kind])+(o.kind==='parking'||o.kind==='mgn'||['green','kids','sport','path','other'].includes(o.kind)?' · №'+esc(o.id.split('-').at(-1)):'')+'</option>').join('')+'</select></label>'+(item?'<h4>'+esc(item.title)+'</h4><p>'+esc(item.status)+' · '+esc(item.source)+'</p>'+rowsMarkup(item.rows)+item.notes.map(n=>'<p>'+esc(n)+'</p>').join(''):'<p>'+esc(count||'Размещённых объектов нет')+'</p><p>Нажмите на объект или выберите его в списке.</p>')+
  '<details><summary>Общие показатели и неразмещённая инфраструктура</summary>'+rowsMarkup(summary.rows)+summary.notes.map(n=>'<p>'+esc(n)+'</p>').join('')+'<p>'+esc(scene.analysisClass?.label?'Класс общего сценария: '+scene.analysisClass.label+'. '+scene.analysisClass.source:scene.analysisClass?.source||'Класс жилья не установлен.')+'</p></details></section>';
 }
-return Object.freeze({names,geometry,contact,connections,decorate,scenarioClass,overview,card,panel});
+return Object.freeze({names,geometry,contact,connections,decorate,scenarioClass,overview,card,panel,landBalance,balanceMetrics,balanceKinds});
 });

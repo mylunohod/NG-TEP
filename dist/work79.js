@@ -69,11 +69,20 @@ function balanceBrief(s){
  }catch{return '<details class="w792balance"><summary>Баланс территории · требуется сверка</summary><p class="w79note">Расчёт недоступен. Проверьте исходные ТЭП.</p></details>';}
 }
 function economyBrief(s,m){
- if(!m)try{m=root.Economy75?.model?.(s)}catch{}
- const idx=['0','1','2'].includes(String(s.gip?.normative?.quick?.passportCase))?Number(s.gip.normative.quick.passportCase):1,r=m?.results?.[idx],scenario=m?.q?.[idx]?.name||['Осторожный','Базовый','Интенсивный'][idx],complete=!!r&&!r.blocked&&[r.rev,r.cost,r.profit].every(finite);
- return '<section class="w792economy" aria-labelledby="w792EconomyTitle"><div class="w79sectionHead"><h2 id="w792EconomyTitle">Экономика участка</h2>'+action('go-economic','Экономические исходные →')+'</div>'+
- (complete?'<dl class="w79metrics w792headlineMetrics">'+[['Выручка',r.rev,'₽'],['Затраты',r.cost,'₽'],['Разница',r.profit,'₽'],['Маржа',r.margin,'%']].map(([label,v,u])=>metric({id:'economy:'+label,label,value:v,unit:u})).join('')+'</dl><p class="w79note">'+(m.stale?'Нужна повторная сверка ставок и ТЭП. ':'Ставки отмечены пользователем как сверенные. ')+H(scenario)+' условный сценарий, не финансовое решение.</p>':r?.mode==='realizable'&&finite(r.housingBuild)?'<dl class="w79metrics w792headlineMetrics e794summary">'+metric({id:'economy:housingBuild',label:'Базовый бюджет жилья · оценка',value:r.housingBuild,unit:'₽'})+'</dl><p class="w79note">'+H(scenario)+' · '+value(m.q?.[idx]?.housing,'м²')+' × '+value(m.d?.cases?.[idx]?.realizableRate,'₽/м²')+'. Не полный бюджет; отдельные статьи и коммерция требуют сверки. До полного расчёта прибыль не показывается.</p>':'<p class="w79note"><strong>Недостаточно данных.</strong> Введите себестоимость, исходные цены и затраты. До полной расчётной базы доход и прибыль не показываются.</p>')+'</section>';
+ const E=root.Economy75;let inv;try{inv=E?.investment(s)}catch{}
+ const head='<section class="w792economy" aria-labelledby="w792EconomyTitle"><div class="w79sectionHead"><h2 id="w792EconomyTitle">Экономика участка</h2>'+action('go-economic','Экономические исходные →')+'</div>';
+ if(!inv)return head+'<p class="w79note"><strong>Недостаточно данных.</strong> Расчёт недоступен. Проверьте исходные ТЭП и экономические параметры.</p></section>';
+ if(inv.blocked)return head+'<p class="w79note"><strong>Недостаточно данных.</strong> Не определён сопоставимый сценарий ТЭП.</strong> '+H(inv.issues?.join('; ')||'')+'</p></section>';
+ const lookup=k=>inv.rows.find(r=>r[0]===k)?.[1],items=inv.complete?[['Выручка','Выручка',lookup('Выручка'),'₽'],['Затраты','Полный бюджет',lookup('Полный бюджет'),'₽'],['Разница','Разница',lookup('Разница выручка − затраты'),'₽'],['Маржа','Маржа к выручке',lookup('Маржа к выручке'),'%']]:[
+ ['Известная часть','Известная часть бюджета',inv.subtotal,'₽'],['Строительство жилья',!inv.housingIncluded?'Жильё · условная оценка':'Жильё по итоговой ставке',inv.housingEstimate??inv.housingBuild,'₽']];
+ const rows=items.filter(x=>x[2]!=null);
+ return head+'<p class="w79note"><strong>'+H((!inv.complete?'Недостаточно данных. ':'')+(!inv.complete&&finite(inv.housingEstimate)&&!inv.housingIncluded?'Неполный бюджет · условная оценка жилья':inv.budgetStatus))+'</strong> · '+H(inv.name||'Сценарий')+(inv.stale?' · требуется сверка ставок и ТЭП.':'')+'</p>'+
+ (rows.length?'<dl class="w79metrics w792headlineMetrics">'+rows.map(([id,label,v,u])=>metric({id:'economy:'+id,label,value:v,unit:u})).join('')+'</dl>':'')+(finite(lookup('Предельная цена земли'))?'<p class="w79note">Предельная цена земли: <strong>'+value(lookup('Предельная цена земли'),'₽')+'</strong></p>':'')+
+ (finite(inv.rate)&&finite(inv.quantities?.housing)?'<p class="w79note">Жильё: '+value(inv.quantities.housing,'м²')+' × '+value(inv.rate,'₽/м²')+'. Отдельные статьи не заменяются нулём. '+H(inv.housingEstimateStatus||'')+'</p>':'')+
+ (inv.missing?.length?'<details><summary>Что требуется уточнить · '+inv.missing.length+'</summary><ul>'+inv.missing.map(t=>'<li>'+H(t)+'</li>').join('')+'</ul></details>':'')+
+ '<p class="w79note">Предварительная оценка, не инвестиционное решение. Инженерные нагрузки не являются стоимостью подключения.</p></section>';
 }
+
 function render(model,s,{engineer=false,quick=false,draft=false,cancel=false}={}){
  const plot=model.plot||{},p=model.project||{},g=model.geometry||{},metrics=model.metrics||model.tep?.metrics||[],scenarios=model.scenarios||[],issues=(model.issues||[]).slice(0,3),remaining=model.remainingIssues||[];
  const name=draft?'Новый проект · черновик':p.name||s.opt?.name||'Новый ЖК',area=plot.area??p.area,cad=plot.cad||p.cad,profile=root.Regional?.profiles?.[s.opt?.region],region=profile?[profile.region,profile.city].filter(Boolean).join(' · '):plot.region||p.region;

@@ -28,7 +28,8 @@ function summary(s,z){
  ['Квартиры',chosen(q?.q,t.apartments),'шт.'],ar('apartments'),...(!q?[ar('sales')]:[]),ar('residentialGross'),...(areas.aboveLessCommercial!==null?[ar('aboveLessCommercial')]:[]),ar('commercial'),ar('gfa'),['Пятно зданий',chosen(q?.footprint,t.foot),'м²'],['Жители',chosen(q?.forecastPop,t.people),'чел.'],['Жители · нормативная модель',chosen(q?.normPop,z.m?.c?.pop),'чел.'],['Этажность до',chosen(q?.fl,t.max),'эт.'],['Кз',chosen(q?.kz,t.kz),'%'],['КПЗ',chosen(q?.kpd,t.density),'']];
  const amenities=P().amenityRows(s,z,{detailed:true}).map(r=>[r.label,r.need,r.actual,r.unit,r.physical,r.on,r.off,r.status+(r.credit?' · зачтено на ЗУ':'')]);
  const networks=P().networkRows(z).map(g=>[g.label,fmtShort(g.concept,g.conceptUnit),fmtShort(g.estimate,g.calcUnit),fmtShort(g.requested,g.unit),fmtShort(g.limit,g.limitUnit),g.status]);
- return {meta,tep,amenities,networks,control:c,advice};
+ const investment=dep('economy75','Economy75')?.investment(s,{decision:z});
+ return {meta,tep,amenities,networks,investment,control:c,advice};
 }
 function appendix(s,z){
  const sum=summary(s,z),a=sum.control.checks;
@@ -106,7 +107,7 @@ function html(s,z,o={}){
  // Prevent the old advice from suggesting readiness if a newer control is blocking.
  h=h.replace(/<p class="p64note">Предварительно\./,'<p class="p64note"><b>'+esc(sum.control.checks.summary)+'</b> Предварительно.');
  // The existing two-page passport is preserved; replace just its second footer.
- h=h.replace(/<footer>Полные исходные данные[^<]*<\/footer>/,'<footer>'+esc(sum.control.text)+' Подробности — приложение ГИПа. · Раздел 2 из 2 (паспорт)</footer>');
+ h=h.replace(/<footer>Полные исходные данные[^<]*<\/footer>/,'<footer>'+esc(sum.control.text)+' Подробности — приложение ГИПа. · Раздел 2 из '+(sum.investment?.entered?3:2)+' (паспорт)</footer>');
  if(!detail)return h;
  const a=appendix(s,z),date=o.date??new Date().toLocaleDateString('ru-RU');
  return h+'<article class="r65appendix"><header><b>НОВЫЙ ГОРОД · ТЭП '+esc(Rel().version)+'</b><strong>АЛЬФА-ВЕРСИЯ</strong><span>'+esc(date)+'</span></header><h1>Приложение ГИПа к итоговому паспорту</h1><p class="r65project">'+esc(s.opt?.name||'Проект без названия')+'</p><p>'+esc(disclaimer)+'</p><p>'+esc(sum.control.text)+'</p>'+a.sections.map(render).join('')+'</article>';
@@ -118,11 +119,11 @@ function sheets(s,z){
   if(x.head){engineer.push([x.title,...x.head]);for(const r of x.rows)engineer.push([x.title,...r]);}
   else for(const i of x.items)engineer.push([x.title,i]);
  }
- return {['Итог '+Rel().version]:[['Итоговый отчёт · АЛЬФА-ВЕРСИЯ '+Rel().version],...g.meta,[],['Показатель','Значение','Ед.'],...g.tep,[],['Показатель','Потребность','В расчёте','Ед.','Всего мест','В ЗУ','Вне ЗУ','Статус'],...g.amenities,[],['Система','Ориентир концепции','Расчёт','Запрос','Лимит ТУ','Статус'],...g.networks],['Обоснование '+Rel().version]:engineer};
+ return {['Итог '+Rel().version]:[['Итоговый отчёт · АЛЬФА-ВЕРСИЯ '+Rel().version],...g.meta,[],['Показатель','Значение','Ед.'],...g.tep,[],['Показатель','Потребность','В расчёте','Ед.','Всего мест','В ЗУ','Вне ЗУ','Статус'],...g.amenities,[],['Система','Ориентир концепции','Расчёт','Запрос','Лимит ТУ','Статус'],...g.networks,[],['Экономический сценарий',g.investment?.name??'н/д'],['Статус',g.investment?.blocked?'Нет сопоставимых ТЭП':g.investment?.budgetStatus],['Сверка',g.investment?.stale?'Нужна повторная сверка':'Исходные отмечены'],...(g.investment?.rows||[]),['Чувствительность','Δ разницы, ₽','Предел земли, ₽'],...(g.investment?.stress||[]).map(t=>[t.label,t.delta,t.maxLand]),...(g.investment?.missing||[]).map(t=>['Нет',t]),...(g.investment?.issues||[]).map(t=>['Замечание',t])],['Обоснование '+Rel().version]:engineer};
 }
 function view(s,z){
  const g=summary(s,z);
- return '<section class="r65card" aria-label="Единый итоговый отчёт"><div><h2>Итоговый отчёт по участку</h2><p>'+esc(g.control.text)+' Документ не является заключением о соответствии.</p></div><div class="r65actions"><button type="button" class="primary" data-act="report65">Паспорт руководителю · PDF</button><button type="button" data-act="report65gip">Паспорт + обоснование ГИПа · PDF</button></div><p>Одна расчётная база. Краткое решение — первые две секции. В полном отчёте к ним добавлены источники, проверка и расчётные основания по контурам.</p></section>';
+ return '<section class="r65card" aria-label="Единый итоговый отчёт"><div><h2>Итоговый отчёт по участку</h2><p>'+esc(g.control.text)+' Документ не является заключением о соответствии.</p></div><div class="r65actions"><button type="button" class="primary" data-act="report65">Паспорт руководителю · PDF</button><button type="button" data-act="report65gip">Паспорт + обоснование ГИПа · PDF</button></div><p>Одна расчётная база. Краткое решение — ТЭП, сети, риски и экономика при введённых ставках. В полном отчёте к ним добавлены источники, проверка и расчётные основания по контурам.</p></section>';
 }
 const css=P().css+' @media print{#printReport .r65appendix{break-before:page;font-size:9pt;line-height:1.26;color:#17273b;overflow-wrap:anywhere} #printReport .r65appendix header{display:flex;justify-content:space-between;align-items:center;gap:7pt;border-bottom:1.5pt solid #851826;padding:0 0 4pt} #printReport .r65appendix header strong{color:#851826;border:1pt solid #851826;padding:2pt 5pt;font-size:10pt} #printReport .r65appendix h1{font-size:17pt;margin:6pt 0 4pt} #printReport .r65appendix .r65project{font-weight:bold;font-size:11pt} #printReport .r65appendix p{margin:4pt 0} #printReport .r65appendix .r65block{display:block;break-inside:auto;break-before:auto;break-after:auto;margin:8pt 0} #printReport .r65appendix h3{font-size:11pt;margin:5pt 0 3pt;break-after:avoid} #printReport .r65appendix table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8pt;line-height:1.2} #printReport .r65appendix thead{display:table-header-group} #printReport .r65appendix td,#printReport .r65appendix th{padding:3pt 4pt;border:.6pt solid #c8d4dc;background:white;color:#17273b;vertical-align:top;white-space:normal!important;overflow-wrap:anywhere} #printReport .r65appendix thead th{background:#e8eff4;text-align:left} #printReport .r65appendix tbody th{font-weight:500;text-align:left} #printReport .r65appendix tr{break-inside:avoid} #printReport .r65appendix ul{margin:3pt 0;padding-left:13pt} #printReport .r65appendix li{margin:2pt 0;break-inside:avoid}}';
 const api={html,css,sheets,view,summary,appendix};if(node)module.exports=api;else root.Report65=api;

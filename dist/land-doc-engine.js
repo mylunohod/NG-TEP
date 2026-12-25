@@ -330,6 +330,31 @@ function stale(land,a){
  const scoped=a.parcel||a.sources?.some(x=>['gpzu','egrn'].includes(x.kind));
  return !!scoped&&(!a.parcel||String(land.cad||'').trim()!==a.parcel||a.sources?.some(x=>x.parcel&&x.parcel!==a.parcel));
 }
+// The cadastral prefix identifies a federal subject, not a city. Read ONLY
+// an explicit municipality field on early GPZU pages; do not infer from street,
+// applicant, body text or a PZZ reference. No evidence is not a match.
+function municipalityEvidence(pages,region){
+ const aliases={tver:/(^|[^а-яё])твер(?:ь|и|ью)($|[^а-яё])/u,batino:/(^|[^а-яё])калининск(?:ий|ого|ом|ому|им)($|[^а-яё])/u,vladimir:/(^|[^а-яё])владимир(?:а|е|ом|у)?($|[^а-яё])/u,cherepovets:/(^|[^а-яё])(?:череповец|череповц(?:а|е|у|ом))($|[^а-яё])/u,saratov:/(^|[^а-яё])саратов(?:а|е|ом|у)?($|[^а-яё])/u,yaroslavl:/(^|[^а-яё])ярославл(?:ь|я|ю|е|ем)($|[^а-яё])/u,samara:/(^|[^а-яё])самар(?:а|ы|е|у|ой)($|[^а-яё])/u,nn:/(^|[^а-яё])нижн(?:ий|его|ем|ему|им)\s+новгород(?:а|е|ом|у)?($|[^а-яё])/u};
+ // JS word boundaries are ASCII-only; use explicit Cyrillic boundaries.
+ const match=aliases[region];
+ if(!match)return {status:'unknown',entries:[]};
+ const out=[];
+ for(const [i,p] of (pages||[]).entries()){
+  const page=p?.page??i+1;if(page>2||p?.ocr||p?.suspect)continue;
+  const lines=String(p?.layout||normPage(p)).split(/\r?\n/).map(x=>pretty(x)).filter(Boolean);
+  for(let j=0;j<lines.length;j++){
+   const line=lines[j],label=/^\(?(?:наименование\s+)?муниципальн[а-яё]*\s+(?:район|округ)(?:\s+или\s+городск[а-яё]*\s+округ)?\)?\s*$/iu;
+   let value='';
+   if(label.test(line)&&j>0)value=lines[j-1];
+   else {const m=/^(?:муниципальный район|муниципальный округ|городской округ)(?:\s*[:=—–-]\s*)(.+)$/iu.exec(line);if(m)value=m[1];}
+   if(!value||value.length>180||!/[а-яё]{3}/iu.test(value)||/^(?:м[её]стонахождение|субъект|описание|\()/iu.test(value))continue;
+   if(!out.some(x=>x.value===value))out.push({page,value});
+  }
+ }
+ if(!out.length)return {status:'unknown',entries:[]};
+ const compatible=out.every(x=>match.test(x.value.toLowerCase().replace(/ё/g,'е')));
+ return {status:compatible?'match':'mismatch',entries:out,message:compatible?'':('Муниципалитет ГПЗУ: '+out.map(x=>x.value+' · стр. '+x.page).join('; ')+'. Выбран другой муниципальный профиль; автоматический перенос заблокирован. Выберите профиль участка или уточните документ.')};
+}
 function contextError(s,parcel){
  if(parcel&&s.opt?.region){
   const map=typeof module==='object'?require('./map-engine.js'):root.Map30;
@@ -390,5 +415,5 @@ async function pdfPages(bytes,lib,ocr,forceOCR=false){
   }return pages;
  }finally{await task.destroy()}
 }
-const api={stale,contextError,gpzuAge,NOT_SET,floorLimits,table43,positionRows,fields,kinds,extract,conflicts,defaultSelection,apply,provenance,transfer,validCad,cadastralList,pdfPages,layoutRows,textLayerUsable};if(typeof module==='object')module.exports=api;else root.LandDocs=api;
+const api={stale,contextError,municipalityEvidence,gpzuAge,NOT_SET,floorLimits,table43,positionRows,fields,kinds,extract,conflicts,defaultSelection,apply,provenance,transfer,validCad,cadastralList,pdfPages,layoutRows,textLayerUsable};if(typeof module==='object')module.exports=api;else root.LandDocs=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -203,6 +203,8 @@ function plan(s,docs=[],options={}){
  if(cads.length===1){for(const x of S.compare(s,cads[0],s.opt.region)){if(x.status.includes('Расхождение'))issues.push({label:x.label,status:'conflict',reason:'Сохранённые независимые источники расходятся: '+x.values.filter(v=>v.bound&&present(v.value)).map(v=>v.source+' '+v.value).join(' / '),key:'land:'+x.key});}}
  docs.forEach((d,i)=>{if(d.error){issues.push({label:d.name,status:'manual',reason:d.error});return}if(d.card)return;const p=preview(d),ids=sourceCads(d),landRows=landType(d.kind)?p.rows:[];
  // A land document may contain auxiliary adjoining parcels. In the batch, do not infer which is the subject.
+ const municipality=d.kind==='gpzu'?D0.municipalityEvidence(d.pages,s.opt?.region):null;
+ if(municipality?.status==='mismatch'){issues.push({label:d.name,status:'conflict',reason:municipality.message});return}
  const actualIds=landType(d.kind)?[...new Set([...ids,...landRows.flatMap(r=>r.parcel?[r.parcel]:r.key==='cad'?D0.cadastralList(r.value):[])])]:ids;
  if(strictCad(s,actualIds)||landType(d.kind)&&actualIds.length!==1){issues.push({label:d.name,status:'conflict',reason:'КН источника отсутствует, неоднозначен либо не совпадает с проектом. Пакетный перенос заблокирован.'});return}
  for(const w of p.warnings||[])issues.push({label:d.name,status:'manual',reason:[w.where,w.reason].filter(Boolean).join(' · ')});
@@ -249,6 +251,7 @@ function plan(s,docs=[],options={}){
 function attachGpzuGeometry(s,docs=[]){
  const d=docs.filter(x=>x.kind==='gpzu'&&!x.extraction&&!x.error&&x.pages?.length);
  if(d.length!==1)return {state:s,added:false,reason:''};
+ const municipality=D().municipalityEvidence(d[0].pages,s.opt?.region);if(municipality.status==='mismatch')return {state:s,added:false,reason:municipality.message};
  const g=s.gip?.land||{},p=g.provenance?.gpzu;
  if(!p||!p.parcel||p.value!==g.gpzu||D().stale(g,p)||D().contextError(s,p.parcel)||!p.sources?.some(x=>x.kind==='gpzu'&&!x.ocr&&x.file===d[0].name))return {state:s,added:false,reason:''};
  let G;try{G=dep('gpzuGeo797','GpzuGeo797')}catch{return {state:s,added:false,reason:''}};
@@ -295,6 +298,8 @@ function autoSubject(s,d,asOf){
  if(!first||d.pages.some(p=>p.ocr)||unreadable.length&&(d.kind!=='gpzu'||unreadable.some(p=>!Number.isInteger(p)||p<=2)))return {ok:false,reason:'OCR или нечитаемый титул / выписка. Нужна ручная сверка оригинала.'};
  const title=d.kind==='gpzu'?/^\s*Градостроительный план земельного участка/im.test(txt):d.kind==='egrn'?/^\s*Выписка\s+из\s+(?:Единого\s+государственного\s+реестра\s+недвижимости|ЕГРН)(?:\s|$)/im.test(txt):false;
  if(!title)return {ok:false,reason:'Титул ГПЗУ или выписки ЕГРН не распознан однозначно.'};
+ const municipality=d.kind==='gpzu'?D().municipalityEvidence(d.pages,s.opt?.region):null;
+ if(municipality?.status==='mismatch')return {ok:false,reason:municipality.message};
  const p=preview(d),ids=sourceCads(d),subjects=p.rows.filter(r=>r.key==='cad'&&!r.ocr&&Number(r.page)<=2);
  if(ids.length!==1||subjects.length<1||subjects.some(r=>r.parcel!==ids[0])||strictCad(s,ids))return {ok:false,reason:'Нужны однозначный КН титула и выбранный регион; автоперенос заблокирован.'};
  return {ok:true,cad:ids[0],kind:d.kind,p,unreadable};
@@ -316,7 +321,8 @@ function autoIntake(s,docs=[],options={}){
  const explicitRefs=gpzuPreview?.rows.filter(r=>r.key==='gpzu'&&!r.ocr&&/(?:^|; )Дата выдачи \d{4}-\d{2}-\d{2}/u.test(r.value))||[];
  const age=gpzu?D().gpzuAge(explicitRefs.length===1?explicitRefs[0].value:'',asOf):null;
  if(age?.status==='future')return fail(age.message);
- const opts={...options,autoGpzu:!!gpzu,autoDocument:true,partialReadNotice:partial?'ГПЗУ: страницы без пригодного текста — '+missingPages.join(', ')+'. Сверить оригинал, контур и ограничения; данные предварительные.':''},a=plan(s,docs,opts),P=dep('planning-engine','PlanningEngine');
+ const municipalityUnknown=!!gpzu&&D().municipalityEvidence(gpzu.pages,s.opt?.region).status==='unknown';
+ const opts={...options,autoGpzu:!!gpzu,autoDocument:true,partialReadNotice:(partial?'ГПЗУ: страницы без пригодного текста — '+missingPages.join(', ')+'. Сверить оригинал, контур и ограничения; данные предварительные. ':'')+(municipalityUnknown?'Муниципалитет в титуле не определён; местный регламент не принят, требуется сверка.':'')},a=plan(s,docs,opts),P=dep('planning-engine','PlanningEngine');
  const identityKeys=['cad','land','zone','gpzu','regStatus','floorTable','address','vriText','maxKz','maxKpd','maxHeight','maxFloors'];
  if(a.rows.some(r=>r.kind==='land'&&identityKeys.includes(r.key)&&r.status==='conflict'&&r.value!=null))return fail('Исходные данные ГПЗУ, ЕГРН, проекта или сохранённых источников расходятся. Автоматического переноса нет.');
  const newAuthority=x=>!x.compareOnly&&((Number.isInteger(x.doc)&&landDocs.includes(docs[x.doc]))||(x.card&&landDocs.some(d=>d.card===x.card)));
@@ -327,6 +333,7 @@ function autoIntake(s,docs=[],options={}){
  const historicalMismatch=age&&(partial||age.status!=='within')&&tverMatch&&rows.some(r=>r.key==='floorTable'&&JSON.stringify(D().floorLimits(r.value))!==JSON.stringify(D().floorLimits(P.tverZh5Table)));
  if(historicalMismatch)return fail('Историческая таблица ГПЗУ отличается от загруженной редакции ПЗЗ Твери. Сверьте обе редакции; автоматического переноса нет.');
  const chosen=rows.filter(r=>{
+  if(municipalityUnknown&&['zone','regStatus','floorTable','maxKz','maxKpd','maxHeight','maxFloors'].includes(r.key))return false;
   if(!['cad','land','address','vriText'].includes(r.key)&&!r.list.some(x=>newAuthority(x)&&x.r.kind==='gpzu'))return false;
   if(r.key==='floorTable')return !!age&&(!partial&&age.status==='within'||tverMatch&&JSON.stringify(D().floorLimits(r.value))===JSON.stringify(D().floorLimits(P.tverZh5Table)));
   if(partial&&r.key==='regStatus')return false;
@@ -336,11 +343,11 @@ function autoIntake(s,docs=[],options={}){
   if(['maxKz','maxKpd','maxHeight','maxFloors'].includes(r.key))return !partial&&!!age&&age.status==='within'&&!rows.some(q=>q.key==='floorTable')&&r.list.filter(x=>!x.compareOnly).every(x=>x.r.kind==='gpzu'&&!x.r.reviewOnly&&/^(?:предельн[а-яё]*|максимальн[а-яё]*)\s+/iu.test(x.r.quote||'')&&!/исключени[а-яё]*|при условии|допускается|доминант|для [а-яё]/iu.test(x.r.quote||''));
   return true;
  });
- const note=(age?age.message:'Электронная подпись и актуальность сведений ЕГРН не проверены; контур из ЕГРН не применён автоматически.')+(partial?' Не читается текст на страницах '+missingPages.join(', ')+'. Сверьте оригинал и ограничения: перенос только предварительных читаемых полей; общие пределы из неполного документа не приняты. Точная таблица переносится только при независимом совпадении с ПЗЗ.':'');
- if(!chosen.length){const geo=gpzu?attachGpzuGeometry(s,[gpzu]):{added:false,reason:''};if(geo.added){dep('snapshot','NGSnapshot').validate(geo.state);return {state:geo.state,affected:['map:gpzuGeometry'],reason:geo.reason||'Контур из ранее принятого ГПЗУ добавлен предварительно.',requiresHistoricalConfirm:partial||!!age&&age.status!=='within',historicalMessage:note}}return fail('Нет новых однозначных полей для автоматического переноса. '+(geo.reason||''));}
+ const note=(age?age.message:'Электронная подпись и актуальность сведений ЕГРН не проверены; контур из ЕГРН не применён автоматически.')+(partial?' Не читается текст на страницах '+missingPages.join(', ')+'. Сверьте оригинал и ограничения: перенос только предварительных читаемых полей; общие пределы из неполного документа не приняты. Точная таблица переносится только при независимом совпадении с ПЗЗ.':'')+(municipalityUnknown?' Муниципалитет в титуле не определён; перенесены только исходные сведения и реквизиты, местный регламент и таблица не приняты. Сверьте местный профиль по оригиналу.':'');
+ if(!chosen.length){const geo=gpzu?attachGpzuGeometry(s,[gpzu]):{added:false,reason:''};if(geo.added){dep('snapshot','NGSnapshot').validate(geo.state);return {state:geo.state,affected:['map:gpzuGeometry'],reason:geo.reason||'Контур из ранее принятого ГПЗУ добавлен предварительно.',requiresHistoricalConfirm:municipalityUnknown||partial||!!age&&age.status!=='within',historicalMessage:note}}return fail('Нет новых однозначных полей для автоматического переноса. '+(geo.reason||''));}
  try{
   const applied=applyPlan(s,docs,opts,chosen.map(r=>r.id),a.stamp);
-  return {...applied,requiresHistoricalConfirm:partial||!!age&&age.status!=='within',historicalMessage:note,reason:'Считано из '+(gpzu?(landDocs.length===2?'согласующихся ГПЗУ и ЕГРН':'ГПЗУ'):'ЕГРН')+' автоматически; предварительно. '+note+' '+(applied.geometryReason||'')};
+  return {...applied,requiresHistoricalConfirm:municipalityUnknown||partial||!!age&&age.status!=='within',historicalMessage:note,reason:'Считано из '+(gpzu?(landDocs.length===2?'согласующихся ГПЗУ и ЕГРН':'ГПЗУ'):'ЕГРН')+' автоматически; предварительно. '+note+' '+(applied.geometryReason||'')};
  }catch(e){return fail(e.message);}
 }
 function autoGpzu(s,docs,options={}){

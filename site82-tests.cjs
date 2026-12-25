@@ -3,7 +3,7 @@ const A=require('node:assert/strict'),S=require('./dist/site82'),P=require('./di
  E=require('./dist/economy75'),Snap=require('./dist/snapshot'),D=require('./dist/land-doc-engine');
 const cad='69:99:9999999:999999999996';
 const base=()=>({opt:{name:'Учебный ЖК',region:'tver',stage:'dpt',scope:'shared',contour:'lot'},shared:{land:''},houses:[{name:'Дом 1',method:'direct'}],gip:{land:{}},planning:{site:{}}});
-const gp=(id=cad,date='01.01.2026',extra='')=>({name:'Учебный ГПЗУ.txt',kind:'gpzu',pages:[{page:1,text:'Градостроительный план земельного участка\nКадастровый номер земельного участка: '+id+'\nПлощадь земельного участка: 14 000 м²\nДата выдачи '+date},{page:2,text:'Земельный участок расположен в территориальной зоне многоэтажной жилой застройки до 17 этажей (Ж5). Установлен градостроительный регламент.\n№ Коэффициент застройки Коэффициент плотности застройки\nЭтажность\nп/п земельного участка (Кз) земельного участка (Кпз)\n1 9 0,38 3,42\n2 10 0,30 3,00\n3 11 0,25 2,75'},{page:3,text:'4 12 0,23 2,76\n5 13 0,23 2,99\n6 14 0,23 3,22\n7 15 0,23 3,45\n8 16 0,15 2,40\n9 17 0,15 2,55\nПри строительстве многоквартирных домов с переменной этажностью. '+extra}]});
+const gp=(id=cad,date='01.01.2026',extra='')=>({name:'Учебный ГПЗУ.txt',kind:'gpzu',pages:[{page:1,text:'Градостроительный план земельного участка\nГородской округ город Тверь\n(муниципальный район или городской округ)\nКадастровый номер земельного участка: '+id+'\nПлощадь земельного участка: 14 000 м²\nДата выдачи '+date},{page:2,text:'Земельный участок расположен в территориальной зоне многоэтажной жилой застройки до 17 этажей (Ж5). Установлен градостроительный регламент.\n№ Коэффициент застройки Коэффициент плотности застройки\nЭтажность\nп/п земельного участка (Кз) земельного участка (Кпз)\n1 9 0,38 3,42\n2 10 0,30 3,00\n3 11 0,25 2,75'},{page:3,text:'4 12 0,23 2,76\n5 13 0,23 2,99\n6 14 0,23 3,22\n7 15 0,23 3,45\n8 16 0,15 2,40\n9 17 0,15 2,55\nПри строительстве многоквартирных домов с переменной этажностью. '+extra}]});
 const ready=()=>S.prepare(base(),gp()),row=(s,k)=>S.assess(s).rows.find(r=>r[0]===k)[1];
 const limits=s=>[row(s,'Предел Кз'),row(s,'Предел КПЗ')];
 const none=['Нет данных','Нет данных'];
@@ -81,4 +81,24 @@ check('Conflict blocks document and effective limits, not falsely a verified nor
  A.deepEqual(limits(s),none);A.deepEqual([row(s,'Кз · по ГПЗУ'),row(s,'КПЗ · по ГПЗУ')],none);
  A.deepEqual([row(s,'Расчётный Кз'),row(s,'Расчётный КПЗ')],none);
  A.match(S.assess(s).status,/Конфликт/);
+});
+
+check('Quick import requires explicit review when municipality is absent or mismatched',()=>{
+ const d=gp();d.pages[0].text=d.pages[0].text.replace('Городской округ город Тверь\n(муниципальный район или городской округ)\n','');
+ A.throws(()=>S.prepare(base(),d),/муниципального профиля/);
+ const confirmed=S.prepare(base(),d,msg=>/Муниципалитет в титуле не определён/.test(msg));
+ A.equal(confirmed.shared.land,14000);A.deepEqual(limits(confirmed),none);A.equal(confirmed.gip.land.floorTable,undefined);
+ const back=Snap.unpack(Snap.pack([{variant:'A',snapshot:confirmed}]))[0].snapshot;
+ A.match(back.gip.land.provenance.land.readNotice,/Муниципалитет в титуле/);
+ const wrong=gp();wrong.pages[0].text=wrong.pages[0].text.replace('Городской округ город Тверь','Калининский муниципальный округ');
+ A.throws(()=>S.prepare(base(),wrong,()=>true),/Муниципалитет ГПЗУ/);
+});
+
+check('Quick import accepts drawing-only later sheet only on explicit preliminary confirmation',()=>{
+ const d=gp();d.pages.push({page:4,text:'',suspect:true});
+ A.throws(()=>S.prepare(base(),d),/ГПЗУ не применён/);
+ const confirmed=S.prepare(base(),d,msg=>/страницах 4/.test(msg));
+ A.equal(confirmed.shared.land,14000);A.ok(confirmed.gip.land.floorTable);A.match(confirmed.gip.land.provenance.land.readNotice,/страницы без пригодного текста — 4/);
+ const titleBad=gp();titleBad.pages[0]={page:1,text:'',suspect:true};
+ A.throws(()=>S.prepare(base(),titleBad,()=>true),/читаемый титул/);
 });

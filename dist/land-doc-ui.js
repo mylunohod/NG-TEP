@@ -82,7 +82,7 @@ $('doc23File').onchange=async e=>{
   if(owner!==current||sequence!==id)break;
   message('Чтение '+file.name+'…');
   try{
-   if(file.size>30*1024*1024)throw Error('Файл больше 30 МБ. Разделите документ.');
+   const maxMiB=/\.pdf$/i.test(file.name)?64:20;if(file.size>maxMiB*1024*1024)throw Error('Файл больше '+maxMiB+' МиБ. Разделите документ.');
    let pages,source=file.name;
    if(/\.pdf$/i.test(file.name)){pages=await D.pdfPages(await file.arrayBuffer(),await pdfLib(),window.NGOCR?.recognize,$('doc24OCRForce')?.value==='all')}
    else if(/\.txt$/i.test(file.name)){const bytes=await file.arrayBuffer();let txt=new TextDecoder().decode(bytes);if(txt.includes('\ufffd'))txt=new TextDecoder('windows-1251').decode(bytes);pages=textPages(txt);source+=' (текстовые фрагменты)'}
@@ -94,7 +94,7 @@ $('doc23File').onchange=async e=>{
  if(owner===current&&sequence===id&&type==='gpzu'&&files.length===1&&freshDocs.length===1){const r=window.Intake781?.autoGpzu?.(state,freshDocs);if(r?.reason){autoMessage=r.reason;warnings.push(r.reason)}if(r?.affected?.length){if(r.requiresHistoricalConfirm&&!window.confirm(r.historicalMessage+' Применить только для предварительной оценки?'))autoMessage='Автоматический перенос отменён. Сверьте оригинал, дату и полноту документа.';else{Object.assign(state,r.state);storeCurrent();GIPUI.render();autoMessage='Применено и сохранено: '+r.affected.length+'. '+autoMessage;}}}
  if(owner===current&&sequence===id){if(files.length>5)warnings.push('За один раз читаются не более 5 файлов.');pending=false;draw();message('Обработка завершена. Кандидатов: '+rows.length+(autoMessage?'. '+autoMessage:rows.length?'. Документы ещё требуется принять. Сверьте с оригиналом.':'. Откройте просмотр страниц и исправьте распознанный текст или заполните поля вручную.'));e.target.value=''}
 };
-$('doc23Paste').onclick=()=>{resetOwner();const text=$('doc23Text').value;if(!text.trim()){message('Вставьте текст документа.');return}if(text.length>1500000){message('Текст слишком большой. Разделите документ.');return}const name=unique43(($('doc23Name').value.trim()||'Вставленный текст')+' (фрагменты)'),type=kind(),pages=textPages(text);append(pages,name,type);if(type==='gpzu'){const auto=window.Intake781?.autoGpzu?.(state,[{name,kind:type,pages}]);if(auto?.affected?.length){Object.assign(state,auto.state);storeCurrent();GIPUI.render();draw();message('Применено и сохранено: '+auto.affected.length+'. '+auto.reason);}else if(auto?.reason)message(auto.reason+' Сверьте кандидатов и примите значения.');}};
+$('doc23Paste').onclick=()=>{resetOwner();const text=$('doc23Text').value;if(!text.trim()){message('Вставьте текст документа.');return}if(text.length>1500000){message('Текст слишком большой. Разделите документ.');return}const name=unique43(($('doc23Name').value.trim()||'Вставленный текст')+' (фрагменты)'),type=kind(),pages=textPages(text);append(pages,name,type);if(type==='gpzu'){const auto=window.Intake781?.autoGpzu?.(state,[{name,kind:type,pages}]);if(auto?.affected?.length){if(auto.requiresHistoricalConfirm&&!window.confirm(auto.historicalMessage+' Применить только для предварительной оценки?')){message('Автоматический перенос отменён. Сверьте оригинал, дату и полноту документа.');return}Object.assign(state,auto.state);storeCurrent();GIPUI.render();draw();message('Применено и сохранено: '+auto.affected.length+'. '+auto.reason);}else if(auto?.reason)message(auto.reason+' Сверьте кандидатов и примите значения.');}};
 $('doc23Choose').onclick=()=>{selected=new Set(D.defaultSelection(rows,land()).filter(i=>!D.contextError(state,rows[i].parcel)));draw();message('Выбрано '+selected.size+' непротиворечивых кандидатов. Сверьте цитаты и подтвердите.')};
 $('doc23Clear').onclick=()=>{rows=[];warnings=[];reviewPages=[];reviewIndex=0;clearOriginals();selected.clear();pending=false;sequence++;draw();message('Кандидаты очищены. Принятые значения сохранены.')};
 reviewDetails43()?.addEventListener('toggle',e=>{if(e.target.open)drawReview()});
@@ -105,6 +105,7 @@ $('doc23Rows').addEventListener('click',e=>{
 $('doc23Rows').addEventListener('change',e=>{const i=e.target.dataset.doc23;if(i===undefined)return;const k=Number(i);if(e.target.checked)selected.add(k);else selected.delete(k);$('doc23Apply').disabled=!selected.size||pending});
 $('doc23Apply').onclick=()=>{
  if(!selected.size||pending)return;
+ for(const source of new Set([...selected].map(i=>rows[i]?.source))){const pages=reviewPages.filter(x=>x.name===source&&x.type==='gpzu');if(pages.length){const m=D.municipalityEvidence(pages,state.opt?.region);if(m.status==='mismatch')return message(m.message);}}
  if([...selected].some(i=>D.contextError(state,rows[i]?.parcel)))return message('Кадастровый номер отличается от участка в концепции или решении. Данные не приняты.');
  const overwrite=$('doc23Overwrite').checked===true;
  if(!confirm('Подтвердить выбранные данные после сверки с источником? Это не подтверждает применимость ПЗЗ, допустимость МКД, геометрию ЗОУИТ и не является заключением ГИПа.'))return;

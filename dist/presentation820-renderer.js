@@ -12,11 +12,39 @@ const palettes=Object.freeze({
 const inside=(p,r)=>{if(!validRing(r))return false;let yes=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;};
 function bounds(rings){const points=(rings||[]).flat().filter(p=>Array.isArray(p)&&finite(p[0])&&finite(p[1]));if(!points.length)return {loX:-50,loY:-50,hiX:50,hiY:50,cx:0,cy:0,size:100};let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity;for(const p of points){loX=Math.min(loX,p[0]);hiX=Math.max(hiX,p[0]);loY=Math.min(loY,p[1]);hiY=Math.max(hiY,p[1]);}return {loX,loY,hiX,hiY,cx:(loX+hiX)/2,cy:(loY+hiY)/2,size:Math.max(20,hiX-loX,hiY-loY)};}
 function edgeDistance(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l)):0;return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);}
+// Distribute the illustration across actual planting polygons rather than
+// spending the whole visual budget on the first large plot. The round-robin
+// order never invents planting outside polygons, and prevents overlapping crowns.
 function treeLocations(green,limit=96){
- const out=[];for(const g of green||[]){const r=g.ring;if(!validRing(r))continue;const b=bounds([r]),step=Math.max(5.5,Math.sqrt(Math.max(0,(b.hiX-b.loX)*(b.hiY-b.loY))/Math.max(1,limit-out.length))*1.18);let loops=0,rows=0;
- for(let y=b.loY+step/2;y<=b.hiY-step/4&&out.length<limit&&rows++<2500&&loops<2500;y+=step)for(let x=b.loX+step/2;x<=b.hiX-step/4&&out.length<limit;x+=step){if(++loops>2500)break;const p=[x,y],margin=Math.min(...r.map((a,i)=>edgeDistance(p,a,r[(i+1)%r.length])));if(inside(p,r)&&margin>=2.0)out.push({x,y,r:Math.min(2.1,margin*.86),height:4.7+Math.sin((x+y)*.19)*.55});}
- if(out.length>=limit)break;}
+ limit=Number.isSafeInteger(limit)?Math.max(0,Math.min(96,limit)):96;
+ const pools=[],out=[];
+ for(const g of green||[]){const r=g.ring;if(!validRing(r))continue;const b=bounds([r]),step=5.5;
+  const w=b.hiX-b.loX,h=b.hiY-b.loY;if(w<4.2||h<4.2)continue;
+  const countX=Math.max(1,Math.floor(w/step)),countY=Math.max(1,Math.floor(h/step)),nx=Math.min(countX,12),ny=Math.min(countY,12),points=[];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+   const x=b.loX+(i+.5)*w/nx,y=b.loY+(j+.5)*h/ny,p=[x,y],margin=Math.min(...r.map((a,k)=>edgeDistance(p,a,r[(k+1)%r.length])));
+   if(inside(p,r)&&margin>=2.1)points.push({x,y,r:Math.min(2.1,margin*.86),height:4.7+Math.sin((x+y)*.19)*.55});
+  }
+  // Start close to the centre, then distribute evenly within each polygon.
+  points.sort((a,b0)=>Math.hypot(a.x-b.cx,a.y-b.cy)-Math.hypot(b0.x-b.cx,b0.y-b.cy)||a.y-b0.y||a.x-b0.x);
+  if(points.length)pools.push(points);
+ }
+ for(let k=0;k<144&&out.length<limit;k++){
+  let any=false;for(const pool of pools){const c=pool[k];if(!c)continue;any=true;if(out.length>=limit)break;
+   if(out.every(t=>Math.hypot(t.x-c.x,t.y-c.y)>=t.r+c.r+.4))out.push(c);
+  }if(!any)break;
+ }
  return out;
+}
+// Flat-graphic roof finish contained within the real rectangular footprint.
+// The existing roof remains at its actual height; this is not a new object,
+// roof structure, equipment or extra floor.
+function roofInset(r){
+ if(!validRing(r)||r.length!==4)return null;
+ const a=r[0],b=r[1],d=r[3],u=[b[0]-a[0],b[1]-a[1]],v=[d[0]-a[0],d[1]-a[1]],w=Math.hypot(...u),h=Math.hypot(...v);
+ if(w<2.8||h<2.8||Math.abs(u[0]*v[0]+u[1]*v[1])>w*h*.005||Math.hypot(a[0]+u[0]+v[0]-r[2][0],a[1]+u[1]+v[1]-r[2][1])>.015)return null;
+ const inset=Math.min(.65,w*.09,h*.09),x=inset/w,y=inset/h,at=(i,j)=>[a[0]+u[0]*i+v[0]*j,a[1]+u[1]*i+v[1]*j];
+ return [at(x,y),at(1-x,y),at(1-x,1-y),at(x,1-y)];
 }
 // Paint-only markings confined to the actual rectangular geometry. No new
 // parking place, platform, sports layout or building area is generated.
@@ -120,6 +148,15 @@ function create(T,canvas){
   function mesh(pos,col,emissive){if(!pos.length)return;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeVertexNormals();let m=mats.get(emissive?'lit':'facade');if(!m){m=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.78,emissive:emissive?0xdab478:0x000000,emissiveIntensity:emissive?.55:0});mats.set(emissive?'lit':'facade',m);}const item=new T.Mesh(g,m);item.userData.id=o.id;item.userData.layer='building';group.add(item);if(emissive){item.visible=false;nightOnly.push(item);}}
   mesh(p,colors,false);mesh(night,nightC,true);
  }
+ function roofFinish(o,next){
+  if(!o.project||next.preset==='model')return;
+  const r=roofInset(o.ring);if(!r)return;
+  // Same physical Z, depth offset only to keep the coplanar finish stable
+  // under orbit and zoom. This mesh cannot be picked as another building.
+  const tone=next.preset==='light'?'#d4d7d4':'#a9aca5';
+  const mesh=new T.Mesh(new T.ShapeGeometry(shape(r)),mat(tone,'roof-finish',{emissiveIntensity:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+  mesh.position.z=o.height;mesh.receiveShadow=true;mesh.userData.layer='building';group.add(mesh);
+ }
  function roofRim(o){
   if(!o.project||!validRing(o.ring)||!finite(o.height)||o.height<=1)return;
   // Parapet representation is a thin edge band contained within the existing height; no roof area or volume added.
@@ -157,7 +194,7 @@ function create(T,canvas){
   for(const c of w.connections||[]){const mesh=new T.Mesh(new T.CircleGeometry(.65,20),mat('#277787','connection'));mesh.position.set(c.point[0],c.point[1],.25);group.add(mesh);tag(mesh,c,'connections');}
   for(const r of w.parcel){const line=border(r,.12,'#b44b47');if(line)parcelBorders.push(line);}
   for(const o of w.building){if(!validRing(o.ring)||!finite(o.height)||o.height<=0)continue;const base=mat(o.body||'#c8ccca');const geom=new T.ExtrudeGeometry(shape(o.ring),{depth:o.height,bevelEnabled:false,steps:1});const roof=mat(o.project?'#dad7cd':'#ced0ce','roof');const body=new T.Mesh(geom,[roof,base]);body.castShadow=true;body.receiveShadow=true;body.userData.id=o.project?String(o.id||''):'';group.add(body);const edge=new T.LineSegments(new T.EdgesGeometry(geom,22),ln(o.project?'#b8bdb9':'#bfc4c1'));group.add(edge);if(o.project){body.userData.layer='building';edge.userData.layer='building';}
-    if(o.project){selectables.push({mesh:body,edge,id:body.userData.id,normal:edge.material,selected:ln('#b72d34')});wallDetails(o);roofRim(o);if(!o.windows&&Number.isSafeInteger(o.floors)&&o.floors>1&&o.floors<=120){const points=[];for(let f=1;f<Math.min(120,o.floors);f++)for(let i=0;i<o.ring.length;i++){const a=o.ring[i],b=o.ring[(i+1)%o.ring.length],z=o.height*f/o.floors;points.push([a[0],a[1],z],[b[0],b[1],z]);}const line=lines(points,'#c7c8c0');if(line)line.userData.layer='building';}}
+    if(o.project){selectables.push({mesh:body,edge,id:body.userData.id,normal:edge.material,selected:ln('#b72d34')});wallDetails(o);roofRim(o);roofFinish(o,next);if(!o.windows&&Number.isSafeInteger(o.floors)&&o.floors>1&&o.floors<=120){const points=[];for(let f=1;f<Math.min(120,o.floors);f++)for(let i=0;i<o.ring.length;i++){const a=o.ring[i],b=o.ring[(i+1)%o.ring.length],z=o.height*f/o.floors;points.push([a[0],a[1],z],[b[0],b[1],z]);}const line=lines(points,'#c7c8c0');if(line)line.userData.layer='building';}}
   }
   trees(next.trees);const {cx,cy}=next.frame;sun.position.set(cx-s*.72,cy-s*.8,s*1.35);sun.target.position.set(cx,cy,0);fill.position.set(cx+s*.9,cy+s*.5,s*.8);fill.target.position.set(cx,cy,0);const shadowExtent=Math.max(next.frame.size,next.maxH*1.6)*1.1;sun.shadow.camera.left=-shadowExtent;sun.shadow.camera.right=shadowExtent;sun.shadow.camera.top=shadowExtent;sun.shadow.camera.bottom=-shadowExtent;sun.shadow.camera.near=.1;sun.shadow.camera.far=s*4;sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;
  }
@@ -173,5 +210,5 @@ function create(T,canvas){
  function loss(e){e.preventDefault();lost=true;}canvas.addEventListener('webglcontextlost',loss,false);
  return Object.freeze({setModel,draw,pick,fit,dispose(){if(disposed)return;disposed=true;drop();canvas.removeEventListener('webglcontextlost',loss);renderer.dispose();renderer.forceContextLoss();},get lost(){return lost;}});
 }
-const api=Object.freeze({palettes,inside,bounds,treeLocations,surfaceMarks,facadeDivisions,streetCamera,prepare,create});if(typeof module==='object')module.exports=api;else root.Presentation820Renderer=api;
+const api=Object.freeze({palettes,inside,bounds,treeLocations,roofInset,surfaceMarks,facadeDivisions,streetCamera,prepare,create});if(typeof module==='object')module.exports=api;else root.Presentation820Renderer=api;
 })(globalThis);

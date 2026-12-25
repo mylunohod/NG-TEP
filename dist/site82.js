@@ -8,8 +8,8 @@ const unknown='Нет данных';
 const fmt=(v,unit='',digits=2)=>Number.isFinite(v)?v.toLocaleString('ru-RU',{minimumFractionDigits:digits,maximumFractionDigits:digits})+(unit?' '+unit:''):unknown;
 
 function inspect(doc){
- if(doc.kind!=='gpzu'||!doc.pages?.length||doc.pages.some(p=>p.ocr||p.suspect))
-  throw Error('Нужен читаемый ГПЗУ. Скан и OCR требуют ручной сверки в исходных документах.');
+ if(doc.kind!=='gpzu'||!doc.pages?.length||doc.pages.some((p,i)=>p.ocr||(p.suspect||!String(p.text||p.layout||'').trim())&&(p.page??i+1)<=2))
+  throw Error('Нужен читаемый титул ГПЗУ. Скан и OCR требуют ручной сверки в исходных документах.');
  const rows=dep('intake781','Intake781').preview(doc).rows;
  function one(key){
   const values=[...new Set(rows.filter(r=>r.key===key).map(r=>r.value))];
@@ -32,8 +32,8 @@ function prepare(draft,doc,confirmReview){
  const r=dep('intake781','Intake781').autoGpzu(draft,[doc]);
  if(!r.affected.length||r.state.gip?.land?.cad!==x.cad||Number(r.state.shared.land)!==x.area)
   throw Error(r.reason||'Требуется ручная сверка документа.');
- if(x.age.status!=='within'&&!confirmReview?.(x.age.message+' Использовать только для предварительной оценки?'))
-  throw Error('Исторический ГПЗУ не применён.');
+ if(r.requiresHistoricalConfirm&&!confirmReview?.((r.historicalMessage||x.age.message)+' Использовать только для предварительной оценки?'))
+  throw Error(x.age.status!=='within'?'Исторический ГПЗУ не применён.':'ГПЗУ не применён: требуется подтверждение полноты и муниципального профиля.');
  return r.state;
 }
 

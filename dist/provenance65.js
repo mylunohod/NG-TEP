@@ -33,7 +33,7 @@ function assess(s){
      const orig=sources.map(x=>[x.file,x.page?'стр. '+x.page:'',x.kind?({gpzu:'ГПЗУ',pzz:'ПЗЗ',egrn:'ЕГРН',other:'документ'}[x.kind]||x.kind):'',x.ocr?'OCR (сверить обозначения)':'текст документа'].filter(Boolean).join(' · ')).join(' | ');
      const same=String(value??'')===String(p.value??''),stale=L().stale(g,p)||L().contextError(s,p.parcel||g.cad)||!!(p.parcel&&s.opt?.scope==='separate');
      const ref='Импорт: '+orig;
-     const detail=[p.acceptedAt?'Дата принятия: '+p.acceptedAt:'',...sources.map(x=>x.quote?('Фрагмент: '+x.quote):'')].filter(Boolean).join(' | ');
+     const detail=[p.acceptedAt?'Дата принятия: '+p.acceptedAt:'',p.readNotice?String(p.readNotice).slice(0,2000):'',...sources.map(x=>x.quote?('Фрагмент: '+x.quote):'')].filter(Boolean).join(' | ');
      const a=unitValue(value,u);
      if(!filled(value))add('land:'+key,area,label,scope,null,u,'unknown','missing',ref,'Поле было очищено после импорта, прежнее значение: '+show(p.value)+'. '+detail,'gipland');
      else if(!same)add('land:'+key,area,label,scope,a.value,u,'input',a.status,'Поле изменено после импорта; прежний '+ref,'Прежнее значение: '+show(p.value)+'. '+detail,'gipland');

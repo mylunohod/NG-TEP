@@ -30,7 +30,7 @@ def main():
             p.goto(f'http://127.0.0.1:{srv.server_port}/')
             p.wait_for_function('window.Studio && window.Focus77 && window.Focus77Engine')
             p.evaluate("Studio.setWorkView('legacy')")
-            assert p.evaluate('NGRelease.version')=='0.82'
+            assert p.evaluate('NGRelease.version')=='0.83'
             host=lambda:p.locator('#focus77Root')
             short=lambda:host().locator('#focus77Short')
             snap=lambda:p.evaluate('JSON.stringify(state)')

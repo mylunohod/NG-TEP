@@ -18,6 +18,21 @@ function treeLocations(green,limit=96){
  if(out.length>=limit)break;}
  return out;
 }
+// Paint-only markings confined to the actual rectangular geometry. No new
+// parking place, platform, sports layout or building area is generated.
+function surfaceMarks(o){
+ const r=o?.ring;if(!validRing(r)||r.length!==4)return [];
+ const a=r[0],b=r[1],d=r[3],u=[b[0]-a[0],b[1]-a[1]],v=[d[0]-a[0],d[1]-a[1]],w=Math.hypot(...u),h=Math.hypot(...v);
+ if(w<.6||h<.6||Math.abs(u[0]*v[0]+u[1]*v[1])>w*h*.005||Math.hypot(a[0]+u[0]+v[0]-r[2][0],a[1]+u[1]+v[1]-r[2][1])>.015)return [];
+ const at=(x,y)=>[a[0]+u[0]*x+v[0]*y,a[1]+u[1]*x+v[1]*y],line=(x,y,X,Y)=>[at(x,y),at(X,Y)];
+ const loop=(x,y,X,Y)=>[line(x,y,X,y),line(X,y,X,Y),line(X,Y,x,Y),line(x,Y,x,y)];
+ const ellipse=(cx,cy,rx,ry)=>Array.from({length:24},(_,j)=>[at(cx+rx*Math.cos(j*Math.PI/12),cy+ry*Math.sin(j*Math.PI/12)),at(cx+rx*Math.cos((j+1)*Math.PI/12),cy+ry*Math.sin((j+1)*Math.PI/12))]);
+ if(o.kind==='parking'||o.kind==='mgn')return [...loop(.06,.08,.94,.92),...(o.kind==='mgn'?[line(.15,.16,.85,.84),line(.15,.84,.85,.16)]:[])];
+ if(o.kind==='sport'&&w>=5&&h>=5){const radial=Math.min(w,h)*.13;return [...loop(.08,.10,.92,.90),line(.5,.10,.5,.90),...ellipse(.5,.5,radial/w,radial/h)];}
+ if(o.kind==='kids'&&w>=3&&h>=3){const radial=Math.min(w,h)*.16;return [...ellipse(.30,.39,radial/w,radial/h),...ellipse(.7,.64,radial*.8/w,radial*.8/h)];}
+ return [];
+}
+function facadeDivisions(span,columns){if(!finite(span)||span<14||!Number.isInteger(columns)||columns<4)return [];const count=Math.min(Math.floor(span/9),Math.floor(columns/2));return Array.from({length:Math.max(0,count-1)},(_,i)=>Math.round((i+1)*columns/count)*span/columns);}
 function prepare(scene,styles,preset='architecture',{world:environment=null}={}){
  const C=dep('Context799UI','./context799-ui');if(!C||!scene)throw Error('Нет готовой эскизной сцены.');const palette=palettes[preset]||palettes.architecture;
  const actual=C.projectWorld(scene,styles,preset==='current');
@@ -75,9 +90,8 @@ function create(T,canvas){
        if(row.pattern==='blank')continue;
        const n=Math.max(1,Math.min(columns,Math.round(columns*span/len)));
        // Visual bays only, aligned between windows and within finish bands.
-       const bays=Math.min(Math.floor(span/12),Math.floor(n/3));
-       for(let bay=1;bay<bays;bay++){
-        const axis=l+Math.round(bay*n/bays)*span/n;
+       for(const bay of facadeDivisions(span,n)){
+        const axis=l+bay;
         quad(at(axis-.16,.052),at(axis+.16,.052),z,z+floorH,o.accent);
         quad(at(axis-.04,.055),at(axis+.04,.055),z,z+floorH,glass);
        }
@@ -134,10 +148,11 @@ function create(T,canvas){
   drop();model=next;const w=next.world,b=next.area,s=Math.max(b.size,next.maxH),m=s*.45;
   surface([[b.loX-m,b.loY-m],[b.hiX+m,b.loY-m],[b.hiX+m,b.hiY+m],[b.loX-m,b.hiY+m]],-.09,'#e1e4dc');
   // Site boundary is an accent, not an additional buildable surface.
+  const paint=(o,z,col)=>{const marks=surfaceMarks(o);const m=lines(marks.flatMap(segment=>segment.map(p=>[p[0],p[1],z])),col);if(m)m.userData.layer=o.kind;};
   const tag=(mesh,o,layer,pick=true)=>{if(mesh&&o?.id){mesh.userData.id=String(o.id);mesh.userData.layer=layer;if(pick)analyticMeshes.push(mesh);}return mesh;};
   for(const [i,g] of w.green.entries())tag(surface(g.ring,.025,['#a0b38b','#a5b88f','#a8be95'][i%3]),g,'green');
-  for(const o of w.road){if(o.ring){tag(surface(o.ring,.045,o.kind==='parking'||o.kind==='mgn'?'#8c9495':o.kind==='path'?'#d9d2c2':'#929a99'),o,o.kind);if(o.kind==='parking'||o.kind==='mgn'||o.kind==='path')tag(border(o.ring,.065,o.kind==='path'?'#bdb4a1':'#ece9e1'),o,o.kind,false);}else if(o.line?.length>1){for(let i=1;i<o.line.length;i++){const a=o.line[i-1],z=o.line[i],len=Math.hypot(z[0]-a[0],z[1]-a[1]);if(!len)continue;const dx=-(z[1]-a[1])*2/len,dy=(z[0]-a[0])*2/len;surface([[a[0]+dx,a[1]+dy],[z[0]+dx,z[1]+dy],[z[0]-dx,z[1]-dy],[a[0]-dx,a[1]-dy]],.04,'#a8aeaa');}}}
-  for(const o of w.other){if(o.kind==='yard')tag(border(o.ring,.06,'#78946f'),o,'yard',false);else {tag(surface(o.ring,.07,o.kind==='sport'?'#79a4a2':o.kind==='kids'?'#caad82':'#cec4ad'),o,o.kind);tag(border(o.ring,.09,'#e3dfd3'),o,o.kind,false);}}
+  for(const o of w.road){if(o.ring){tag(surface(o.ring,.045,o.kind==='mgn'?'#698a9b':o.kind==='parking'?'#8c9495':o.kind==='path'?'#d9d2c2':'#929a99'),o,o.kind);if(o.kind==='parking'||o.kind==='mgn'||o.kind==='path')tag(border(o.ring,.065,o.kind==='path'?'#bdb4a1':'#ece9e1'),o,o.kind,false);paint(o,.071,'#e7e9e4');}else if(o.line?.length>1){for(let i=1;i<o.line.length;i++){const a=o.line[i-1],z=o.line[i],len=Math.hypot(z[0]-a[0],z[1]-a[1]);if(!len)continue;const dx=-(z[1]-a[1])*2/len,dy=(z[0]-a[0])*2/len;surface([[a[0]+dx,a[1]+dy],[z[0]+dx,z[1]+dy],[z[0]-dx,z[1]-dy],[a[0]-dx,a[1]-dy]],.04,'#a8aeaa');}}}
+  for(const o of w.other){if(o.kind==='yard')tag(border(o.ring,.06,'#78946f'),o,'yard',false);else {tag(surface(o.ring,.07,o.kind==='sport'?'#79a4a2':o.kind==='kids'?'#caad82':'#cec4ad'),o,o.kind);tag(border(o.ring,.09,'#e3dfd3'),o,o.kind,false);paint(o,.096,o.kind==='sport'?'#e7e9e4':'#e5dfd3');}}
   for(const z of w.zones||[]){for(const poly of z.polys||[]){if(!validRing(poly[0]))continue;const sh=shape(poly[0]);for(const r of poly.slice(1)){if(!validRing(r))continue;const h=new T.Path();r.forEach((p,i)=>i?h.lineTo(p[0],p[1]):h.moveTo(p[0],p[1]));h.closePath();sh.holes.push(h);}const mesh=new T.Mesh(new T.ShapeGeometry(sh),mat(z.color||'#c68b38','zone',{transparent:true,opacity:.38,depthWrite:false}));mesh.position.z=.19;mesh.userData.id='zone:'+z.id;group.add(mesh);zoneMeshes.push({mesh,proposed:!!z.proposed,pick:true});for(const r of poly){const line=border(r,.21,z.color||'#c68b38');if(line)zoneMeshes.push({mesh:line,proposed:!!z.proposed,pick:false});}}}
   for(const c of w.connections||[]){const mesh=new T.Mesh(new T.CircleGeometry(.65,20),mat('#277787','connection'));mesh.position.set(c.point[0],c.point[1],.25);group.add(mesh);tag(mesh,c,'connections');}
   for(const r of w.parcel){const line=border(r,.12,'#b44b47');if(line)parcelBorders.push(line);}
@@ -158,5 +173,5 @@ function create(T,canvas){
  function loss(e){e.preventDefault();lost=true;}canvas.addEventListener('webglcontextlost',loss,false);
  return Object.freeze({setModel,draw,pick,fit,dispose(){if(disposed)return;disposed=true;drop();canvas.removeEventListener('webglcontextlost',loss);renderer.dispose();renderer.forceContextLoss();},get lost(){return lost;}});
 }
-const api=Object.freeze({palettes,inside,bounds,treeLocations,streetCamera,prepare,create});if(typeof module==='object')module.exports=api;else root.Presentation820Renderer=api;
+const api=Object.freeze({palettes,inside,bounds,treeLocations,surfaceMarks,facadeDivisions,streetCamera,prepare,create});if(typeof module==='object')module.exports=api;else root.Presentation820Renderer=api;
 })(globalThis);

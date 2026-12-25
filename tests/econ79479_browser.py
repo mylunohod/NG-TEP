@@ -16,7 +16,7 @@ try:
         p.on('pageerror',lambda e:errors.append(str(e)));p.on('dialog',lambda d:d.accept())
         p.route('**/*',lambda r:r.continue_() if r.request.url.startswith((f'http://127.0.0.1:{server.server_port}/','data:','blob:')) else r.abort())
         p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Studio && window.Economy75 && window.Materials794 && window.Work79')
-        assert p.evaluate('NGRelease.version')=='0.82'
+        assert p.evaluate('NGRelease.version')=='0.83'
         q=p.locator('#work79QuickForm');q.locator('[name=region]').select_option('tver');q.locator('[name=area]').fill('12000');q.locator('[type=submit]').click()
         p.locator('#work79').wait_for()
         p.locator('.w792economy [data-act="go-economic"]').click()
@@ -70,11 +70,17 @@ try:
         # The same project retains budget when navigating; no extra profile import is needed for quantities in this session.
         p.locator('[data-act="boss"]').click()
         p.evaluate("Studio.setWorkView('main'); Studio.go('home')")
-        p.locator('[data-work79-metric="economy:housingBuild"]').wait_for()
+        p.locator('[data-work79-metric="economy:Строительство жилья"]').wait_for()
+        # The profile deliberately leaves several coverage statuses unconfirmed.
+        # The arithmetic housing estimate must remain visible, but must not be
+        # represented as a complete investment budget or counted in the known subtotal.
+        assert 'условная оценка' in p.locator('[data-work79-metric="economy:Строительство жилья"]').inner_text().lower()
+        assert p.locator('[data-work79-metric="economy:Затраты"],[data-work79-metric="economy:Разница"]').count()==0
+        assert p.evaluate("(()=>{const a=Economy75.investment(state);return a.housingEstimate>0&&!a.housingIncluded&&a.subtotal===null&&!a.complete})()")
         for i in [0,2,1]:
             if p.locator(f'[data-work79-scenario="case{i}"][data-work79-selected="false"] [data-act="q55case{i}"]').count():
                 p.locator(f'[data-work79-scenario="case{i}"][data-work79-selected="false"] [data-act="q55case{i}"]').click()
-            expected=qc[1][i][0];actual=p.locator('[data-work79-metric="economy:housingBuild"] dd').inner_text()
+            expected=qc[1][i][0];actual=p.locator('[data-work79-metric="economy:Строительство жилья"] dd').inner_text()
             assert int(''.join(c for c in actual if c.isdigit()))==round(expected),(expected,actual)
             assert p.locator('.e794casebudget').count()==3
         # Dashboard at six viewport widths and no horizontal document overflow.
@@ -86,6 +92,6 @@ try:
         p.reload();p.wait_for_function('window.Studio && state.economy75?.cases?.[1]?.realizableRate===12345')
         assert p.evaluate('Materials794.getProfile(state)===null')
         assert not errors,errors
-        b.close();print('PASS 0.82 profile import, included scope, materials, three budgets, PDF+Excel, reload, six widths')
+        b.close();print('PASS 0.83 profile import, included scope, materials, three budgets, PDF+Excel, reload, six widths')
 finally:
     server.shutdown();server.server_close()

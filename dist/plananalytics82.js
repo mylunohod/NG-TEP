@@ -55,6 +55,27 @@ function landBalance(scene){
   return {siteArea,freeArea:insideFreeArea,outsideAvailable,occupied:occArea,occupiedInside:inside,insideFree,remaining,outsideSite,outsideFree,overlap,outsideContour,category,hardscape:category.road+category.path+category.parking,balanced:outsideSite<1e-5&&outsideFree<1e-5&&overlap<1e-5&&outsideContour<1e-5,method:'Объединение фактических полигонов; двор не суммируется. Вне доступного контура не означает юридический запрет.'};
  }catch(_){return null;}
 }
+// A failed bounded search is not proof of infeasibility. Report independent
+// necessary area criteria and observed search rejections without loosening inputs.
+function placementDiagnosis(plan){
+ if(!plan?.context?.geometry||!plan.result)return null;
+ try{const c=plan.context,g=c.geometry,q=plan.kind==='ng-tep-quarter800',o=plan.result.o||(typeof module==='object'?require('./layout77'):root.Layout77).parse(plan.input,c);
+  const fp=(q?o.width*o.depth:o.fp)*o.count, floors=q?Array.from({length:o.count},(_,i)=>i%2===0?o.floorsLow:o.floorsHigh):Array(o.count).fill(o.floors),gross=fp/o.count*floors.reduce((a,b)=>a+b,0),rows=[];
+  const row=(id,label,needed,available,detail)=>{if(num(needed)&&num(available))rows.push({id,label,needed,available,unit:'м²',shortfall:Math.max(0,needed-available),detail});};
+  row('kz','Пятно / применимый Кз',fp,g.land*o.kz/100,'Уменьшите число или габариты, если запрошенное пятно выше предела. Не меняйте норму.');
+  row('kpd','Надземная площадь / применимый КПЗ',gross,g.land*o.kpd,'Проверьте этажность по применимой строке и целевое число корпусов.');
+  row('free','Пятно и известный доступный контур',fp,g.free,'Площадь — необходимое, но не достаточное условие. Отступы и исключения остаются в расчёте.');
+  const road=o.roadWidth*o.roadLength,parking=o.parking==null||o.mgn==null?null:(o.parking-o.mgn)*o.bayWidth*o.bayDepth+o.mgn*o.mgnWidth*o.mgnDepth,targets=['green','kids','sport','other'].filter(k=>num(o[k])),knownGoalArea=fp+road+(parking??0)+targets.reduce((a,k)=>a+o[k],0);
+  row('program','Минимальная известная площадь запрошенной программы',knownGoalArea,g.free,'Пятно, проезд и заданные площади; стоянка только при известных числе и МГН. Без подходов, двора и геометрических зазоров. Не условие нормативной достаточности.');
+  const search=plan.result.search||null,failed=!(plan.result.variants||[]).length;
+  return {failed,rows,search,reason:plan.result.reason||'',step:o.step,conditional:!!plan.conditional,source:c.map?.source||'',setback:c.map?.opt?.setback??null,notes:[failed?'Пустой результат означает отказ именно этой сетки или превышение необходимого предела; он не доказывает невозможность застройки.':'Показаны необходимые условия для запрошенного числа корпусов; фактическое размещение — в сравнении.', 'Границы, отступы, исключения и ограничения не ослаблялись. Внешние въезды не подтверждены.']};
+ }catch(_){return null;}
+}
+function diagnosisMarkup(d){
+ if(!d)return '';
+ const rr=d.rows.map(r=>'<li><strong>'+esc(r.label)+'</strong><p>Запрошено: '+fmt(r.needed,r.unit)+' · предел / доступно: '+fmt(r.available,r.unit)+(r.shortfall>1e-5?' · превышение: '+fmt(r.shortfall,r.unit):'')+'</p></li>').join('');
+ const s=d.search;return '<section data-a83-diagnosis><h4>Почему получен этот результат</h4><p>Принятый отступ: '+(num(d.setback)?fmt(d.setback,'м'):'не установлен')+' · шаг поисковой сетки: '+fmt(d.step,'м')+'.</p><ul class="c796checklist">'+rr+'</ul>'+(s&&s.patterns?'<p>Проверено '+s.patterns+' ориентаций/схем, '+s.anchors+' позиций, слишком крупные схемы: '+s.oversizePatterns+'; отклонены по двору: '+s.yardOutside+', по проезду: '+s.roadOutside+', по корпусам: '+s.buildingConflict+'; приняты: '+s.accepted+'. Счётчики относятся к последовательным этапам поиска, а не ко всей площади участка.</p>':'')+d.rows.filter(r=>r.shortfall>1e-5).map(r=>'<p>'+esc(r.detail)+'</p>').join('')+d.notes.map(n=>'<p>'+esc(n)+'</p>').join('')+'</section>';
+}
 function balanceMetrics(b){if(!b)return [];const item=(id,label,value,detail,status='preliminary')=>({id:'balance:'+id,label,value,unit:'м²',detail,status});
  return [...Object.entries(balanceKinds).map(([k,l])=>item(k,l,b.category[k],'Объединение частей размещённых объектов; МГН внутри общей площади стоянок.')),
  item('hardscape','Проезды + подходы + стоянки',b.hardscape,'Геометрическая сумма, не нормативный баланс покрытий.'),item('free','Доступная часть участка',b.freeArea,'Из известного свободного контура.'),item('outsideAvailable','Вне доступной части участка',b.outsideAvailable,'Отступы, исключения либо ограниченный контур исторического документа; не юридический вывод.'),item('occupied','Занятая геометрия без дублей',b.occupied,'Объединение фактических частей, двор повторно не учитывается.'),item('remaining','Свободный остаток',b.remaining,'Свободный контур минус фактическое размещение.'),item('overlap','Повторный учёт площади',b.overlap,'Сумма отдельных объектов минус их геометрическое объединение.',b.overlap>1e-5?'deficit':'preliminary'),item('outside','Размещение за доступным контуром',b.outsideFree,'Объединённая фактическая геометрия вне доступного контура.',b.outsideFree>1e-5?'deficit':'preliminary')];
@@ -92,5 +113,5 @@ function panel(scene,selected=''){
  return '<section class="a82panel"><header><b>Аналитика генплана</b><span>Эскиз · не ПД / РД</span></header><label>Карточка объекта<select data-a82-select><option value="">Вся схема</option>'+[...os,...con].map((o,i)=>'<option value="'+esc(o.id)+'"'+(selected===o.id?' selected':'')+'>'+esc(o.label||names[o.kind])+(o.kind==='parking'||o.kind==='mgn'||['green','kids','sport','path','other'].includes(o.kind)?' · №'+esc(o.id.split('-').at(-1)):'')+'</option>').join('')+'</select></label>'+(item?'<h4>'+esc(item.title)+'</h4><p>'+esc(item.status)+' · '+esc(item.source)+'</p>'+rowsMarkup(item.rows)+item.notes.map(n=>'<p>'+esc(n)+'</p>').join(''):'<p>'+esc(count||'Размещённых объектов нет')+'</p><p>Нажмите на объект или выберите его в списке.</p>')+
  '<details><summary>Общие показатели и неразмещённая инфраструктура</summary>'+rowsMarkup(summary.rows)+summary.notes.map(n=>'<p>'+esc(n)+'</p>').join('')+'<p>'+esc(scene.analysisClass?.label?'Класс общего сценария: '+scene.analysisClass.label+'. '+scene.analysisClass.source:scene.analysisClass?.source||'Класс жилья не установлен.')+'</p></details></section>';
 }
-return Object.freeze({names,geometry,contact,connections,decorate,scenarioClass,overview,card,panel,landBalance,balanceMetrics,balanceKinds});
+return Object.freeze({names,geometry,contact,connections,decorate,scenarioClass,overview,card,panel,landBalance,balanceMetrics,balanceKinds,placementDiagnosis,diagnosisMarkup});
 });

@@ -29,7 +29,8 @@ function summary(s,z){
  const amenities=P().amenityRows(s,z,{detailed:true}).map(r=>[r.label,r.need,r.actual,r.unit,r.physical,r.on,r.off,r.status+(r.credit?' · зачтено на ЗУ':'')]);
  const networks=P().networkRows(z).map(g=>[g.label,fmtShort(g.concept,g.conceptUnit),fmtShort(g.estimate,g.calcUnit),fmtShort(g.requested,g.unit),fmtShort(g.limit,g.limitUnit),g.status]);
  const investment=dep('economy75','Economy75')?.investment(s,{decision:z});
- return {meta,tep,amenities,networks,investment,control:c,advice};
+ const executive=P().executiveBrief(s,{...z,advice},investment);
+ return {meta,tep,amenities,networks,investment,executive,control:c,advice};
 }
 function appendix(s,z){
  const sum=summary(s,z),a=sum.control.checks;
@@ -119,7 +120,7 @@ function sheets(s,z){
   if(x.head){engineer.push([x.title,...x.head]);for(const r of x.rows)engineer.push([x.title,...r]);}
   else for(const i of x.items)engineer.push([x.title,i]);
  }
- return {['Итог '+Rel().version]:[['Итоговый отчёт · АЛЬФА-ВЕРСИЯ '+Rel().version],...g.meta,[],['Показатель','Значение','Ед.'],...g.tep,[],['Показатель','Потребность','В расчёте','Ед.','Всего мест','В ЗУ','Вне ЗУ','Статус'],...g.amenities,[],['Система','Ориентир концепции','Расчёт','Запрос','Лимит ТУ','Статус'],...g.networks,[],['Экономический сценарий',g.investment?.name??'н/д'],['Статус',g.investment?.blocked?'Нет сопоставимых ТЭП':g.investment?.budgetStatus],['Сверка',g.investment?.stale?'Нужна повторная сверка':'Исходные отмечены'],...(g.investment?.rows||[]),['Чувствительность','Δ разницы, ₽','Предел земли, ₽'],...(g.investment?.stress||[]).map(t=>[t.label,t.delta,t.maxLand]),...(g.investment?.missing||[]).map(t=>['Нет',t]),...(g.investment?.issues||[]).map(t=>['Замечание',t])],['Обоснование '+Rel().version]:engineer};
+ return {['Итог '+Rel().version]:[['Итоговый отчёт · АЛЬФА-ВЕРСИЯ '+Rel().version],...g.meta,['Ключевое ограничение',g.executive.risk],['Экономика · условная сводка',g.executive.finance],[],['Показатель','Значение','Ед.'],...g.tep,[],['Показатель','Потребность','В расчёте','Ед.','Всего мест','В ЗУ','Вне ЗУ','Статус'],...g.amenities,[],['Система','Ориентир концепции','Расчёт','Запрос','Лимит ТУ','Статус'],...g.networks,[],['Экономический сценарий',g.investment?.name??'н/д'],['Статус',g.investment?.blocked?'Нет сопоставимых ТЭП':g.investment?.budgetStatus],['Сверка',g.investment?.stale?'Нужна повторная сверка':'Исходные отмечены'],...(g.investment?.rows||[]),['Чувствительность','Δ разницы, ₽','Предел земли, ₽'],...(g.investment?.stress||[]).map(t=>[t.label,t.delta,t.maxLand]),...(g.investment?.missing||[]).map(t=>['Нет',t]),...(g.investment?.issues||[]).map(t=>['Замечание',t])],['Обоснование '+Rel().version]:engineer};
 }
 function view(s,z){
  const g=summary(s,z);

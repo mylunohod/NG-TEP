@@ -84,3 +84,14 @@
 .p820.p820-compact .p820-content{grid-template-columns:minmax(0,1fr)}
 .p820.p820-compact:not(:fullscreen) .p820-stage{height:clamp(320px,70vh,920px)}
 .p820 .p820-actions button{overflow-wrap:anywhere;white-space:normal}
+
+/* Сведения о стоимости и границах расчёта принадлежат именно текущему эскизу. */
+.p820-decision{min-width:0;background:#fff;border:1px solid #d5dad3;border-radius:8px;padding:8px;margin:2px 0}
+.p820-decision h4{font-size:13px;margin:0 0 5px}
+.p820-decision ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.p820-decision li{border:1px solid #e0e5df;border-radius:6px;padding:5px;min-width:0;overflow-wrap:anywhere;font-size:12px}
+.p820-decision li small{display:block;color:#596763;line-height:1.25}
+.p820-decision .p820-note,.p820-budget p{font-size:11px;line-height:1.3;margin:5px 0;color:#52605c}
+.p820-budget{border-top:1px solid #e0e5df;padding-top:6px;min-width:0}
+.p820-budget b,.p820-budget small{display:block;overflow-wrap:anywhere}
+.p820-budget b{font-size:15px;line-height:1.2}

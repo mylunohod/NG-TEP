@@ -75,8 +75,9 @@ function pdfEvidence(raw){
  return {pages,extraction:{...raw.source,tool:raw.tool.version,tableCount}};
 }
 async function readFile(file,project=null){
- if(!file||!file.name||file.size>20*1024*1024)throw Error('Выберите файл до 20 МиБ.');
- const ext=file.name.split('.').at(-1).toLowerCase(),name=file.name.slice(0,180);
+ if(!file||!file.name)throw Error('Выберите исходный файл.');
+ const ext=file.name.split('.').at(-1).toLowerCase(),name=file.name.slice(0,180),maxMiB=ext==='pdf'?64:20;
+ if(file.size>maxMiB*1024*1024)throw Error('Файл превышает '+maxMiB+' МиБ. Разделите документ.');
  let pages=null,workbook=null,tep=null,first='';
  if(ext==='json'){
   if(file.size>12*1024*1024)throw Error('Пакет pdfplumber превышает 12 МиБ. Разделите исходный PDF.');
@@ -261,6 +262,8 @@ function applyPlan(s,docs,options,selected,stamp){
  const landRows=rs.filter(r=>r.kind==='land').flatMap(x=>x.list.filter(z=>!z.compareOnly).map(z=>z.r));
  if(landRows.length){const prior=next.gip?.land||{},r=D0.apply(prior,landRows,landRows.map((_,i)=>i),false);if(r.skipped.length)throw Error(r.skipped.join('; '));next.gip??={};next.gip.land=r.land;if(options.autoGpzu||options.autoDocument)for(const k of r.applied){
  const saved=r.land.provenance[k],old=prior.provenance?.[k];saved.autoRead=true;
+ if(options.partialReadNotice&&saved.sources.some(x=>x.kind==='gpzu'))saved.readNotice=options.partialReadNotice;
+ else if(old?.readNotice&&same(old.value,saved.value))saved.readNotice=old.readNotice;
  if(old?.autoRead&&same(old.value,saved.value)&&old.parcel===saved.parcel&&!D0.stale(prior,old)){
   // New independent same-value evidence extends, but does not replace, old
   // automatic provenance. The archive keeps the previous snapshot as well.
@@ -285,13 +288,16 @@ function autoSubject(s,d,asOf){
   if(d.kind!=='egrn'||d.ext!=='xml'||c.channel!=='egrn'||!c.region||c.region!==s.opt?.region||!c.file||!c.when||c.when>asOf||!/^\d{4}-\d{2}-\d{2}$/.test(c.when)||!Number.isFinite(Date.parse(c.when))||new Date(c.when).toISOString().slice(0,10)!==c.when||strictCad(s,[c.cad]))return {ok:false,reason:'Нужны однозначная выписка XML, дата и совпадающий КН выбранного региона.'};
   try{dep('parcel46','Parcel46').validate([c]);return {ok:true,cad:c.cad,kind:'egrn',card:c};}catch(e){return {ok:false,reason:e.message};}
  }
- const first=d.pages?.[0],txt=String(first?.layout||first?.text||'');
- if(!first||d.pages.some(p=>p.ocr||p.suspect||!String(p.text||p.layout||'').trim()))return {ok:false,reason:'OCR или нечитаемая страница. Нужна ручная сверка оригинала.'};
+ const first=d.pages?.[0],txt=String(first?.layout||first?.text||''),unreadable=(d.pages||[]).filter(p=>p.suspect||!String(p.text||p.layout||'').trim()).map(p=>p.page);
+ // A GPZU may contain a drawing-only sheet. Do not lose a readable title and
+ // independent matching regional limits solely because the drawing has no
+ // text. Never accept OCR/illegible title or an incomplete EGRN unattended.
+ if(!first||d.pages.some(p=>p.ocr)||unreadable.length&&(d.kind!=='gpzu'||unreadable.some(p=>!Number.isInteger(p)||p<=2)))return {ok:false,reason:'OCR или нечитаемый титул / выписка. Нужна ручная сверка оригинала.'};
  const title=d.kind==='gpzu'?/^\s*Градостроительный план земельного участка/im.test(txt):d.kind==='egrn'?/^\s*Выписка\s+из\s+(?:Единого\s+государственного\s+реестра\s+недвижимости|ЕГРН)(?:\s|$)/im.test(txt):false;
  if(!title)return {ok:false,reason:'Титул ГПЗУ или выписки ЕГРН не распознан однозначно.'};
  const p=preview(d),ids=sourceCads(d),subjects=p.rows.filter(r=>r.key==='cad'&&!r.ocr&&Number(r.page)<=2);
  if(ids.length!==1||subjects.length<1||subjects.some(r=>r.parcel!==ids[0])||strictCad(s,ids))return {ok:false,reason:'Нужны однозначный КН титула и выбранный регион; автоперенос заблокирован.'};
- return {ok:true,cad:ids[0],kind:d.kind,p};
+ return {ok:true,cad:ids[0],kind:d.kind,p,unreadable};
 }
 function autoIntake(s,docs=[],options={}){
  const fail=reason=>({state:s,affected:[],reason,requiresHistoricalConfirm:false});
@@ -305,12 +311,12 @@ function autoIntake(s,docs=[],options={}){
  const asOf=options.asOf||new Date().toISOString().slice(0,10),subjects=landDocs.map(d=>autoSubject(s,d,asOf));
  if(subjects.some(x=>!x.ok))return fail(subjects.find(x=>!x.ok).reason);
  const ids=[...new Set(subjects.map(x=>x.cad))];if(ids.length!==1||strictCad(s,ids))return fail('КН ГПЗУ и ЕГРН различаются или не совпадают с проектом. Никаких значений не перенесено.');
- const gpzu=landDocs.find(d=>d.kind==='gpzu'),gpzuPreview=gpzu?preview(gpzu):null;
+ const gpzu=landDocs.find(d=>d.kind==='gpzu'),gpzuPreview=gpzu?preview(gpzu):null,missingPages=subjects.find(x=>x.kind==='gpzu')?.unreadable||[],partial=missingPages.length>0;
  if(gpzuPreview?.warnings.some(w=>/Дата выдачи ГПЗУ противоречива|Реквизиты неоднозначны/iu.test(w.reason||w)))return fail('Реквизиты или дата выдачи ГПЗУ противоречат друг другу. Требуется сверка оригинала.');
  const explicitRefs=gpzuPreview?.rows.filter(r=>r.key==='gpzu'&&!r.ocr&&/(?:^|; )Дата выдачи \d{4}-\d{2}-\d{2}/u.test(r.value))||[];
  const age=gpzu?D().gpzuAge(explicitRefs.length===1?explicitRefs[0].value:'',asOf):null;
  if(age?.status==='future')return fail(age.message);
- const opts={...options,autoGpzu:!!gpzu,autoDocument:true},a=plan(s,docs,opts),P=dep('planning-engine','PlanningEngine');
+ const opts={...options,autoGpzu:!!gpzu,autoDocument:true,partialReadNotice:partial?'ГПЗУ: страницы без пригодного текста — '+missingPages.join(', ')+'. Сверить оригинал, контур и ограничения; данные предварительные.':''},a=plan(s,docs,opts),P=dep('planning-engine','PlanningEngine');
  const identityKeys=['cad','land','zone','gpzu','regStatus','floorTable','address','vriText','maxKz','maxKpd','maxHeight','maxFloors'];
  if(a.rows.some(r=>r.kind==='land'&&identityKeys.includes(r.key)&&r.status==='conflict'&&r.value!=null))return fail('Исходные данные ГПЗУ, ЕГРН, проекта или сохранённых источников расходятся. Автоматического переноса нет.');
  const newAuthority=x=>!x.compareOnly&&((Number.isInteger(x.doc)&&landDocs.includes(docs[x.doc]))||(x.card&&landDocs.some(d=>d.card===x.card)));
@@ -318,22 +324,23 @@ function autoIntake(s,docs=[],options={}){
  const rows=a.rows.filter(r=>r.kind==='land'&&r.status==='candidate'&&identityKeys.includes(r.key)&&r.list.some(x=>newAuthority(x)&&clean(x))&&r.list.every(x=>!x.r.ocr&&!x.r.fragment51&&!x.r.lookalike51));
  const zone=gpzu&&preview(gpzu).rows.find(r=>r.key==='zone')?.value||s.gip?.land?.zone||s.planning?.site?.zone;
  const tverMatch=age&&s.opt?.region==='tver'&&P.isZh5(zone);
- const historicalMismatch=age&&age.status!=='within'&&tverMatch&&rows.some(r=>r.key==='floorTable'&&JSON.stringify(D().floorLimits(r.value))!==JSON.stringify(D().floorLimits(P.tverZh5Table)));
+ const historicalMismatch=age&&(partial||age.status!=='within')&&tverMatch&&rows.some(r=>r.key==='floorTable'&&JSON.stringify(D().floorLimits(r.value))!==JSON.stringify(D().floorLimits(P.tverZh5Table)));
  if(historicalMismatch)return fail('Историческая таблица ГПЗУ отличается от загруженной редакции ПЗЗ Твери. Сверьте обе редакции; автоматического переноса нет.');
  const chosen=rows.filter(r=>{
   if(!['cad','land','address','vriText'].includes(r.key)&&!r.list.some(x=>newAuthority(x)&&x.r.kind==='gpzu'))return false;
-  if(r.key==='floorTable')return !!age&&(age.status==='within'||tverMatch&&JSON.stringify(D().floorLimits(r.value))===JSON.stringify(D().floorLimits(P.tverZh5Table)));
+  if(r.key==='floorTable')return !!age&&(!partial&&age.status==='within'||tverMatch&&JSON.stringify(D().floorLimits(r.value))===JSON.stringify(D().floorLimits(P.tverZh5Table)));
+  if(partial&&r.key==='regStatus')return false;
   // Scalar regulatory limits cannot be sourced from EGRN, undated/historic
   // GPZU or tables containing exceptions. The strict parser proposes those
   // exceptions for review separately rather than pretending they are general.
-  if(['maxKz','maxKpd','maxHeight','maxFloors'].includes(r.key))return !!age&&age.status==='within'&&!rows.some(q=>q.key==='floorTable')&&r.list.filter(x=>!x.compareOnly).every(x=>x.r.kind==='gpzu'&&!x.r.reviewOnly&&/^(?:предельн[а-яё]*|максимальн[а-яё]*)\s+/iu.test(x.r.quote||'')&&!/исключени[а-яё]*|при условии|допускается|доминант|для [а-яё]/iu.test(x.r.quote||''));
+  if(['maxKz','maxKpd','maxHeight','maxFloors'].includes(r.key))return !partial&&!!age&&age.status==='within'&&!rows.some(q=>q.key==='floorTable')&&r.list.filter(x=>!x.compareOnly).every(x=>x.r.kind==='gpzu'&&!x.r.reviewOnly&&/^(?:предельн[а-яё]*|максимальн[а-яё]*)\s+/iu.test(x.r.quote||'')&&!/исключени[а-яё]*|при условии|допускается|доминант|для [а-яё]/iu.test(x.r.quote||''));
   return true;
  });
- const note=age?age.message:'Электронная подпись и актуальность сведений ЕГРН не проверены; контур из ЕГРН не применён автоматически.';
- if(!chosen.length){const geo=gpzu?attachGpzuGeometry(s,[gpzu]):{added:false,reason:''};if(geo.added){dep('snapshot','NGSnapshot').validate(geo.state);return {state:geo.state,affected:['map:gpzuGeometry'],reason:geo.reason||'Контур из ранее принятого ГПЗУ добавлен предварительно.',requiresHistoricalConfirm:!!age&&age.status!=='within',historicalMessage:note}}return fail('Нет новых однозначных полей для автоматического переноса. '+(geo.reason||''));}
+ const note=(age?age.message:'Электронная подпись и актуальность сведений ЕГРН не проверены; контур из ЕГРН не применён автоматически.')+(partial?' Не читается текст на страницах '+missingPages.join(', ')+'. Сверьте оригинал и ограничения: перенос только предварительных читаемых полей; общие пределы из неполного документа не приняты. Точная таблица переносится только при независимом совпадении с ПЗЗ.':'');
+ if(!chosen.length){const geo=gpzu?attachGpzuGeometry(s,[gpzu]):{added:false,reason:''};if(geo.added){dep('snapshot','NGSnapshot').validate(geo.state);return {state:geo.state,affected:['map:gpzuGeometry'],reason:geo.reason||'Контур из ранее принятого ГПЗУ добавлен предварительно.',requiresHistoricalConfirm:partial||!!age&&age.status!=='within',historicalMessage:note}}return fail('Нет новых однозначных полей для автоматического переноса. '+(geo.reason||''));}
  try{
   const applied=applyPlan(s,docs,opts,chosen.map(r=>r.id),a.stamp);
-  return {...applied,requiresHistoricalConfirm:!!age&&age.status!=='within',historicalMessage:note,reason:'Считано из '+(gpzu?(landDocs.length===2?'согласующихся ГПЗУ и ЕГРН':'ГПЗУ'):'ЕГРН')+' автоматически; предварительно. '+note+' '+(applied.geometryReason||'')};
+  return {...applied,requiresHistoricalConfirm:partial||!!age&&age.status!=='within',historicalMessage:note,reason:'Считано из '+(gpzu?(landDocs.length===2?'согласующихся ГПЗУ и ЕГРН':'ГПЗУ'):'ЕГРН')+' автоматически; предварительно. '+note+' '+(applied.geometryReason||'')};
  }catch(e){return fail(e.message);}
 }
 function autoGpzu(s,docs,options={}){
@@ -348,12 +355,12 @@ function mount(host,{read,go,openTep}={}){
  host.dataset.intake781Mounted='1';
  let generation=0,owner=read(),pending=false,stamp=fingerprint(owner),house=0,boundDocs=[],registry=null,registryNotice='Сведения реестра запрашиваются…',batch=null;
  let session=sessions.get(owner);if(!session||session.stamp!==stamp){session={stamp,docs:[]};sessions.set(owner,session)}let docs=session.docs;
- host.innerHTML='<section id="intake781" aria-labelledby="i781Title"><div class="i781head"><div><h2 id="i781Title">Загрузить исходные документы</h2><p>Файлы читаются здесь, без отправки наружу. Загрузка в ChatGPT или другое хранилище сама по себе не передаёт документ в этот проект. Выберите ГПЗУ и/или выписку ЕГРН здесь: однозначные совпадающие поля заполняются предварительно, спорные требуют сверки.</p><p><b>Текущий проект:</b> '+H(owner?.opt?.name||'Без названия')+' · '+H(currentCad(owner).join(', ')||'КН не задан')+'</p></div><label class="i781choose">Выбрать файлы<input id="i781Files" type="file" accept=".pdf,.xml,.xlsx,.txt,.csv,.tsv,.json" multiple></label></div><p class="i781hint">До 5 документов за раз, каждый до 20 МиБ. PDF — читаемый текст; сканы направляются в штатный OCR. Дополнительно допустим локальный JSON от pdfplumber (сверка вручную).</p><p id="i781Message" role="status" aria-live="polite"></p><div id="i83Summary"></div><div id="i792Review"></div><div id="i781Docs"></div></section>';
+ host.innerHTML='<section id="intake781" aria-labelledby="i781Title"><div class="i781head"><div><h2 id="i781Title">Загрузить исходные документы</h2><p>Файлы читаются здесь, без отправки наружу. Загрузка в ChatGPT или другое хранилище сама по себе не передаёт документ в этот проект. Выберите ГПЗУ и/или выписку ЕГРН здесь: однозначные совпадающие поля заполняются предварительно, спорные требуют сверки.</p><p><b>Текущий проект:</b> '+H(owner?.opt?.name||'Без названия')+' · '+H(currentCad(owner).join(', ')||'КН не задан')+'</p></div><label class="i781choose">Выбрать файлы<input id="i781Files" type="file" accept=".pdf,.xml,.xlsx,.txt,.csv,.tsv,.json" multiple></label></div><p class="i781hint">До 5 документов за раз. PDF до 64 МиБ, остальные до 20 МиБ (пакет pdfplumber до 12 МиБ). PDF — читаемый текст; сканы направляются в штатный OCR. Дополнительно допустим локальный JSON от pdfplumber (сверка вручную).</p><p id="i781Message" role="status" aria-live="polite"></p><div id="i83Summary"></div><div id="i792Review"></div><div id="i781Docs"></div></section>';
  const $=s=>host.querySelector(s),say=x=>$('#i781Message').textContent=x;
  function applyAuto(){
   const r=autoIntake(owner,docs,{house,boundDocs,registry});
   if(r.affected.length&&r.requiresHistoricalConfirm&&!root.confirm(r.historicalMessage+' Применить только для предварительной оценки?')){
-   say('Данные не перенесены. Сверьте дату и применимость ГПЗУ.');return false;
+   say('Данные не перенесены. Сверьте дату, полноту и применимость ГПЗУ.');return false;
   }
   if(r.affected.length&&typeof root.storeCurrent==='function'&&read()===owner){Object.keys(owner).forEach(k=>{if(!Object.hasOwn(r.state,k))delete owner[k]});Object.assign(owner,r.state);root.storeCurrent();stamp=fingerprint(owner);session.stamp=stamp;draw();say('Автоматически заполнено: '+r.affected.length+'. '+r.reason);root.render?.();return true}say('Обработано документов: '+docs.length+'. '+r.reason+' Сверьте найденные значения.');return false;}
  function drawBatch(){if($('#i83Summary'))$('#i83Summary').innerHTML=stageMarkup(owner);const checked=new Set([...host.querySelectorAll('[data-i792-choice]:checked')].map(x=>x.value));const opt={house,boundDocs,registry};batch=plan(owner,docs,opt);const eligible=batch.rows.filter(r=>r.status==='candidate');const rows=batch.rows.map(r=>'<li><label>'+(r.status==='candidate'?'<input type="checkbox" value="'+H(r.id)+'" data-i792-choice '+(checked.has(r.id)?'checked':'')+'> ':'')+'<b>'+H(r.label)+'</b> · '+H(fmt(r.value))+' · '+H(statusNames[r.status]||r.status)+'</label><br><small>'+H(r.reason)+(r.old!==null?' Текущее: '+H(fmt(r.old)):'')+'</small>'+(r.list.length?'<details><summary>Источники · '+r.list.length+'</summary><ul>'+r.list.map(x=>'<li>'+H(x.r.source+' · '+(x.r.page||'')+' · '+fmt(x.r.value))+'</li>').join('')+'</ul></details>':'')+'</li>').join('');const docChoices=docs.map((d,i)=>!d.error&&!d.card&&!landType(d.kind)&&d.kind!=='other'?'<label><input type="checkbox" data-i792-bind="'+i+'" '+(boundDocs.includes(i)?'checked':'')+'> '+H(d.name)+': подтвердил, что это ТЭП выбранного дома и площадь квартир без летних помещений; не общие ТЭП ЖК.</label>':'').join('<br>');$('#i792Review').innerHTML='<details open><summary>Автозаполнение исходных данных · '+eligible.length+' предложений</summary><p>Читаемые ГПЗУ и ЕГРН могут заполнить однозначные поля предварительно. При разных КН, площади или иных противоречиях переноса нет. Для остальных источников подтвердите выбранные сведения. Сохранённые данные не заменяются. Значение для другого КН не переносится. Никаких внешних запросов Земеля или НСПД из этой формы: используются уже полученные карточки.</p><label>Дом для ТЭП<select data-i792-house>'+owner.houses.map((h,i)=>'<option value="'+i+'" '+(i===house?'selected':'')+'>'+H(h.name)+'</option>').join('')+'</select></label>'+docChoices+'<p>'+H(registryNotice)+'</p><details '+(eligible.length?'open':'')+'><summary>Все сведения и источники · '+batch.rows.length+'</summary><ul class="i781list">'+rows+'</ul></details><div class="i781actions"><button type="button" data-i792-all '+(!eligible.length?'disabled':'')+'>Отметить непротиворечивые</button><button type="button" class="primary" data-i792-apply '+(!eligible.length?'disabled':'')+'>Заполнить выбранные</button></div><details><summary>Что ещё нужно уточнить · '+batch.issues.length+'</summary><ul>'+batch.issues.map(r=>'<li><b>'+H(r.label)+'</b> · '+H(statusNames[r.status]||r.status)+': '+H(r.reason)+(r.action&&/^go-[a-zA-Z0-9]+$/.test(r.action)?' <button type="button" data-i792-go="'+H(r.action.slice(3))+'">Уточнить</button>':'')+'</li>').join('')+'</ul></details></details>';}
@@ -363,6 +370,7 @@ function mount(host,{read,go,openTep}={}){
    const p=preview(d),cad=compareCad(owner,p,d.kind),bad=conflicts(p.rows),rows=p.rows.filter(r=>bad.has(r.key)),rest=p.rows.filter(r=>!bad.has(r.key));
    const renderRows=rs=>'<ul class="i781list">'+rs.map(r=>'<li><b>'+H(r.label||(T().fields[r.key]||[])[0]||r.key)+'</b><strong>'+H(fmt(r.value))+' '+H(r.unit||'')+'</strong><small>'+H(r.where||('Стр. '+r.page))+(r.formula?' · кэш формулы, не пересчитан':'')+'</small><details><summary>Фрагмент</summary>'+H(r.raw||r.quote||'')+'</details></li>').join('')+'</ul>';
    const canLand=landType(d.kind)&&d.pages&&p.rows.length&&!cad.block;
+   const canOCR=landType(d.kind)&&d.ext==='pdf'&&d.pages?.some(p=>p.suspect)&&!cad.block;
    const canTep=!landType(d.kind)&&d.kind!=='other'&&p.rows.length&&typeof openTep==='function'&&!cad.block;
    return '<article class="i781doc" data-i781-doc="'+i+'"><div class="i781docTitle"><div><b>'+H(d.name)+'</b><small>'+H(d.suggestion)+'</small></div><label>Тип документа<select data-i781-kind="'+i+'">'+Object.entries(types).map(([v,l])=>'<option value="'+H(v)+'"'+(d.kind===v?' selected':'')+(d.card&&d.kind!==v?' disabled':'')+'>'+H(l)+'</option>').join('')+'</select></label></div>'+
     '<p>'+p.rows.length+' кандидатов · '+bad.size+' показателей с разными значениями'+(p.truncated?' · неполный результат':'')+'</p>'+
@@ -371,8 +379,9 @@ function mount(host,{read,go,openTep}={}){
     (d.workbook?'<p class="i781hint">Листы: '+H(d.workbook.sheets.map(s=>s.name+(s.visibility!=='visible'?' (скрытый)':'')).join(', '))+'. Объединённые ячейки не заполняются предположениями.</p>':'')+
     (rows.length?'<details open><summary>Спорные значения · '+rows.length+'</summary>'+renderRows(rows)+'</details>':'')+
     (rest.length?'<details><summary>Остальные кандидаты · '+rest.length+'</summary>'+renderRows(rest)+'</details>':'')+
+    (canOCR?'<p class="i781hint">Нет текстового слоя на '+H(d.pages.filter(p=>p.suspect).length)+' стр. Для распознавания откройте OCR и выберите исходный PDF ещё раз. Все распознанные значения сверяются вручную.</p>':'')+
     (p.warnings.length?'<details><summary>Не извлечено / требуется уточнить · '+p.warnings.length+'</summary><ul>'+p.warnings.map(w=>'<li>'+H([w.where,w.reason,w.raw].filter(Boolean).join(' · '))+'</li>').join('')+'</ul></details>':'')+
-    '<div class="i781actions">'+(d.sent?'<small>Передано в штатную сверку</small>':canLand?'<button type="button" class="primary" data-i781-review="'+i+'">Сверить и принять в паспорт участка →</button>':canTep?'<button type="button" class="primary" data-i781-review="'+i+'">Открыть сверку ТЭП →</button>':'<small>Выберите точный тип или добавьте данные вручную.</small>')+'<button type="button" data-i781-remove="'+i+'">Убрать</button></div></article>';
+    '<div class="i781actions">'+(d.sent?'<small>Передано в штатную сверку</small>':canLand?'<button type="button" class="primary" data-i781-review="'+i+'">Сверить и принять в паспорт участка →</button>':canTep?'<button type="button" class="primary" data-i781-review="'+i+'">Открыть сверку ТЭП →</button>':'<small>Выберите точный тип или добавьте данные вручную.</small>')+(canOCR?'<button type="button" data-i781-ocr="'+i+'">Открыть OCR →</button>':'')+'<button type="button" data-i781-remove="'+i+'">Убрать</button></div></article>';
   }).join('');
  }
  host.addEventListener('change',async e=>{
@@ -388,6 +397,16 @@ function mount(host,{read,go,openTep}={}){
   if(b.dataset.i792Go!==undefined){go(b.dataset.i792Go);return}
   if(b.dataset.i792All!==undefined){host.querySelectorAll('[data-i792-choice]').forEach(x=>x.checked=true);return}
   if(b.dataset.i792Apply!==undefined){try{if(pending||read()!==owner)throw Error('Проект изменился. Откройте актуальную форму.');const ids=[...host.querySelectorAll('[data-i792-choice]:checked')].map(x=>x.value);if(!ids.length)throw Error('Выберите поля.');if(!root.confirm('Сверены выбранные источники, принадлежность участку и дому, единицы и методика? Заполнить только пустые поля: '+ids.length+'?'))return;const r=applyPlan(owner,docs,{house,boundDocs,registry},ids,batch.stamp);if(typeof root.storeCurrent!=='function')throw Error('Штатное сохранение недоступно.');Object.keys(owner).forEach(k=>{if(!Object.hasOwn(r.state,k))delete owner[k]});Object.assign(owner,r.state);root.storeCurrent();stamp=fingerprint(owner);session.stamp=stamp;draw();say('Заполнено '+r.affected.length+' полей; остальные не заменены.');root.render?.();}catch(e){say(e.message)}return}
+  if(b.dataset.i781Ocr!==undefined){
+   if(pending||read()!==owner)return;
+   const d=docs[+b.dataset.i781Ocr];if(!d||!landType(d.kind)||d.ext!=='pdf'||!d.pages?.some(p=>p.suspect)||compareCad(owner,preview(d),d.kind).block)return;
+   go('gipland');
+   const doc=host.ownerDocument,k=doc.getElementById('doc23Kind'),f=doc.getElementById('doc23File');
+   if(k){k.value=d.kind;k.dispatchEvent(new Event('change',{bubbles:true}));}
+   for(let el=f;el;el=el.parentElement){if(el.tagName==='DETAILS')el.open=true}
+   const status=doc.getElementById('doc23Status');if(status)status.textContent='OCR выполняется локально. Выберите исходный PDF ещё раз и сверяйте распознанные значения с оригиналом; они не принимаются автоматически.';
+   f?.scrollIntoView?.({block:'center'});f?.focus?.({preventScroll:true});return;
+  }
   if(b.dataset.i781Remove!==undefined){docs.splice(+b.dataset.i781Remove,1);boundDocs=[];draw();return;}
   if(b.dataset.i781Review===undefined||pending)return;
   if(read()!==owner||fingerprint(read())!==stamp){sessions.delete(owner);docs=[];draw();say('Текущий проект изменился. Загрузите документы заново.');return}

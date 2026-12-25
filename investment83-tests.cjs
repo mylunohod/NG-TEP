@@ -43,3 +43,21 @@ console.log('PASS 0.83: independent full and partial investment, selected TEP, s
  A.equal(reference.housingEstimate,872544000);A.equal(reference.housingBuild,null);A.equal(reference.cost,null);
  console.log('PASS short-entry rate-only: 14,304 × 61,000 = 872,544,000 conditional housing estimate, not subtotal or full budget.');
 }
+// Final passport markup: first page executive decision, exact data on next
+// pages, independent row and column widths and no private source injection.
+{
+ const s=project();s.economy75={cases:[{}, {}, {buildBasis:'realizable',realizableRate:61000,coverage:{...E.scope82}}],basis:null};
+ const z=D.models(s).current,h=R.html(s,z),a=R.summary(s,z);
+ const sheets=h.split('<div class="p64sheet">').slice(1);
+ A.equal(sheets.length,3);A.ok(sheets[0].includes('class="p64lead"'));A.ok(sheets[0].includes('Ключевое ограничение:'));A.ok(sheets[0].includes('Следующий шаг:'));A.ok(sheets[0].includes('Условная стоимость жилья'));
+ A.ok(sheets[0].includes('не полный бюджет'));A.ok(sheets[1].includes('Инженерные сети и риски'));A.ok(sheets[2].includes('Инвестиционная оценка'));
+ for(const match of h.matchAll(/<table>(.*?)<\/table>/gs)){
+  const content=match[1],widths=[...content.matchAll(/<col style="width:(\d+(?:\.\d+)?)%">/g)].map(x=>Number(x[1])),headers=[...content.matchAll(/<th scope="col">/g)];
+  A.equal(widths.reduce((x,y)=>x+y,0),100);A.equal(headers.length,widths.length);
+  for(const rw of content.matchAll(/<tr>(.*?)<\/tr>/gs))A.equal([...rw[1].matchAll(/<(?:th|td)(?:\s|>)/g)].length,widths.length);
+ }
+ A.match(R.css,/p64 thead\{display:table-header-group/);
+ A.ok(Object.values(R.sheets(s,z))[0].some(x=>x[0]==='Экономика · условная сводка'&&x[1]===a.executive.finance));
+ A.ok(!h.includes('Обезличенный <тест>'));
+ console.log('PASS first-page executive risk/decision/budget, 3 independent sections, balanced column widths, repeated print table headers, exact Excel source, escaped markup.');
+}

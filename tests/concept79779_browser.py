@@ -60,7 +60,7 @@ try:
         assert p.evaluate('JSON.stringify(state)')==original
         # Same imported parcel through the conditional scene and report sheets.
         btn('presentation').click()
-        assert '0.82' in p.locator('.p820-eyebrow').inner_text()
+        assert '0.83' in p.locator('.p820-eyebrow').inner_text()
         p.locator('[data-p820-action=close]').click()
         assert p.evaluate("""()=>{
             const a=Site82.assess(state),sheets=Object.values(Studio.sheets()).flat()
@@ -86,6 +86,6 @@ try:
         assert p.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth+3')
         canvas.screenshot(path=str(OUT/'concept797-pending.png'),animations='disabled')
         assert not errors,errors
-        b.close();print('PASS 0.82 concept: exact floors, independent visible blockers, historical GPZU preview and conditional build, explicit proof, share/internal download, no mutation, five viewport widths')
+        b.close();print('PASS 0.83 concept: exact floors, independent visible blockers, historical GPZU preview and conditional build, explicit proof, share/internal download, no mutation, five viewport widths')
 finally:
     server.shutdown();server.server_close()

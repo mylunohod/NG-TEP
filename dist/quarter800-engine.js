@@ -97,7 +97,7 @@ function build(project,input={},opts={}){
  const floors=Array.from({length:count},(_,i)=>i%2===0?low:high),limits=limitsFor(c,base.input,floors),{kz,kpd}=limits;
  const footprint=o.width*o.depth*count,gross=o.width*o.depth*sum(floors);
  const params={...o,kz,kpd,floorsLow:low,floorsHigh:high,quarterType:kind};
- const result={variants:[],reason:'',o:params,lock:c.lock};
+ const result={variants:[],reason:'',o:params,lock:c.lock,search:{patterns:0,oversizePatterns:0,anchors:0,yardOutside:0,roadOutside:0,buildingConflict:0,accepted:0,step:o.step}};
  const finish=()=>{const p=freeze({kind:'ng-tep-quarter800',basePlan:base,context:c,free,result,input:{...base.input,count,floorsLow:low,floorsHigh:high,quarterType:kind},demo,conditional,stamp:base.stamp,createdAt:new Date().toISOString(),manualEdits:[],searchNote:'Ограниченный поиск; приоритет полноценным схемам, большему числу геометрических подходов, меньшим пересечениям со слоями «Проверить» и доле выполненных заданных целей. Не глобальная оптимизация и не нормативное соответствие.'});created.add(p);return p};
  if(footprint>g.land*kz/100+eps||gross>g.land*kpd+eps||footprint>g.free+eps||!free.length){result.reason='Группа не помещается по принятому консервативному ограничению Кз/КПЗ или доступному контуру; измените число, размеры или этажность.';return finish()}
  const b=bound(free),scanBox={x:b.minX,y:b.minY,r:b.maxX,t:b.maxY};let operations=0;
@@ -114,13 +114,15 @@ function build(project,input={},opts={}){
    pattern.road=mirror(pattern.road);
    pattern.yard=mirror(pattern.yard);
   }
-  for(const anchor of L().scan(scanBox,pattern.w,pattern.h,o.step,mode)){
+  result.search.patterns++;
+  const anchors=L().scan(scanBox,pattern.w,pattern.h,o.step,mode);if(!anchors.length)result.search.oversizePatterns++;
+  for(const anchor of anchors){
    if(tries>=3)break;
    const boxes=pattern.boxes.map(r=>shift(r,anchor.x,anchor.y)),yard=shift(pattern.yard,anchor.x,anchor.y),road=shift(pattern.road,anchor.x,anchor.y),used=[];
    // Yard is a reserved known free polygon (no building/road/parking there); its outline is not added to used area.
-   if(!fits(yard,[])||!fits(road,[yard]))continue;used.push(road);
-   if(!boxes.every(r=>{const ok=fits(r,[...used,yard])&&used.slice(1).every(q=>B().dist(r,q)>=o.gap-eps);if(ok)used.push(r);return ok}))continue;
-   tries++;
+   result.search.anchors++;if(!fits(yard,[])){result.search.yardOutside++;continue;}if(!fits(road,[yard])){result.search.roadOutside++;continue;}used.push(road);
+   if(!boxes.every(r=>{const ok=fits(r,[...used,yard])&&used.slice(1).every(q=>B().dist(r,q)>=o.gap-eps);if(ok)used.push(r);return ok})){result.search.buildingConflict++;continue;}
+   tries++;result.search.accepted++;
    const buildings=boxes.map((r,i)=>({box:r,parts:[r],floors:floors[i],flipped:!!rotation})),paths=[],parking=[],amenities={green:[],kids:[],sport:[],other:[]};let approachCount=0;
    // Only verified geometry of straight approaches is retained. No claim that every building is served.
    for(const [i,r] of boxes.entries()){const paths0=L().connectedPath(r,road,pattern.vertical,o.pathWidth)||[];const p=paths0.find(q=>q.w<=eps||q.h<=eps||fits(q,[...used,yard]));if(p){approachCount++;if(area(p)>eps){used.push(p);paths.push({...p,id:i+1})}}}

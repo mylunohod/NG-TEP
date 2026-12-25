@@ -74,6 +74,16 @@ function networkRows(z){
   return {key:g.k,label:g.short,concept:safe(c?.value),conceptUnit:c?.unit,estimate:safe(g.estimate),calcUnit:g.calcUnit,requested:safe(g.requested),unit:g.unit,limit:safe(g.limit),limitUnit:g.limitUnit||g.raw?.compared?.unit||g.unit,status:g.status54||'Не проверено',calcLabel:g.calcLabel||''};
  });
 }
+function executiveBrief(s,z,inv=Economy()?.investment(s,{decision:z})){
+ const q=z.quick55?.selected,a=z.quick55||{},t=z.t||{},blocked=a.eligible&&!q;
+ const risks=(z.gates||[]).filter(g=>g.state!=='confirmed').sort((x,y)=>({conflict:0,short:1,missing:2,estimate:3}[x.state]??4)-({conflict:0,short:1,missing:2,estimate:3}[y.state]??4));
+ const first=risks[0],model=blocked?'Сценарий не рассчитан':q?'Условная концепция · '+q.name:'Введённые проектные ТЭП';
+ const units=blocked?null:q?q.q:t.apartments,area=blocked?null:q?q.area:t.sales;
+ const cost=inv?.complete?inv.rows?.find(x=>x[0]==='Полный бюджет')?.[1]:inv?.housingEstimate;
+ const costType=inv?.complete?'Бюджет по введённым статьям':f(cost)?'Условная стоимость жилья':'Бюджет не определён';
+ const finance=inv?.blocked?'Нет сопоставимого сценария':f(cost)?costType+' '+num(cost,'₽')+(inv.complete?'':'; не полный бюджет')+(inv.stale?'; нужна сверка':'')+(inv.housingEstimateStatus&&!inv.housingIncluded&&!inv.complete?'; состав / источник не проверен':''):inv?.budgetStatus||'Нет исходных для бюджета';
+ return {model,units,area,cost:f(cost)?cost:null,costType,finance,risks:risks.length,risk:first?brief(first.name,62)+' · '+(state[first.state]||'Не проверено'):'Открытых отметок нет; не заключение',next:brief(z.advice,140)||'Сверить первичные документы и условия.'};
+}
 function html(s,z,options={}){
  const q=z.quick55?.selected, t=z.t||{}, a=z.quick55||{}, concept=!!q, blocked=a.eligible&&!q;
  const d=z.d||{}, profile=z.rs||{}, v=z.m?.v||{}, park=z.park||{};
@@ -107,8 +117,7 @@ function html(s,z,options={}){
  const top=risks.slice(0,5).map(g=>'<li><b>'+val(g.name,65)+' · '+esc(state[g.state]||'Не проверено')+'</b>: '+val(g.detail,100)+'</li>').join('');
  const disclaimer='Предварительно. Не подтверждает градостроительное соответствие, возможность размещения или подключения. Не для выдачи ТУ без проверки первичных документов инженером.';
  const inv=Economy()?.investment(s,{decision:z});
- const extra=!!inv?.entered,parts=extra?3:2;
- const financeNote=inv?.blocked?'Инвестиционная оценка недоступна: нет сопоставимого сценария.':inv?.entered?'Инвестиционная оценка: '+inv.budgetStatus+'. См. раздел 3.':'Инвестиционная оценка: цены и затраты не введены. Нагрузки РСО не определяют цену подключения.';
+ const extra=!!inv?.entered,parts=extra?3:2,lead=executiveBrief(s,z,inv);
  const invRows=(inv?.rows||[]).map(([l,v,u])=>row(l,typeof v==='string'?v:num(v,u)));
  const financeSheet=extra?'<div class="p64sheet"><header><b>НОВЫЙ ГОРОД · ТЭП '+esc(version)+'</b><strong>АЛЬФА-ВЕРСИЯ</strong><span>'+esc(date)+'</span></header><h1>Инвестиционная оценка</h1><p class="p64name">'+esc(title)+' · '+val(variant,80)+'</p><p>Экономический сценарий: '+val(inv.name,80)+'. '+val(inv.source,130)+'</p>'+
  note('Условная статическая оценка, не финансовое решение. '+(inv.stale?'Нужна повторная сверка исходных ТЭП и ставок. ':'')+(inv.basisNote||'')+' Нагрузки сетей не являются стоимостью подключения; неизвестное не ноль.')+
@@ -121,7 +130,7 @@ function html(s,z,options={}){
  '<h1>Паспорт земельного участка</h1><p class="p64name">'+esc(title)+' · '+val(variant,80)+'</p>'+
  '<p>'+esc(contour)+' · '+num(t.land??a.land,'м²')+' · кадастр: '+val(site.main?.cad,60)+' · зона: '+val(p.site?.zone,40)+'</p>'+
  '<p>Источник ТЭП: '+val(concept?(a.doc||'Условная концепция; сверить ГПЗУ/ПЗЗ'):z.src,105)+' · '+val(reg,95)+'</p>'+
- note(disclaimer)+(norm?note((norm.applied?'Нормы ЗУ: ':'Профиль ЗУ не применяется: ')+brief(norm.doc,85)+'. '+(norm.applied?'Источник отмечен пользователем.':brief(norm.message,85))):'')+(blocked?note('Сценарий не рассчитан: '+brief(a.error||a.rows?.[a.index]?.error||'Проверить исходные и баланс участка',100)):'')+
+ note(disclaimer)+'<div class="p64lead"><p><b>Ключевое ограничение:</b> '+esc(lead.risk)+'</p><p><b>Экономика:</b> '+esc(lead.finance)+'</p><p><b>Следующий шаг:</b> '+esc(lead.next)+'</p></div>'+(norm?note((norm.applied?'Нормы ЗУ: ':'Профиль ЗУ не применяется: ')+brief(norm.doc,85)+'. '+(norm.applied?'Источник отмечен пользователем.':brief(norm.message,85))):'')+(blocked?note('Сценарий не рассчитан: '+brief(a.error||a.rows?.[a.index]?.error||'Проверить исходные и баланс участка',100)):'')+
  '<h2>1. Ключевые показатели</h2><p>Δ: '+(validBase?val(baseTitle||'Базовый вариант',75):'нет сопоставимого базового варианта')+'. '+(concept?'Условные значения выбранного сценария.':'Введённые проектные показатели.')+'</p>'+
  table(['Показатель','Значение','Δ к базе'],measures,[51,30,19])+
  '<h2>2. Коэффициенты</h2>'+table(['Показатель','Расчёт','Известный предел','Статус'],krows,[24,16,24,36])+note('* Арифметическое сопоставление не подтверждает применимость предела. Статус регламента указан выше.')+
@@ -134,8 +143,8 @@ function html(s,z,options={}){
  '<h2>4. Критические риски / открытые проверки</h2><ul>'+ (top||'<li>Отметки сверки есть; окончательное решение принимает ГИП.</li>')+'</ul>'+
  (risks.length>5?'<p>Ещё открытых проверок: '+(risks.length-5)+'. См. инженерный отчёт.</p>':'')+
  '<h2>5. Следующий шаг</h2><p class="p64action">'+val(z.advice,200)+'</p>'+
- note(financeNote)+'<footer>Полные исходные данные, длинные уточнения, нормы, формулы, расчёты и точки подключения — в инженерном отчёте. · Раздел 2 из '+parts+'</footer></div>'+financeSheet+'</article>';
+ (extra?note('Инвестиционные исходные и условные результаты — раздел 3.'): '')+'<footer>Полные исходные данные, длинные уточнения, нормы, формулы, расчёты и точки подключения — в инженерном отчёте. · Раздел 2 из '+parts+'</footer></div>'+financeSheet+'</article>';
 }
-const css='@page{size:auto;margin:12mm 0} @media print{#printReport .p64{font-size:9pt;line-height:1.19;color:#17273b} #printReport .p64sheet{break-inside:auto} #printReport .p64sheet+.p64sheet{break-before:page} #printReport .p64 header{display:flex;align-items:center;justify-content:space-between;border-bottom:1.5pt solid #851826;padding:0 0 4pt;gap:8pt} #printReport .p64 header strong{color:#851826;border:1pt solid #851826;padding:2pt 5pt;font-size:10pt} #printReport .p64 h1{font-size:17pt;margin:5pt 0 2pt} #printReport .p64 h2{font-size:11pt;margin:6pt 0 2pt;break-after:avoid} #printReport .p64 p{margin:2pt 0} #printReport .p64 .p64name{font-size:11pt;font-weight:bold} #printReport .p64 .p64note{border-left:2pt solid #82522b;padding:3pt 5pt;background:#f7f3eb;font-size:8pt;margin:4pt 0} #printReport .p64 table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:8.1pt;line-height:1.15;margin:3pt 0} #printReport .p64 td,#printReport .p64 th{padding:3pt 4pt;vertical-align:top;overflow-wrap:anywhere;white-space:normal!important;border:0.6pt solid #c8d4dc;background:white;color:#17273b} #printReport .p64 thead th{background:#e8eff4} #printReport .p64 tbody th{font-weight:500} #printReport .p64 tr{break-inside:avoid} #printReport .p64 small{display:block;font-size:7.3pt} #printReport .p64 li{margin:2pt 0;break-inside:avoid} #printReport .p64 ul{margin:3pt 0;padding-left:13pt} #printReport .p64action{font-weight:bold} #printReport .p64 footer{margin-top:5pt;border-top:0.6pt solid #9aa8b2;padding-top:3pt;font-size:7.5pt;color:#34495e}}';
-const api={html,css,amenityRows,networkRows,normativeSource};if(node)module.exports=api;else root.Passport64=api;
+const css='@page{size:auto;margin:12mm 0} @media print{#printReport .p64{font-size:9pt;line-height:1.19;color:#17273b} #printReport .p64sheet{break-inside:auto} #printReport .p64sheet+.p64sheet{break-before:page} #printReport .p64 header{display:flex;align-items:center;justify-content:space-between;border-bottom:1.5pt solid #851826;padding:0 0 4pt;gap:8pt} #printReport .p64 header strong{color:#851826;border:1pt solid #851826;padding:2pt 5pt;font-size:10pt} #printReport .p64 h1{font-size:17pt;margin:5pt 0 2pt} #printReport .p64 h2{font-size:11pt;margin:6pt 0 2pt;break-after:avoid} #printReport .p64 p{margin:2pt 0} #printReport .p64 .p64name{font-size:11pt;font-weight:bold} #printReport .p64 .p64note{border-left:2pt solid #82522b;padding:3pt 5pt;background:#f7f3eb;font-size:8pt;margin:4pt 0} #printReport .p64 .p64lead{border:0.6pt solid #d5dad3;background:#f4f6f1;padding:3pt 5pt;margin:3pt 0;break-inside:avoid;font-size:8pt;overflow-wrap:anywhere} #printReport .p64 .p64lead p{margin:1pt 0} #printReport .p64 table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:8.1pt;line-height:1.15;margin:3pt 0} #printReport .p64 td,#printReport .p64 th{padding:3pt 4pt;vertical-align:top;overflow-wrap:anywhere;white-space:normal!important;border:0.6pt solid #c8d4dc;background:white;color:#17273b} #printReport .p64 thead{display:table-header-group} #printReport .p64 thead th{background:#e8eff4} #printReport .p64 tbody th{font-weight:500} #printReport .p64 tr{break-inside:avoid} #printReport .p64 small{display:block;font-size:7.3pt} #printReport .p64 li{margin:2pt 0;break-inside:avoid} #printReport .p64 ul{margin:3pt 0;padding-left:13pt} #printReport .p64action{font-weight:bold} #printReport .p64 footer{margin-top:5pt;border-top:0.6pt solid #9aa8b2;padding-top:3pt;font-size:7.5pt;color:#34495e}}';
+const api={html,css,executiveBrief,amenityRows,networkRows,normativeSource};if(node)module.exports=api;else root.Passport64=api;
 })(globalThis);

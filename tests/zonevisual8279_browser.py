@@ -30,6 +30,13 @@ try:
     existing.uncheck();assert svg.locator('[data-c796-object="zone:zone-0"]').count()==0 and svg.locator('[data-c796-object="zone:proposed-szz"]').count()==1
     proposed.uncheck();assert svg.locator('[data-c796-object="zone:proposed-szz"]').count()==0
     existing.check();proposed.check()
+    verified=p.locator('[data-c796-layer=verifiedZones]');check=p.locator('[data-c796-layer=checkZones]')
+    verified.uncheck();assert svg.locator('[data-c796-object="zone:zone-0"]').count()==1 # demo is explicitly unverified
+    check.uncheck();assert svg.locator('[data-c796-object="zone:zone-0"]').count()==0 and svg.locator('[data-c796-zone-outline="zone-0"]').count()==0
+    assert svg.locator('[data-c796-object="zone:proposed-szz"]').count()==1
+    verified.check();assert svg.locator('[data-c796-object="zone:zone-0"]').count()==0
+    check.check();assert svg.locator('[data-c796-object="zone:zone-0"]').count()==1
+    assert svg.locator('[data-c796-zone-outline="zone-0"]').get_attribute('pointer-events')=='none'
     p.locator('[data-c796-action=iso]').click();assert svg.locator('[data-c796-object="zone:proposed-szz"]').count()==1
     p.locator('[data-c796-action=presentation]').click();p.locator('[data-p820-tab=analysis]').click();pp=p.locator('[data-p820-zones] .z82panel');pp.wait_for()
     pp.locator('[data-z82-select]').select_option('zone:proposed-szz');assert 'Не установлена юридически' in pp.locator('.z82detail').inner_text()

@@ -38,6 +38,8 @@ try:
         assert p.locator('[data-p820-canvas]').is_visible()
         p.locator('[data-p820-preset]').select_option('light')
         p.locator('[data-p820-camera=top]').click();assert p.locator('[data-p820-camera=top]').get_attribute('aria-pressed')=='true'
+        p.locator('[data-p820-camera=street]').click();assert p.locator('[data-p820-camera=street]').get_attribute('aria-pressed')=='true'
+        p.locator('.p820').screenshot(path=str(OUT/'presentation082-street.png'),animations='disabled')
         p.locator('[data-p820-camera=perspective]').click();p.locator('[data-p820-preset]').select_option('architecture')
         p.locator('.p820').screenshot(path=str(OUT/'presentation811-day.png'),animations='disabled')
         before=p.locator('[data-p820-canvas]').evaluate('c=>c.toDataURL()');p.locator('[data-p820-theme=evening]').click()
@@ -73,6 +75,14 @@ try:
     f.add_init_script('(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,...a){return /^webgl/.test(k)?null:original.call(this,k,...a)}})()')
     core2=boot(f);f.locator('[data-c796-action=presentation]').click();f.wait_for_function('document.querySelector("[data-p820-status]")?.textContent.includes("WebGL недоступен")')
     assert f.locator('[data-p820-fallback] svg').is_visible() and f.locator('[data-p820-metric=gfa]').is_visible()
+    assert f.locator('[data-p820-fallback] [data-p820-presentation-svg]').is_visible()
+    assert f.locator('[data-p820-fallback] .f798opening').count()>0
+    f.locator('[data-p820-preset]').select_option('model')
+    assert f.locator('[data-p820-fallback] .f798opening').count()==0
+    f.locator('[data-p820-preset]').select_option('architecture')
+    assert f.locator('[data-p820-fallback] .f798opening').count()>0
+    assert not f.locator('[data-p820-camera=street]').is_visible()
+    f.locator('.p820').screenshot(path=str(OUT/'presentation082-svg.png'),animations='disabled')
     assert not f.locator('[data-p820-theme=evening]').is_visible() and not f.locator('[data-p820-action=png]').is_visible()
     f.locator('[data-p820-action=close]').click();assert f.evaluate('JSON.stringify(state)')==core2
     assert not external,external

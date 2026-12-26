@@ -24,6 +24,31 @@ function budgetStatus(project,demo=false){
   return {reason:'',basis:{buildBasis:'realizable',realizableRate:a.realizableRate,realizableSource:a.realizableSource,coverage:copy(a.coverage)}};
  }catch(_){return {reason:'Не удалось проверить исходные ставки. Откройте «Экономические исходные».',basis:null}}
 }
+// Accepted, parcel-bound intake evidence only. No fallback from blank or edited values.
+// A multi-house aggregate is comparable only if every house has independent evidence.
+function confirmedTargets(project){
+ const out={},details={},mapping={footprint:'footprint',gfa:'gfa',housing:'area',apartments:'apartments',green:'green',sales:'sales'};
+ const D=dep('land-doc-engine','LandDocs'),cad=[...new Set([project?.gip?.land?.cad,project?.planning?.site?.demo?'':project?.planning?.site?.cad,project?.decision35?.land?.main?.cad].filter(Boolean).flatMap(x=>D.cadastralList(x)))];
+ const houses=project?.houses||[],records=project?.intake792?.records||[],ok=project?.opt?.scope==='shared'&&project?.opt?.contour==='lot'&&cad.length===1&&D.validCad(cad[0])&&!D.contextError(project,cad[0])&&houses.length>0&&!(project?.decision35?.land?.mode==='project'&&(project?.decision35?.land?.parts||[]).length);
+ const numeric=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0?x:typeof x==='string'&&/^\d+(?:[.,]\d+)?$/.test(x.trim())?Number(x.replace(',','.')):null;
+ for(const [id,field] of Object.entries(mapping)){
+  out[id]=null;details[id]={status:'unknown',reason:'Нет подтверждённого источника по всем домам.',houseCount:houses.length,accepted:0,pzu:0};
+  if(!ok){details[id].reason='Нет однозначной привязки к одному участку.';continue;}
+  let total=0,n=0,pzu=0,ambiguous=false;const seen=new Set();
+  for(const [j,h] of houses.entries()){
+   const value=numeric(h[field]);if(h.method==='mix'||value===null||(['footprint','gfa','housing','apartments'].includes(id)&&value<=0)||(id==='apartments'&&!Number.isSafeInteger(value)))continue;
+   const related=records.filter(r=>r.field===field&&r.house===j&&r.houseName===h.name&&r.cad===cad[0]&&r.region===project.opt.region&&r.scope===project.opt.scope&&['pzu','ar','tep','pz'].includes(r.kind)&&r.source?.trim()&&r.where?.trim()&&r.raw?.trim()&&Number.isFinite(Date.parse(r.at)));
+   // A previous record with a conflicting value is not hidden by a more recent match.
+   if(!related.length||related.some(r=>numeric(r.value)!==value))continue;
+   const keys=[...new Set(related.map(r=>JSON.stringify([r.source,r.where,r.raw])))];
+   if(keys.some(k=>seen.has(k))){ambiguous=true;continue;}keys.forEach(k=>seen.add(k));
+   n++;total+=value;if(related.some(r=>r.kind==='pzu'))pzu++;
+  }
+  details[id]={status:n===houses.length&&!ambiguous&&Number.isFinite(total)&&total<=Number.MAX_SAFE_INTEGER?'confirmed':'unknown',reason:ambiguous?'Один фрагмент источника повторён по разным домам; итог не суммируется.':n===houses.length?'Принятые значения и текущий ввод совпадают.':'Есть неподтверждённые или изменённые значения; итог не подставляется.',houseCount:houses.length,accepted:n,pzu};
+  if(details[id].status==='confirmed')out[id]=total;
+ }
+ return {values:out,details};
+}
 function scenarioTarget(d){
  const r=d?.selected;
  if(!r||r.error||d.contextError||d.areaError||!(r.q>0)||!number(r.footprint)||r.footprint<=0||!number(r.gfa)||r.gfa<=0||!Number.isSafeInteger(r.fl)||r.fl<1)return null;
@@ -272,5 +297,5 @@ function shareScene(s){
   targets:copy(s.targets),placed:copy(s.placed),deficits:copy(s.deficits),floors:s.floors,height:s.height,index:s.index,variantCount:s.variantCount,demo:s.demo,conditional:!!s.conditional,source:''};
 }
 function exportShare(plan){assertPlan(plan);return {kind:'ng-tep-concept-discussion',version:version(),status:'Предварительный эскиз для обсуждения без бюджета и внутренних исходных. НЕ утверждённые ТЭП, НЕ согласованный генплан. Контуры относительные.',demo:plan.demo,conditional:!!plan.conditional,scenes:plan.result.variants.map((_,i)=>shareScene(scene(plan,i)))}}
-return Object.freeze({build,scene,editBuilding,valid,exportDraft,exportShare,shareScene,takeGoals,sizeFromScenario,diagnostics,budgetStatus,defaultInput,demoInput,templates:L().templates});
+return Object.freeze({build,scene,editBuilding,valid,exportDraft,exportShare,shareScene,takeGoals,sizeFromScenario,diagnostics,budgetStatus,confirmedTargets,defaultInput,demoInput,templates:L().templates});
 });

@@ -178,6 +178,8 @@ function adaptivePrograms(project,input={},opts={}){
   if(!d.contextError&&!d.areaError&&t&&!t.error&&t.q>0){target={footprint:num(t.footprint)&&t.footprint>0?t.footprint:null,gfa:num(t.gfa)&&t.gfa>0?t.gfa:null,housing:num(t.area)&&t.area>0?t.area:null};}
   const locked=dep('locks71','Locks71').status(project||{},d.land);need(!locked.error,locked.error||'Проверьте фиксации.');lock=locked.lock;
  }
+ const confirmed=demo?{}:E().confirmedTargets(project).values;
+ if(!demo&&Object.entries(confirmed).some(([k,v])=>k!=='sales'&&num(v))){target={...Object.fromEntries(Object.entries(confirmed).filter(([k,v])=>k!=='sales'&&num(v))),confirmed:true};}
  const targetFootprint=lock?.footprint??target?.footprint??null;
  const midpoint={width:(first.width+other.width)/2,depth:(first.depth+other.depth)/2};
  const counts=[...new Set([countMax,countMin,Math.round((countMin+countMax)/2),...Array.from({length:countMax-countMin+1},(_,i)=>countMax-i)])];
@@ -221,9 +223,9 @@ function chooseAdaptive(candidates,target){
  const approach=x=>x.v.count?x.v.approachCount/x.v.count:null;
  const uncertain=(x,k,den)=>num(x.v.priority?.[k])&&x.v[den]>0?x.v.priority[k]/x.v[den]:null;
  const common=(a,b)=>Number(b.v.complete)-Number(a.v.complete)||hi(approach(a),approach(b))||lo(uncertain(a,'uncertainBuilding','footprint'),uncertain(b,'uncertainBuilding','footprint'))||lo(uncertain(a,'uncertainOccupied','usedArea'),uncertain(b,'uncertainOccupied','usedArea'));
- const targetGap=x=>{const parts=[[target?.footprint,x.v.footprint],[target?.gfa,x.v.gross],[target?.housing,x.v.sold]].filter(([a,b])=>num(a)&&a>0&&num(b));return parts.length?sum(parts.map(([a,b])=>Math.abs(a-b)/a))/parts.length:null};
+ const targetGap=x=>{const parts=[[target?.footprint,x.v.footprint],[target?.gfa,x.v.gross],[target?.housing,x.v.sold],[target?.apartments,x.v.apartments],[target?.green,x.v.allocated.green]].filter(([a])=>num(a));if(!parts.length||parts.some(([,b])=>!num(b)))return null;return sum(parts.map(([a,b])=>Math.abs(a-b)/Math.max(1,a)))/parts.length;};
  const bal=(a,b)=>common(a,b)||hi(cov(a),cov(b))||hi(demandCoverage(a.v),demandCoverage(b.v))||lo(targetGap(a),targetGap(b))||hi(actual(a),actual(b));
- const rankers=[['Баланс целей',bal],['Площадь квартир / надземная',(a,b)=>common(a,b)||hi(actual(a),actual(b))||hi(cov(a),cov(b))],num(target?.gfa)||num(target?.footprint)||num(target?.housing)?['Близость к заданному ТЭП',(a,b)=>common(a,b)||lo(targetGap(a),targetGap(b))||hi(cov(a),cov(b))]:['Парковки и озеленение',(a,b)=>common(a,b)||hi(demandCoverage(a.v,['parking','green']),demandCoverage(b.v,['parking','green']))||hi(cov(a),cov(b))||b.v.parking.length-a.v.parking.length||b.v.allocated.green-a.v.allocated.green||hi(actual(a),actual(b))]];
+ const rankers=[['Баланс целей',bal],['Площадь квартир / надземная',(a,b)=>common(a,b)||hi(actual(a),actual(b))||hi(cov(a),cov(b))],[target?.gfa,target?.footprint,target?.housing,target?.apartments,target?.green].some(num)?[target?.confirmed?'Близость к сверенным ТЭП':'Близость к расчётным ТЭП',(a,b)=>common(a,b)||lo(targetGap(a),targetGap(b))||hi(cov(a),cov(b))]:['Парковки и озеленение',(a,b)=>common(a,b)||hi(demandCoverage(a.v,['parking','green']),demandCoverage(b.v,['parking','green']))||hi(cov(a),cov(b))||b.v.parking.length-a.v.parking.length||b.v.allocated.green-a.v.allocated.green||hi(actual(a),actual(b))]];
  const selected=[],seen=new Set(),dimKey=x=>JSON.stringify([x.program.count,x.program.width,x.program.depth]),key=x=>JSON.stringify([dimKey(x),x.v.quarterType,x.v.buildings.map(b=>b.floors).sort((a,b)=>a-b)]),geom=x=>JSON.stringify([x.v.buildings.map(b=>[b.box,b.floors]),roadParts(x.v),x.v.yard]);
  // Keep diverse dimensional programs whenever the objectives coincide.
  for(const [focus,rank] of rankers){const sorted=candidates.slice().sort(rank);const best=sorted[0];if(!best)continue;const sig=geom(best);if(seen.has(sig)){selected.find(x=>geom(x)===sig).focus+=' · '+focus;continue;}seen.add(sig);selected.push({...best,focus});}

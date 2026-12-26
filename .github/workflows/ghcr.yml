@@ -109,7 +109,7 @@ jobs:
           source "$RUNNER_TEMP/ng-pdf-check/bin/activate"
           # Same pinned environment on all Chromium shards; future discovered
           # tests can rely on either dependency without a hardcoded test list.
-          pip install "playwright==1.56.0" "PyMuPDF==1.26.6"
+          pip install "playwright==1.56.0" "PyMuPDF==1.26.6" "Pillow==13.0.0"
           if command -v google-chrome >/dev/null; then
             export CHROME_EXECUTABLE="$(command -v google-chrome)"
           else
@@ -125,6 +125,7 @@ jobs:
             python tools/qa86/release87_browser.py --out "$NG_VISUAL_OUT/qa87"
             pip install "pdfplumber==0.11.9" "reportlab==4.4.10"
             python tools/intake86_flow_browser.py
+            NG89_DOCKER_CSP=1 python tests/intake89_browser.py
           fi
       - name: Save synthetic visual QA screenshots
         if: always()

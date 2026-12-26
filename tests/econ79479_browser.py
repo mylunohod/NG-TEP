@@ -16,7 +16,7 @@ try:
         p.on('pageerror',lambda e:errors.append(str(e)));p.on('dialog',lambda d:d.accept())
         p.route('**/*',lambda r:r.continue_() if r.request.url.startswith((f'http://127.0.0.1:{server.server_port}/','data:','blob:')) else r.abort())
         p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Studio && window.Economy75 && window.Materials794 && window.Work79')
-        assert p.evaluate('NGRelease.version')=='0.88'
+        assert p.evaluate('NGRelease.version')=='0.89'
         q=p.locator('#work79QuickForm');q.locator('[name=region]').select_option('tver');q.locator('[name=area]').fill('12000');q.locator('[type=submit]').click()
         p.locator('#work79').wait_for()
         p.locator('.w792economy [data-act="go-economic"]').click()

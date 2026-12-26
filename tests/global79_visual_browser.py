@@ -149,7 +149,7 @@ def main():
             page=browser.new_page(viewport={"width":1920,"height":1080})
             page.on("pageerror",lambda e:js_errors.append(str(e)));page.on("dialog",lambda d:d.accept())
             page.goto(f"http://127.0.0.1:{srv.server_port}/");page.wait_for_function("window.Studio && window.Role69 && window.Work79 && window.Econ77")
-            assert page.evaluate("NGRelease.version")=="0.88"
+            assert page.evaluate("NGRelease.version")=="0.89"
             def audit(role, route, width, phase):
                 nonlocal screenshots
                 page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")

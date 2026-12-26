@@ -221,3 +221,9 @@
 .c796 [data-c87-comparison] th,.c796 [data-c87-comparison] td{overflow-wrap:normal;word-break:normal}
 .c796[data-c796-root] .c796layers label,.c796[data-c796-root] .c796layers label span{overflow-wrap:normal!important;word-break:normal!important;white-space:normal!important}
 @media(max-width:480px){.c796[data-c796-root] .c796layers,.c796main.c796expanded .c796layers{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}}
+/* 0.89: reconciliation values, evidence and percentages remain distinct. */
+.c796 tr[data-c89-row] td small{display:block;margin-top:3px;line-height:1.35;color:#465b6b;font-size:.81em;white-space:normal;overflow-wrap:normal;word-break:normal}
+.c796 tr[data-c89-row] td{font-variant-numeric:tabular-nums;overflow-wrap:normal;word-break:normal}
+.c796 .q800table:has(tr[data-c89-row]) table{table-layout:fixed;min-width:660px}
+.c796 .q800table:has(tr[data-c89-row]) th:first-child{width:48%}
+.c796 tr[data-c89-row] th{overflow-wrap:normal;word-break:normal}

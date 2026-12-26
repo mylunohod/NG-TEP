@@ -133,6 +133,39 @@ function table43(pages){
  return {results,warnings};
 }
 
+// OCR evidence is always preliminary and is never a map/CRS source.
+// Only explicit, same-page headers and complete rows are proposed.
+function scanEvidence(p){
+ if(!p?.ocr)return {tables:[],coordinates:[],warnings:[]};
+ const page=p.page||1,raw=normPage(p),ls=raw.split('\n').map(pretty).filter(Boolean);
+ const warnings=[],tables=[],coordinates=[];
+ const hdr=ls.findIndex(tableHead);
+ if(hdr>=0){
+  const head=ls.slice(hdr,hdr+8).join(' '),kz=head.search(/\(Кз\)/iu),kpz=head.search(/\(Кпз\)/iu);
+  const candidate=kz>=0&&kpz>kz?table43([{page,text:raw}]):{results:[]};
+  for(const t of candidate.results){
+   if(t.rows.every(r=>r.percent))tables.push(t);
+   else warnings.push('Стр. '+page+': OCR · единицы Кз не видны явно в строках. Таблица не предлагается; сверить оригинал.');
+  }
+  if(!candidate.results.length)warnings.push('Стр. '+page+': OCR · таблица Кз / КПЗ не прочитана полностью, проверить столбцы и продолжение.');
+ }
+ const coordRE=/^(?:[№N]\s*(?:п[/.]п|точки)?\s*)?(?:[XХ]\s*[;,|]?\s*(?:\(?м\)?[;,| ]*)?)[YУ](?:\s*\(?м\)?)?$/iu;
+ const pair=/^(\d{1,8})\s+([+-]?\d+(?:[,.]\d{1,8})?)\s+([+-]?\d+(?:[,.]\d{1,8})?)$/u;
+ for(let h=0;h<ls.length;h++){
+  if(!coordRE.test(ls[h])||!/координат/iu.test(ls.slice(Math.max(0,h-6),h).join(' ')))continue;
+  const rows=[];let bad=false;
+  for(let j=h+1;j<ls.length&&rows.length<201;j++){
+   const m=pair.exec(ls[j]);
+   if(!m){if(/^\d/.test(ls[j]))bad=true;break;}
+   rows.push({id:m[1],x:m[2],y:m[3],line:ls[j]});
+  }
+  if(rows.length<3||rows.length>200||bad){warnings.push('Стр. '+page+': OCR · координатная таблица неполная или неоднозначна; не строить контур.');continue;}
+  coordinates.push({page,heading:ls.slice(Math.max(0,h-6),h+1).join(' '),rows,unit:/[XХ]\s*\(?м\)?\s*[;,| ]*[YУ]\s*\(?м\)?$/iu.test(ls[h])?'м (как в шапке)':'не определены',confidence:Number.isFinite(p.confidence)?p.confidence:null});
+ }
+ if(/координат/iu.test(raw)&&!coordinates.length)warnings.push('Стр. '+page+': OCR · координаты не выделены в однозначные строки X/Y. Проверить таблицу и СК вручную.');
+ return {tables,coordinates,warnings};
+}
+
 function extract(pages,source='Документ',kind='other'){
  if(!Array.isArray(pages)||!kinds.includes(kind))throw Error('Неизвестный тип документа');
  const found=[],warnings=[],seen=new Set();let chars=0;
@@ -270,6 +303,10 @@ function extract(pages,source='Документ',kind='other'){
    const age=gpzuAge(uniqueDates[0]);if(age.status!=='within')warnings.push(age.message);
   }else if(uniqueDates.length)warnings.push('Дата выдачи ГПЗУ противоречива или некорректна. Проверьте оригинал.');
   const parsed=table43(pages);warnings.push(...parsed.warnings);
+  const scans=pages.filter(p=>p?.ocr).map(scanEvidence);warnings.push(...scans.flatMap(x=>x.warnings));
+  const scanTables=scans.flatMap(x=>x.tables);
+  if(scanTables.length===1&&!parsed.results.length)parsed.results.push(...scanTables);
+  else if(scanTables.length)warnings.push('OCR · обнаружены несколько таблиц/источников Кз и КПЗ. Сверить вручную; объединение отключено.');
   if(parsed.results.length&&found.some(r=>r.key==='regStatus'))warnings.push('В документе одновременно найдены таблица коэффициентов и сообщение об отсутствии регламента. Таблица заблокирована до ручной проверки.');
   else for(const t of parsed.results)for(const pg of new Set(t.rows.map(r=>r.page))){
    const part=t.rows.filter(r=>r.page===pg);
@@ -292,7 +329,7 @@ function extract(pages,source='Документ',kind='other'){
  }
  if(!found.length)warnings.push('Явные поля не найдены. Проверьте текст, таблицы и формулировки; пустые значения не заменяются догадками.');
  if(found.length>=400)warnings.push('Лимит кандидатов 400. Разделите документ.');
- return {found,warnings};
+ return {found,warnings,coordinates:kind==='gpzu'?pages.filter(p=>p?.ocr).flatMap(p=>scanEvidence(p).coordinates):[]};
 }
 function conflicts(rows){
  const values=new Map();for(const r of rows){if(!values.has(r.key))values.set(r.key,new Set());values.get(r.key).add(String(r.value))}
@@ -409,11 +446,12 @@ async function pdfPages(bytes,lib,ocr,forceOCR=false){
     const base=page.getViewport({scale:1}),scale=Math.min(300/72,3800/Math.max(base.width,base.height)),vp=page.getViewport({scale}),canvas=document.createElement('canvas');canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);
     await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
     const thumb=document.createElement('canvas'),ratio=Math.min(1,1500/Math.max(canvas.width,canvas.height));thumb.width=Math.ceil(canvas.width*ratio);thumb.height=Math.ceil(canvas.height*ratio);thumb.getContext('2d').drawImage(canvas,0,0,thumb.width,thumb.height);const preview=thumb.toDataURL('image/jpeg',.86);
-    const result=await ocr(canvas,i,pdf.numPages);text=typeof result==='string'?result:result.text;
-    canvas.width=canvas.height=thumb.width=thumb.height=0;pages.push({page:i,text,ocr:true,confidence:result?.confidence,preview});
+    try{const result=await ocr(canvas,i,pdf.numPages);text=typeof result==='string'?result:result.text;pages.push({page:i,text,ocr:true,confidence:result?.confidence,preview});}
+    catch{pages.push({page:i,text:'',ocr:true,suspect:true,preview});}
+    finally{canvas.width=canvas.height=thumb.width=thumb.height=0;}
    }else if(need){pages.push({page:i,text:'',suspect:true})}else pages.push({page:i,text,layout:structured,tableLayout:layout.filter(r=>r.cells.some(c=>/^(?:№|п\/п|Этажность)|\(К[зп]|^\d+[,.]\d+/iu.test(c.text))||rowPattern.test(r.cells.map(c=>c.text).join(' ')))});page.cleanup();
   }return pages;
  }finally{await task.destroy()}
 }
-const api={stale,contextError,municipalityEvidence,gpzuAge,NOT_SET,floorLimits,table43,positionRows,fields,kinds,extract,conflicts,defaultSelection,apply,provenance,transfer,validCad,cadastralList,pdfPages,layoutRows,textLayerUsable};if(typeof module==='object')module.exports=api;else root.LandDocs=api;
+const api={stale,contextError,municipalityEvidence,gpzuAge,NOT_SET,floorLimits,table43,scanEvidence,positionRows,fields,kinds,extract,conflicts,defaultSelection,apply,provenance,transfer,validCad,cadastralList,pdfPages,layoutRows,textLayerUsable};if(typeof module==='object')module.exports=api;else root.LandDocs=api;
 })(typeof window==='undefined'?globalThis:window);

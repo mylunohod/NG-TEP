@@ -46,6 +46,10 @@ function draw(){
  $('doc23Transfer').disabled=!history.some(r=>r[2]==='Принято пользователем');
  drawReview();
 }
+function scanMarkup89(p){
+ const q=D.scanEvidence(p);if(!p.ocr)return '';
+ return '<div class="audit-note"><b>OCR: сверка исходного изображения</b><p>Координаты не передаются в геометрию, даже после исправления текста. СК и единицы требуют отдельного подтверждения. Уверенность относится ко всей странице, не к отдельным числам.</p>'+q.coordinates.map(c=>'<details><summary>Таблица X/Y · стр. '+safeHtml(c.page)+' · '+safeHtml(c.rows.length)+' строк · единицы '+safeHtml(c.unit)+'</summary><p>'+safeHtml(c.heading)+'</p><div class="scroll"><table class="doc43Table"><thead><tr><th>Точка</th><th>X</th><th>Y</th></tr></thead><tbody>'+c.rows.map(r=>'<tr><td>'+safeHtml(r.id)+'</td><td>'+safeHtml(r.x)+'</td><td>'+safeHtml(r.y)+'</td></tr>').join('')+'</tbody></table></div></details>').join('')+'</div>';
+}
 function drawReview(){
  const root=$('doc24Review'),body=$('doc24ReviewBody');if(!root||!body)return;
  root.hidden=!reviewPages.length;if(!reviewPages.length){body.innerHTML='';return}
@@ -53,9 +57,9 @@ function drawReview(){
  const file=originals.get(p.name);let original=originalUrls.get(p.name);
  if(file&&!original&&reviewDetails43()?.open){original=URL.createObjectURL(file.slice(0,file.size,'application/pdf'));originalUrls.set(p.name,original)}
 
- body.innerHTML='<label>Страница<select id="doc24Page">'+reviewPages.map((x,i)=>'<option value="'+i+'" '+(i===reviewIndex?'selected':'')+'>'+safeHtml(x.name)+' · стр. '+x.page+(x.ocr?' · OCR':'')+'</option>').join('')+'</select></label><p class="hint">'+(Number.isFinite(p.confidence)?'Уверенность OCR: '+p.confidence+'%. Это не гарантия точности конкретного числа.':'Текст извлечён из документа.')+'</p><div class="doc24Pair">'+(p.preview||original?'<div><h4>Оригинал · стр. '+p.page+'</h4>'+(original?'<p><a id="doc43Original" target="_blank" rel="noopener noreferrer" href="'+safeHtml(original)+'#page='+p.page+'">Открыть PDF на стр. '+p.page+'</a></p><p class="hint">PDF открывается из локального файла в отдельной вкладке.</p>':'')+(p.preview?'<img src="'+p.preview+'" alt="Страница '+p.page+'" loading="lazy">':'')+'</div>':'')+'<div><h4>'+ (p.ocr?'Распознанный текст':'Текст из PDF / файла')+'</h4><textarea id="doc24Correction" rows="16">'+safeHtml(p.text)+'</textarea><button type="button" id="doc24Reparse">Извлечь из исправленного текста</button><p class="hint">Исправьте только по оригиналу. Кандидаты страницы заменяются, принятые значения не изменяются.</p></div></div>';
+ body.innerHTML='<label>Страница<select id="doc24Page">'+reviewPages.map((x,i)=>'<option value="'+i+'" '+(i===reviewIndex?'selected':'')+'>'+safeHtml(x.name)+' · стр. '+x.page+(x.ocr?' · OCR':'')+'</option>').join('')+'</select></label><p class="hint">'+(Number.isFinite(p.confidence)?'Уверенность OCR'+(p.corrected89?' до ручной корректировки':'')+': '+p.confidence+'%. Это не гарантия точности конкретного числа.':'Текст извлечён из документа.')+'</p><div class="doc24Pair">'+(p.preview||original?'<div><h4>Оригинал · стр. '+p.page+'</h4>'+(original?'<p><a id="doc43Original" target="_blank" rel="noopener noreferrer" href="'+safeHtml(original)+'#page='+p.page+'">Открыть PDF на стр. '+p.page+'</a></p><p class="hint">PDF открывается из локального файла в отдельной вкладке.</p>':'')+(p.preview?'<img src="'+p.preview+'" alt="Страница '+p.page+'" loading="lazy">':'')+'</div>':'')+'<div><h4>'+ (p.ocr?'Распознанный текст':'Текст из PDF / файла')+'</h4><textarea id="doc24Correction" rows="16">'+safeHtml(p.text)+'</textarea><button type="button" id="doc24Reparse">Извлечь из исправленного текста</button><p class="hint">Исправьте только по оригиналу. Кандидаты страницы заменяются, принятые значения не изменяются.</p></div></div>'+scanMarkup89(p);
  $('doc24Page').onchange=e=>{reviewIndex=+e.target.value;drawReview()};
- $('doc24Reparse').onclick=()=>{if(pending)return;p.text=$('doc24Correction').value;delete p.layout;delete p.tableLayout;rows=rows.filter(r=>r.source!==p.name);const q=D.extract(reviewPages.filter(x=>x.name===p.name&&x.type===p.type),p.name,p.type);rows=rows.concat(q.found).slice(0,400);warnings.push(...q.warnings.map(x=>p.name+': '+x));selected.clear();draw();message('Кандидатов после корректировки: '+rows.length+'. Проверьте и подтвердите.')};
+ $('doc24Reparse').onclick=()=>{if(pending)return;p.text=$('doc24Correction').value;if(p.ocr)p.corrected89=true;delete p.layout;delete p.tableLayout;rows=rows.filter(r=>r.source!==p.name);const q=D.extract(reviewPages.filter(x=>x.name===p.name&&x.type===p.type),p.name,p.type);rows=rows.concat(q.found).slice(0,400);warnings.push(...q.warnings.map(x=>p.name+': '+x));selected.clear();draw();message('Кандидатов после корректировки: '+rows.length+'. Проверьте и подтвердите.')};
 }
 async function pdfLib(){
  if(!libPromise)libPromise=(async()=>{
@@ -75,16 +79,16 @@ function unique43(name){
 }
 function append(pages,name,type,file){if(file)originals.set(name,file);for(const p of pages)reviewPages.push({...p,name,type});const r=D.extract(pages,name,type);rows=rows.concat(r.found).slice(0,400);warnings=warnings.concat(r.warnings.map(x=>name+': '+x)).slice(0,250);selected.clear();draw();message('Найдено кандидатов: '+rows.length+'. Проверьте документ, страницу и применимость.')}
 function textPages(s){return String(s).split('\f').map((text,i)=>({page:i+1,text}))}
-$('doc23File').onchange=async e=>{
- resetOwner();const current=owner,id=++sequence,files=Array.from(e.target.files||[]);if(!files.length)return;
- pending=true;draw();const type=kind(),freshDocs=[];
+async function loadFiles89(files,explicitType,force=false){
+ resetOwner();if(pending)throw Error('Дождитесь окончания распознавания.');const current=owner,id=++sequence;files=Array.from(files||[]);if(!files.length)return;
+ pending=true;draw();const type=explicitType||kind(),freshDocs=[];
  for(const file of files.slice(0,5)){
   if(owner!==current||sequence!==id)break;
   message('Чтение '+file.name+'…');
   try{
    const maxMiB=/\.pdf$/i.test(file.name)?64:20;if(file.size>maxMiB*1024*1024)throw Error('Файл больше '+maxMiB+' МиБ. Разделите документ.');
    let pages,source=file.name;
-   if(/\.pdf$/i.test(file.name)){pages=await D.pdfPages(await file.arrayBuffer(),await pdfLib(),window.NGOCR?.recognize,$('doc24OCRForce')?.value==='all')}
+   if(/\.pdf$/i.test(file.name)){pages=await D.pdfPages(await file.arrayBuffer(),await pdfLib(),window.NGOCR?.recognize,force||$('doc24OCRForce')?.value==='all')}
    else if(/\.txt$/i.test(file.name)){const bytes=await file.arrayBuffer();let txt=new TextDecoder().decode(bytes);if(txt.includes('\ufffd'))txt=new TextDecoder('windows-1251').decode(bytes);pages=textPages(txt);source+=' (текстовые фрагменты)'}
    else if(/\.(png|jpe?g)$/i.test(file.name)){if(!window.NGOCR)throw Error('Модуль OCR недоступен.');const result=await window.NGOCR.recognize(file,1);pages=[{page:1,text:result.text,confidence:result.confidence,ocr:true}];source+=' (OCR)'}else throw Error('Неподдерживаемый тип файла.');
    if(owner===current&&sequence===id){const name=unique43(source);append(pages,name,type,/\.pdf$/i.test(file.name)?file:null);freshDocs.push({name,kind:type,pages})}
@@ -92,8 +96,9 @@ $('doc23File').onchange=async e=>{
  }
  let autoMessage='';
  if(owner===current&&sequence===id&&type==='gpzu'&&files.length===1&&freshDocs.length===1){const r=window.Intake781?.autoGpzu?.(state,freshDocs);if(r?.reason){autoMessage=r.reason;warnings.push(r.reason)}if(r?.affected?.length){if(r.requiresHistoricalConfirm&&!window.confirm(r.historicalMessage+' Применить только для предварительной оценки?'))autoMessage='Автоматический перенос отменён. Сверьте оригинал, дату и полноту документа.';else{Object.assign(state,r.state);storeCurrent();GIPUI.render();autoMessage='Применено и сохранено: '+r.affected.length+'. '+autoMessage;}}}
- if(owner===current&&sequence===id){if(files.length>5)warnings.push('За один раз читаются не более 5 файлов.');pending=false;draw();message('Обработка завершена. Кандидатов: '+rows.length+(autoMessage?'. '+autoMessage:rows.length?'. Документы ещё требуется принять. Сверьте с оригиналом.':'. Откройте просмотр страниц и исправьте распознанный текст или заполните поля вручную.'));e.target.value=''}
-};
+ if(owner===current&&sequence===id){if(files.length>5)warnings.push('За один раз читаются не более 5 файлов.');pending=false;draw();message('Обработка завершена. Кандидатов: '+rows.length+(autoMessage?'. '+autoMessage:rows.length?'. Документы ещё требуется принять. Сверьте с оригиналом.':'. Откройте просмотр страниц и исправьте распознанный текст или заполните поля вручную.'));$('doc23File').value=''}
+}
+$('doc23File').onchange=e=>loadFiles89(e.target.files).catch(err=>message(err.message));
 $('doc23Paste').onclick=()=>{resetOwner();const text=$('doc23Text').value;if(!text.trim()){message('Вставьте текст документа.');return}if(text.length>1500000){message('Текст слишком большой. Разделите документ.');return}const name=unique43(($('doc23Name').value.trim()||'Вставленный текст')+' (фрагменты)'),type=kind(),pages=textPages(text);append(pages,name,type);if(type==='gpzu'){const auto=window.Intake781?.autoGpzu?.(state,[{name,kind:type,pages}]);if(auto?.affected?.length){if(auto.requiresHistoricalConfirm&&!window.confirm(auto.historicalMessage+' Применить только для предварительной оценки?')){message('Автоматический перенос отменён. Сверьте оригинал, дату и полноту документа.');return}Object.assign(state,auto.state);storeCurrent();GIPUI.render();draw();message('Применено и сохранено: '+auto.affected.length+'. '+auto.reason);}else if(auto?.reason)message(auto.reason+' Сверьте кандидатов и примите значения.');}};
 $('doc23Choose').onclick=()=>{selected=new Set(D.defaultSelection(rows,land()).filter(i=>!D.contextError(state,rows[i].parcel)));draw();message('Выбрано '+selected.size+' непротиворечивых кандидатов. Сверьте цитаты и подтвердите.')};
 $('doc23Clear').onclick=()=>{rows=[];warnings=[];reviewPages=[];reviewIndex=0;clearOriginals();selected.clear();pending=false;sequence++;draw();message('Кандидаты очищены. Принятые значения сохранены.')};
@@ -105,7 +110,7 @@ $('doc23Rows').addEventListener('click',e=>{
 $('doc23Rows').addEventListener('change',e=>{const i=e.target.dataset.doc23;if(i===undefined)return;const k=Number(i);if(e.target.checked)selected.add(k);else selected.delete(k);$('doc23Apply').disabled=!selected.size||pending});
 $('doc23Apply').onclick=()=>{
  if(!selected.size||pending)return;
- for(const source of new Set([...selected].map(i=>rows[i]?.source))){const pages=reviewPages.filter(x=>x.name===source&&x.type==='gpzu');if(pages.length){const m=D.municipalityEvidence(pages,state.opt?.region);if(m.status==='mismatch')return message(m.message);}}
+ for(const source of new Set([...selected].map(i=>rows[i]?.source))){const pages=reviewPages.filter(x=>x.name===source&&x.type==='gpzu');if(pages.length){const m=D.municipalityEvidence(pages,state.opt?.region);if(m.status==='mismatch')return message(m.message);if(pages.some(x=>x.ocr)){const hint=D.municipalityEvidence(pages.map(x=>({...x,ocr:false})),state.opt?.region);if(hint.status==='mismatch')return message('OCR: '+hint.message+' Исправьте текст по оригиналу.');if(hint.status==='unknown'&&[...selected].some(i=>rows[i]?.source===source&&['floorTable','maxKz','maxKpd','zone','regStatus','maxHeight','maxFloors','minArea','maxArea'].includes(rows[i]?.key)))return message('OCR: для переноса местного регламента сначала сверить явный муниципалитет на титульном листе, исправить текст по оригиналу.');}}}
  if([...selected].some(i=>D.contextError(state,rows[i]?.parcel)))return message('Кадастровый номер отличается от участка в концепции или решении. Данные не приняты.');
  const overwrite=$('doc23Overwrite').checked===true;
  if(!confirm('Подтвердить выбранные данные после сверки с источником? Это не подтверждает применимость ПЗЗ, допустимость МКД, геометрию ЗОУИТ и не является заключением ГИПа.'))return;
@@ -137,5 +142,5 @@ function readCard(c){
  message('Выберите вручную поля карточки после сверки. Если номер в паспорте пуст, отметьте и его. Кз, этажность и допустимость МКД не переносятся.');
  $('doc23Rows').scrollIntoView({block:'start'});
 }
-window.LandDocUI={pdfLib,readCard,render:draw,readText:(pages,name,type)=>{resetOwner();append(pages,name,type)},rows:()=>rows.slice()};draw();
+window.LandDocUI={pdfLib,loadFiles89,readCard,render:draw,readText:(pages,name,type)=>{resetOwner();append(pages,name,type)},rows:()=>rows.slice()};draw();
 })();

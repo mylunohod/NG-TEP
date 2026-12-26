@@ -405,7 +405,7 @@ function autoGpzu(s,docs,options={}){
  return docs.some(d=>d.kind==='gpzu')?autoIntake(s,docs,options):{state:s,affected:[],reason:'ГПЗУ не загружен.'};
 }
 async function loadRegistry(){const E=root.Norm80Engine;if(!E)return {registry:null,notice:'Модуль реестра недоступен.'};try{if(root.location?.protocol!=='file:'){const r=await root.fetch('/api/normregistry',{cache:'no-store',credentials:'same-origin',redirect:'error'});if(r.ok&&r.headers.get('content-type')?.includes('application/json'))return {registry:E.validate((await r.json()).registry),notice:'Серверный реестр: применимые утверждённые записи показаны отдельно.'};if(![404,405,200].includes(r.status))throw Error('Ответ '+r.status);}const raw=root.localStorage.getItem('ng-norm80-register-v1');return {registry:raw?E.validate(JSON.parse(raw)):E.empty(),notice:'Локальный нормативный реестр этого браузера, без замены расчётных коэффициентов.'}}catch(e){return {registry:null,notice:'Реестр недоступен; сведения не заменяются локальными предположениями. '+e.message}}}
-const sessions=new WeakMap();
+const sessions=new WeakMap(),originalFiles89=new WeakMap();
 const fingerprint=s=>JSON.stringify([s?.opt?.name,s?.opt?.region,s?.opt?.scope,currentCad(s),(s?.houses||[]).map(h=>[h.name,h.method])]);
 function mount(host,{read,go,openTep}={}){
  if(!host||typeof read!=='function'||typeof go!=='function')return;
@@ -437,12 +437,13 @@ function mount(host,{read,go,openTep}={}){
     (proof87?'<details><summary>Проверка ГПЗУ: '+H(proof87.mun.status==='match'?'муниципалитет совпал':'муниципалитет не подтверждён')+'</summary><p>'+H(proof87.age.message)+'</p><p>'+H(proof87.mun.entries.map(x=>x.value+' · стр. '+x.page).join('; ')||'Нет явного названия муниципалитета в титуле.')+'</p><p>Подпись и действие регламента не проверены.</p></details>':'')+
     (d.verification86?'<p class="i781hint"'+(d.verification86.block?' role="alert"':'')+'>'+H(d.verification86.message)+'</p>':'')+
     (d.extraction?'<details data-i83-evidence><summary>Источник PDF · '+H(d.extraction.tableCount)+' табл.</summary><p>'+H(d.extraction.name)+' · pdfplumber '+H(d.extraction.tool)+'</p><p style="overflow-wrap:anywhere">SHA256 заявленного исходника: '+H(d.extraction.sha256)+'</p><p>Пакет не подписан. Сверьте с оригиналом PDF. Страницы и таблицы: '+H(d.pages.map(p=>p.page+' ('+p.tableCount+')').join(', '))+'</p></details>':'')+
+    ((d.kind==='pzu'||d.kind==='pz')&&d.pages&&root.Pzu89?.render?root.Pzu89.render(d.pages,d.name):'')+
     (d.workbook?'<p class="i781hint">Листы: '+H(d.workbook.sheets.map(s=>s.name+(s.visibility!=='visible'?' (скрытый)':'')).join(', '))+'. Объединённые ячейки не заполняются предположениями.</p>':'')+
     (rows.length?'<details open><summary>Спорные значения · '+rows.length+'</summary>'+renderRows(rows)+'</details>':'')+
     (rest.length?'<details><summary>Остальные кандидаты · '+rest.length+'</summary>'+renderRows(rest)+'</details>':'')+
-    (canOCR?'<p class="i781hint">Нет текстового слоя на '+H(d.pages.filter(p=>p.suspect).length)+' стр. Для распознавания откройте OCR и выберите исходный PDF ещё раз. Все распознанные значения сверяются вручную.</p>':'')+
+    (canOCR?'<p class="i781hint">Нет текстового слоя на '+H(d.pages.filter(p=>p.suspect).length)+' стр. Распознайте исходный PDF локально, без повторного выбора файла. Все распознанные значения сверяются вручную.</p>':'')+
     (p.warnings.length?'<details><summary>Не извлечено / требуется уточнить · '+p.warnings.length+'</summary><ul>'+p.warnings.map(w=>'<li>'+H([w.where,w.reason,w.raw].filter(Boolean).join(' · '))+'</li>').join('')+'</ul></details>':'')+
-    '<div class="i781actions">'+(d.sent?'<small>Передано в штатную сверку</small>':canLand?'<button type="button" class="primary" data-i781-review="'+i+'">Сверить и принять в паспорт участка →</button>':canTep?'<button type="button" class="primary" data-i781-review="'+i+'">Открыть сверку ТЭП →</button>':'<small>Выберите точный тип или добавьте данные вручную.</small>')+(canOCR?'<button type="button" data-i781-ocr="'+i+'">Открыть OCR →</button>':'')+'<button type="button" data-i781-remove="'+i+'">Убрать</button></div></article>';
+    '<div class="i781actions">'+(d.sent?'<small>Передано в штатную сверку</small>':canLand?'<button type="button" class="primary" data-i781-review="'+i+'">Сверить и принять в паспорт участка →</button>':canTep?'<button type="button" class="primary" data-i781-review="'+i+'">Открыть сверку ТЭП →</button>':'<small>Выберите точный тип или добавьте данные вручную.</small>')+(canOCR?'<button type="button" data-i781-ocr="'+i+'">Распознать скан →</button>':'')+'<button type="button" data-i781-remove="'+i+'">Убрать</button></div></article>';
   }).join('');
  }
  host.addEventListener('change',async e=>{
@@ -450,7 +451,7 @@ function mount(host,{read,go,openTep}={}){
   if(e.target.matches('[data-i781-kind]')){const d=docs[Number(e.target.dataset.i781Kind)];if(d&&!d.card&&Object.hasOwn(types,e.target.value)){d.kind=e.target.value;d.suggestion='Тип выбран пользователем';boundDocs=boundDocs.filter(x=>x!==Number(e.target.dataset.i781Kind));draw();if(['gpzu','egrn'].includes(d.kind)&&!pending)applyAuto()}return}
   if(e.target.id!=='i781Files')return;
   const files=[...e.target.files].slice(0,5),id=++generation;owner=read();stamp=fingerprint(owner);docs=[];boundDocs=[];session={stamp,docs};sessions.set(owner,session);pending=true;e.target.disabled=true;draw();
-  for(const file of files){say('Читаю '+file.name+'…');try{const d=await readFile(file,owner,{doublePdf:!!$('#i86DoublePdf')?.checked});if(id!==generation||!host.isConnected||read()!==owner)return;docs.push(d)}catch(err){if(id!==generation||!host.isConnected||read()!==owner)return;docs.push({name:file.name,error:err.message||'Ошибка чтения'})}draw()}
+  for(const file of files){say('Читаю '+file.name+'…');try{const d=await readFile(file,owner,{doublePdf:!!$('#i86DoublePdf')?.checked});if(id!==generation||!host.isConnected||read()!==owner)return;originalFiles89.set(d,file);docs.push(d)}catch(err){if(id!==generation||!host.isConnected||read()!==owner)return;docs.push({name:file.name,error:err.message||'Ошибка чтения'})}draw()}
   if(id===generation&&host.isConnected){pending=false;e.target.disabled=false;e.target.value='';applyAuto();}
  });
  host.addEventListener('click',e=>{
@@ -466,7 +467,7 @@ function mount(host,{read,go,openTep}={}){
    if(k){k.value=d.kind;k.dispatchEvent(new Event('change',{bubbles:true}));}
    for(let el=f;el;el=el.parentElement){if(el.tagName==='DETAILS')el.open=true}
    const status=doc.getElementById('doc23Status');if(status)status.textContent='OCR выполняется локально. Выберите исходный PDF ещё раз и сверяйте распознанные значения с оригиналом; они не принимаются автоматически.';
-   f?.scrollIntoView?.({block:'center'});f?.focus?.({preventScroll:true});return;
+   f?.scrollIntoView?.({block:'center'});f?.focus?.({preventScroll:true});const orig=originalFiles89.get(d);if(orig&&root.LandDocUI?.loadFiles89){if(status)status.textContent='Распознаём выбранный PDF локально, без отправки наружу…';root.LandDocUI.loadFiles89([orig],d.kind).catch(err=>{if(status)status.textContent=err.message});}return;
   }
   if(b.dataset.i781Remove!==undefined){docs.splice(+b.dataset.i781Remove,1);boundDocs=[];draw();return;}
   if(b.dataset.i781Review===undefined||pending)return;

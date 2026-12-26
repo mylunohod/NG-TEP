@@ -23,7 +23,7 @@ class BrowserPartitionTests(unittest.TestCase):
         # Independently express the previous workflow's complete discovery.
         expected = [tests / 'print_pdf_browser.py']
         for pattern in ('*76_browser.py', '*761_browser.py', '*77_browser.py',
-                        '*771_browser.py', '*78*_browser.py', '*79*_browser.py', '*83*_browser.py', '*84*_browser.py', '*85*_browser.py'):
+                        '*771_browser.py', '*78*_browser.py', '*79*_browser.py', '*83*_browser.py', '*84*_browser.py', '*85*_browser.py', '*86*_browser.py'):
             expected.extend(sorted(tests.glob(pattern)))
         # A new release-specific name can also match an older substring pattern.
         # Discovery is a union; each script must still execute exactly once.
@@ -45,7 +45,7 @@ class BrowserPartitionTests(unittest.TestCase):
             tests = root / 'tests'
             tests.mkdir()
             names = ('print_pdf_browser.py', 'future76_browser.py',
-                     'future79_browser.py', 'future7901_browser.py', 'future83_browser.py', 'future84_browser.py', 'future85_browser.py')
+                     'future79_browser.py', 'future7901_browser.py', 'future83_browser.py', 'future84_browser.py', 'future85_browser.py', 'future86_browser.py')
             for name in (*names, 'not_a_browser_case.py'):
                 (tests / name).touch()
             groups = CI.partition(CI.discover(root))

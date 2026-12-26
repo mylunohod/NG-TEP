@@ -21,7 +21,7 @@
 .p820-overlay{position:absolute;z-index:1;bottom:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;pointer-events:none}
 .p820-overlay span{font-size:12px;font-weight:650;line-height:1.4;padding:5px 8px;border-radius:5px;background:#f9fbf5dc;color:#324541;max-width:100%;overflow-wrap:anywhere}
 .p820-metrics{display:flex;flex-direction:column;gap:8px;min-width:0;background:#f4f6f1;border:1px solid #e0e5df;border-radius:9px;padding:12px;overflow-wrap:break-word}
-.p820-metrics-head h3{margin:0;font-size:16px;color:#3b4b46}.p820-metrics-head span{font-size:12px;color:#78837c}
+.p820-metrics-head h3{margin:0;font-size:16px;color:#3b4b46}.p820-metrics-head span{font-size:12px;color:#4f6259}
 .p820-metrics-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
 .p820-metrics-grid article{min-width:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center;gap:8px;background:#fff;border:1px solid #e4e6e1;border-radius:7px;padding:7px 8px}
 .p820-metrics-grid small{font-size:12px;line-height:1.35;color:#53655c;min-width:0;word-break:normal;overflow-wrap:normal}

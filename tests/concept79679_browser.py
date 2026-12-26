@@ -15,7 +15,7 @@ try:
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.route('**/*',lambda r:r.continue_() if r.request.url.startswith((f'http://127.0.0.1:{server.server_port}/','data:','blob:')) else r.abort())
         p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Studio && window.Concept796 && window.Concept796UI')
-        assert p.evaluate('NGRelease.version')=='0.85'
+        assert p.evaluate('NGRelease.version')=='0.86'
         # Actual visible quick entry, then dashboard action.
         q=p.locator('#work79QuickForm');q.locator('[name=region]').select_option('tver');q.locator('[name=area]').fill('12000');q.locator('[type=submit]').click()
         p.locator('[data-act="go-concept796"]').click();p.locator('[data-c796-root]').wait_for()

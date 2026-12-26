@@ -7,6 +7,10 @@ import datetime as dt
 import hashlib
 import hmac
 import io
+import importlib.util
+import subprocess
+import sys
+import tempfile
 import json
 import math
 import os
@@ -27,6 +31,9 @@ import radarsources82
 import sqlite3
 
 ROOT = Path(__file__).resolve().parent / "dist"
+PDF86_TOOL = ROOT.parent / "tools" / "pdfplumber_extract.py"
+PDF86_LIMIT = 20 * 1024 * 1024
+PDF86_OUTPUT = 12 * 1024 * 1024
 API_LIMIT = 5 * 1024 * 1024
 NORM_WATCH_INTERVAL = 24 * 60 * 60
 NORM_WATCH_THROTTLE = 15 * 60
@@ -444,7 +451,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/session":
             return self.reply(200, {"session": self.server.nonce, "configured": bool(self.server.config.api_token),
                                     "demo": parcel.DEMO, "transport": "web74", "pointLookup": True, "projects": True, "context781": True,
-                                    "norm80": True, "norm80Watch": self.server.normwatch is not None,
+                                    "intake86Pdf": self.server.pdf86_available, "norm80": True, "norm80Watch": self.server.normwatch is not None,
                                     "radar82": self.server.radar is not None, "radarAuto": self.server.radar_auto})
         if self.path == RADAR_ROUTE:
             return self.radar_read(False)
@@ -481,10 +488,12 @@ class Handler(SimpleHTTPRequestHandler):
             return
         project_route = self.path == "/api/projects" or self.path.startswith("/api/projects/")
         if self.path not in ("/api/parcel", "/api/parcel/point", "/api/parcel/context", "/api/backups",
-                             NORM_REGISTRY_ROUTE, NORM_CHECK_ROUTE, RADAR_CHECK_ROUTE) and not project_route:
+                             NORM_REGISTRY_ROUTE, NORM_CHECK_ROUTE, RADAR_CHECK_ROUTE, "/api/intake86/pdf") and not project_route:
             return self.reply(404, {"error": "Не найдено"})
         if not self.authorized_post():
             return self.reply(403, {"error": "Недействительный сеанс или адрес страницы. Обновите страницу."})
+        if self.path == "/api/intake86/pdf":
+            return self.intake86_pdf()
         if self.path == NORM_REGISTRY_ROUTE:
             return self.norm_registry(True)
         if self.path == NORM_CHECK_ROUTE:
@@ -500,6 +509,58 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/parcel/point":
             return self.request_point_parcel()
         return self.request_parcel()
+
+    def intake86_pdf(self):
+        # Same-origin authenticated POST only; no filename/path/URL accepted,
+        # no external request or permanent document storage.
+        self.close_connection = True
+        if not self.server.pdf86_available:
+            return self.reply(503, {"error": "Локальный pdfplumber недоступен"})
+        if not self.server.pdf86_lock.acquire(blocking=False):
+            return self.reply(429, {"error": "Уже выполняется сверка PDF"})
+        try:
+            sizes = self.headers.get_all("Content-Length", [])
+            if (self.headers.get_all("Transfer-Encoding") or
+                    self.headers.get_all("Content-Type") != ["application/pdf"] or
+                    len(sizes) != 1 or len(sizes[0]) > 8 or
+                    not sizes[0].isascii() or not sizes[0].isdigit() or
+                    not 1 <= int(sizes[0]) <= PDF86_LIMIT):
+                return self.reply(400, {"error": "Нужен PDF не более 20 МиБ"})
+            self.connection.settimeout(8)
+            remaining = int(sizes[0])
+            digest = hashlib.sha256()
+            deadline = time.monotonic() + 15
+            with tempfile.TemporaryDirectory(prefix="ng-intake-") as tmp:
+                original = Path(tmp) / "source.pdf"
+                output = Path(tmp) / "evidence.json"
+                with original.open("xb") as f:
+                    while remaining:
+                        if time.monotonic() > deadline:
+                            raise TimeoutError
+                        data = self.rfile.read1(min(65536, remaining))
+                        if not data:
+                            raise ValueError
+                        f.write(data)
+                        digest.update(data)
+                        remaining -= len(data)
+                with original.open("rb") as f:
+                    if f.read(5) != b"%PDF-":
+                        return self.reply(400, {"error": "Неверная сигнатура PDF"})
+                result = subprocess.run(
+                    [sys.executable, "-I", str(PDF86_TOOL), str(original), "-o", str(output), "--bounded-worker"],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    timeout=25, check=False, cwd=tmp)
+                if result.returncode or not output.is_file() or output.stat().st_size > PDF86_OUTPUT:
+                    return self.reply(422, {"error": "PDF не удалось независимо обработать"})
+                raw = output.read_bytes()
+                evidence = strict_load(raw)
+                if evidence.get("source", {}).get("sha256") != digest.hexdigest():
+                    raise ValueError
+                return self.reply(200, evidence)
+        except (OSError, ValueError, UnicodeError, RecursionError, subprocess.SubprocessError):
+            return self.reply(422, {"error": "Сверка PDF остановлена: недопустимый формат или превышен лимит"})
+        finally:
+            self.server.pdf86_lock.release()
 
     def radar_read(self, post):
         # GET never contacts third parties; POST has already passed authentication
@@ -782,6 +843,8 @@ def create_server(config, port=8080, bind="0.0.0.0", lookup=provider_request, *,
     server.nonce = secrets.token_urlsafe(32)
     server.busy = Lock()
     server.backup_lock = Lock()
+    server.pdf86_lock = Lock()
+    server.pdf86_available = PDF86_TOOL.is_file() and importlib.util.find_spec("pdfplumber") is not None
     server.lookup = lookup
     server.normregistry = normregistry80.RegistryStore(config.data.parent / "normregistry80")
     server.normwatch = None

@@ -2,10 +2,10 @@
 'use strict';
 const G=root.Map30;
 const must=(v,m)=>{if(!v)throw Error(m)};
-const children=(e,k)=>Array.from(e?.children||[]).filter(n=>n.localName===k);
+const children=(e,k)=>Array.from(e?.children||[]).filter(n=>!n.namespaceURI&&n.localName===k);
 function one(e,k){const a=children(e,k);must(a.length<=1,'Неоднозначный XML: '+k);return a[0]}
 const path=(e,...ks)=>ks.reduce(one,e);
-const txt=(e,n=800)=>String(e?.textContent||'').trim().replace(/\s+/g,' ').slice(0,n);
+const txt=(e,n=800)=>{const s=String(e?.textContent||'').trim().replace(/\s+/g,' ');must(s.length<=n,'Поле XML превышает допустимую длину.');return s};
 const val=(e,...ks)=>txt(path(e,...ks));
 const dec=t=>/^[+-]?\d+(?:[.,]\d+)?$/.test(t)?Number(t.replace(',','.')):NaN;
 const validDate=t=>/^\d{4}-\d{2}-\d{2}$/.test(t)&&!isNaN(Date.parse(t))&&new Date(t).toISOString().slice(0,10)===t;
@@ -19,10 +19,13 @@ function decode(buf){
 }
 function parse(text,name,region,expected='',metric=false){
  must(typeof text==='string'&&text.length<=5*1024*1024&&!/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(text),'XML с DTD/ENTITY запрещён; распакуйте обычную выписку.');
+ must(!/<\?(?!xml(?:\s|\?>))/i.test(text),'Инструкции обработки XML запрещены.');
  const doc=new DOMParser().parseFromString(text,'application/xml');
  must(!doc.getElementsByTagNameNS('*','parsererror').length,'XML повреждён или имеет неподдерживаемую кодировку.');
  const r=doc.documentElement;
- must(r.localName==='extract_about_property_land','Поддерживается выписка об объекте недвижимости (земельном участке) extract_about_property_land. Другие XML пока не импортируются.');
+ must(!r.namespaceURI&&r.localName==='extract_about_property_land','Поддерживается выписка об объекте недвижимости (земельном участке) extract_about_property_land. Другие XML пока не импортируются.');
+ const stack=[[r,1]];let count=0;
+ while(stack.length){const [e,depth]=stack.pop();must(++count<=60000&&depth<=40,'Превышен лимит структуры XML.');must(!e.namespaceURI,'Неизвестное пространство имён XML.');for(const c of e.children)stack.push([c,depth+1]);}
  const rec=one(r,'land_record');
  must(rec,'Нет единственной записи land_record.');
  const cn=root.Parcel46.id(val(rec,'object','common_data','cad_number'));
@@ -76,5 +79,14 @@ function parse(text,name,region,expected='',metric=false){
   file:String(name||'выписка.xml').slice(0,500),reg,crs,pzz:[],zones:[],errors};
  return {card,map,shape,sample:false,supported}
 }
-root.Egrn47={parse,decode};
+function intakeReview(card,region,asOf=new Date().toISOString().slice(0,10)){
+ const names={tver:'тверь',vladimir:'владимир',cherepovets:'череповец',saratov:'саратов',yaroslavl:'ярославль',samara:'самара',nn:'нижний новгород'};
+ const a=String(card.address||'').toLowerCase().replace(/ё/g,'е');
+ const marked=[...a.matchAll(/(?:^|[,;])\s*(?:город|г\.)\s*([а-яё -]+)(?=[,;]|$)/gu)].map(m=>m[1].trim());
+ const municipal=region==='batino'?/(?:муниципальный округ|муниципальный район|район|округ)\s+калининский|калининский\s+(?:муниципальный округ|муниципальный район|район|округ)/u.test(a):!!names[region]&&marked.length===1&&marked[0]===names[region];
+ if(card.region!==region||!municipal||!card.when||card.when>asOf||!card.egrnArea||!card.cad||!card.reg)
+  return {block:true,message:'ЕГРН: нужны совпадающий муниципалитет в явном адресе, дата, регистрационный номер и площадь. Перенос заблокирован; сверьте исходную выписку.'};
+ return {block:false,message:'ЕГРН: распознана поддерживаемая структура. Только сведения после ручной сверки. Граница и СК не переносятся; подпись не проверена.'};
+}
+root.Egrn47={parse,decode,intakeReview};
 })(globalThis);

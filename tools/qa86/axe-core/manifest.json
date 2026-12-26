@@ -1,0 +1,16 @@
+{
+  "name": "axe-core",
+  "version": "4.10.3",
+  "license": "MPL-2.0",
+  "scope": "test-only",
+  "npmIntegrity": "sha512-Xm7bpRXnDSX2YE2YFfBk2FnF0ep6tmG7xPh8iHee8MIcrgq762Nkce856dYtJYLkuIoYZvGfTs/PbZhideTcEg==",
+  "repository": "https://github.com/dequelabs/axe-core",
+  "source": "https://registry.npmjs.org/axe-core/-/axe-core-4.10.3.tgz",
+  "files": {
+    "axe.min.js": "880970c081707360e64f34cea25ff91892f5bc95675b0776925b9709dd8a68bb",
+    "LICENSE": "af175b9d96ee93c21a036152e1b905b0b95304d4ae8c2c921c7609100ba8df7e",
+    "LICENSE-3RD-PARTY.txt": "4f8563870d0fca38bbc3e00b6f670cb7fa9f380ba9f26a7f7d1184a6b18b1653",
+    "package.json": "732bcda01b1e1550eb849d83c6d82a7379b3373a98724865ecacfce610207230",
+    "README.md": "06449d26f32359dc5a199c02db7d019c0ef6225b2113f987a275cd9a477260b5"
+  }
+}

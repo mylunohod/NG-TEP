@@ -8,3 +8,5 @@
 !radarsources82.py
 !dist/
 !dist/**
+!tools/
+!tools/pdfplumber_extract.py

@@ -164,7 +164,19 @@ def main() -> int:
     p = argparse.ArgumentParser(description="Local readable-PDF table evidence (review-only; no OCR or network).")
     p.add_argument("pdf", type=Path)
     p.add_argument("-o", "--output", type=Path, help="Defaults to *.ng-pdfplumber.json next to PDF")
+    p.add_argument("--bounded-worker", action="store_true", help=argparse.SUPPRESS)
     a = p.parse_args()
+    if a.bounded_worker:
+        # Docker/Linux worker, not a platform sandbox; no subprocess preexec
+        # on the multithreaded server. Fail closed if limits unavailable.
+        try:
+            import resource
+            resource.setrlimit(resource.RLIMIT_AS, (768 * 1024 * 1024,) * 2)
+            resource.setrlimit(resource.RLIMIT_CPU, (20, 20))
+            resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_OUTPUT,) * 2)
+            resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        except (ImportError, OSError, ValueError):
+            return 3
     output = a.output or a.pdf.with_suffix(".ng-pdfplumber.json")
     try:
         if output.resolve() == a.pdf.resolve() or output.suffix.lower() != ".json":

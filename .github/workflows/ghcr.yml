@@ -47,6 +47,16 @@ jobs:
               sudo apt-get install -y --no-install-recommends libgeos-c1v5
             fi
           fi
+          # Independent optional numerical oracles; preserve explicit skips.
+          if ! pip install --only-binary=:all: "pyproj==3.7.2"; then
+            echo "pyproj unavailable; try system PROJ oracle."
+            if ! ldconfig -p | grep 'libproj.so' >/dev/null; then
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends libproj25
+            fi
+          fi
+          pip install --only-binary=:all: "scipy==1.17.0" || echo "SciPy/HiGHS optional oracle unavailable"
+          pip install --only-binary=:all: "pvlib==0.13.1" || echo "pvlib optional solar oracle unavailable"
           pip install "pdfplumber==0.11.9" "reportlab==4.4.10"
           python tools/test_pdfplumber_extract.py
           python3 - <<'PY'
@@ -107,6 +117,14 @@ jobs:
           fi
           export NG_VISUAL_OUT="$RUNNER_TEMP/ng-visual781"
           python .github/scripts/ci-browser.py --shard "$QA_SHARD"
+          # Synthetic visual/accessibility evidence, not a normative/accessibility certificate.
+          if [ "$QA_SHARD" = "1" ]; then
+            npm pack axe-core@4.10.3 --ignore-scripts --pack-destination "$RUNNER_TEMP"
+            python tools/qa86/install_axe.py "$RUNNER_TEMP/axe-core-4.10.3.tgz"
+            python tools/qa86/run_browser.py --out "$NG_VISUAL_OUT/qa86"
+            pip install "pdfplumber==0.11.9" "reportlab==4.4.10"
+            python tools/intake86_flow_browser.py
+          fi
       - name: Save synthetic visual QA screenshots
         if: always()
         # v7.0.0, verified upstream signed release. Only synthetic CI fixtures.

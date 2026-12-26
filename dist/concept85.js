@@ -105,12 +105,12 @@ function table(snapshot,engineer=false){
  for(const id of [...compactIds,...(engineer?['kz','kzLimit','kpd','kpdLimit','mgn','deficit:mgn','kids','deficit:kids','sport','deficit:sport','other','deficit:other']:[])]){const m=selected.metrics[id];if(m)rows.push(tr(m.label,m.unit,vals(id),engineer?m.detail:''));}
  for(const e of selected.engineering.filter(e=>engineer||['elec','water','sewer','heat','rso:heat','rso:gas','rso:rain','rso:fire'].includes(e.id)))rows.push(tr(e.label,e.unit,snapshot.scenarios.map(s=>s.engineering.find(x=>x.id===e.id)?.value),engineer?[e.note,e.source].filter(Boolean).join(' · '):''));
  rows.push(tr('Оценка чувствительности стоимости жилья','₽',snapshot.scenarios.map(s=>s.cost.housingEstimate),selected.cost.note),tr('Полная стоимость проекта','₽',snapshot.scenarios.map(s=>s.cost.fullCost),'Не рассчитана'));
- return '<div class="q800table"><table><thead><tr><th>Показатель</th>'+snapshot.scenarios.map((s,i)=>'<th scope="col">Вариант '+(i+1)+(i===snapshot.selected?' (выбран)':'')+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+ return '<div class="q800table" tabindex="0" role="region" aria-label="Таблица показателей эскиза"><table><thead><tr><th>Показатель</th>'+snapshot.scenarios.map((s,i)=>'<th scope="col">Вариант '+(i+1)+(i===snapshot.selected?' (выбран)':'')+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
 }
 function targetTable(snapshot){
  if(!snapshot.sourceTarget)return '<p>Нет доступного выбранного исходного сценария ТЭП для сопоставления.</p>';
  const s=snapshot.scenarios[snapshot.selected],names={footprint:'Пятно, м²',gfa:'Надземная, м²',housing:'Площадь квартир, м²',apartments:'Квартиры, шт.',parking:'Наземные места',green:'Озеленение, м²'};
- return '<div class="q800table"><table><thead><tr><th>Исходный ТЭП</th><th>Цель</th><th>Эскиз</th><th>Разница*</th></tr></thead><tbody>'+Object.entries(snapshot.sourceTarget).map(([id,v])=>'<tr><th scope="row">'+esc(names[id]||id)+'</th><td>'+fmt(v)+'</td><td>'+fmt(s.quantities[id])+'</td><td>'+fmt(s.deltas?.[id])+'</td></tr>').join('')+'</tbody></table></div><p>* Эскиз минус цель. Не заключение о соблюдении норм.</p>';
+ return '<div class="q800table" tabindex="0" role="region" aria-label="Таблица показателей эскиза"><table><thead><tr><th>Исходный ТЭП</th><th>Цель</th><th>Эскиз</th><th>Разница*</th></tr></thead><tbody>'+Object.entries(snapshot.sourceTarget).map(([id,v])=>'<tr><th scope="row">'+esc(names[id]||id)+'</th><td>'+fmt(v)+'</td><td>'+fmt(s.quantities[id])+'</td><td>'+fmt(s.deltas?.[id])+'</td></tr>').join('')+'</tbody></table></div><p>* Эскиз минус цель. Не заключение о соблюдении норм.</p>';
 }
 function provenance(snapshot){
  const s=snapshot.scenarios[snapshot.selected],g=snapshot.basis.geometry,n=s.normativeLimits;

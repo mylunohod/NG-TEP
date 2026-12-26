@@ -16,7 +16,7 @@ trap cleanup EXIT
 # This also verifies startup with a writable data mount under the deployed UID.
 docker run -d --name "$name" --platform linux/amd64 \
   --user 568:568 --read-only --cap-drop ALL --security-opt no-new-privileges \
-  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777 \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=40m,mode=1777 \
   --tmpfs /data:rw,noexec,nosuid,nodev,size=16m,uid=568,gid=568,mode=0700 \
   -e NGTEP_USER=smoke \
   -e NGTEP_PASSWORD=smoke_test_passphrase_123456 \

@@ -37,7 +37,11 @@ try:
         panel=p.locator('[data-c85-panel] .c85panel')
         assert panel.is_visible()
         short=panel.locator('[data-c87-comparison]')
-        assert short.is_visible() and short.get_attribute('open') is not None
+        # Manager view is intentionally compact in 0.89 revision 2. Verify the
+        # default collapsed state and the actual expand action before checking data.
+        assert short.is_visible() and short.get_attribute('open') is None
+        short.locator('summary').click()
+        assert short.get_attribute('open') is not None
         assert 'Разница относительно выбранного варианта №1' in short.inner_text()
         assert 'Реализуемая площадь' in short.inner_text()
         assert short.locator('[data-c87-row=sales]').count()==3
@@ -70,6 +74,10 @@ try:
             base=row['values'][1]['value']
             for v in row['values']:
                 assert v['delta']==(None if base is None or v['value'] is None else v['value']-base)
+        # Selecting a different draft remounts the compact manager passport.
+        assert short.is_visible()
+        if short.get_attribute('open') is None:short.locator('summary').click()
+        assert short.get_attribute('open') is not None
         assert 'Разница относительно выбранного варианта №2' in short.inner_text()
         assert p.evaluate('JSON.stringify(state)')==before
         for w in [390,768,1366]:

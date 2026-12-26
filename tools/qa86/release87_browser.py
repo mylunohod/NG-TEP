@@ -52,10 +52,18 @@ def main():
       if v['value'] is None or base is None:assert v['delta'] is None
       else:assert abs(v['delta']-(v['value']-base))<1e-6
    z=export();assert_snapshot(z)
+   # 0.89 revision 2 manager view keeps comparison collapsed by default.
+   assert comp.is_visible() and comp.get_attribute('open') is None
+   comp.locator('summary').click()
+   assert comp.get_attribute('open') is not None
    assert comp.locator('[data-c87-row=sales]').count()==3
    assert comp.locator('[data-c87-row=sales] [data-c87-delta]').count()==0
    p.locator('[data-c796-variant="1"]').click();z2=export();assert_snapshot(z2)
    assert z2['selected']==1 and z2['scenarios']==z['scenarios']
+   # Selecting another variant may remount the compact disclosure.
+   assert comp.is_visible()
+   if comp.get_attribute('open') is None:comp.locator('summary').click()
+   assert comp.get_attribute('open') is not None
    assert 'выбранного варианта №2' in comp.inner_text()
    assert comp.locator('[data-c87-delta]').count()>0
    assert comp.locator('[data-c87-delta]').evaluate_all("els=>els.every(e=>getComputedStyle(e).display==='block')"), 'delta must be a separate line'

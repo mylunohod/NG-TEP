@@ -144,8 +144,18 @@ async function readFile(file,project=null,opts={}){
  const suggestion=suggestType(file.name,first);
  return {name,ext,pages,workbook,tep,verification86,kind:suggestion.kind,suggestion:suggestion.basis};
 }
-function preview(d){
- if(d.card){return {rows:[],warnings:(d.card.errors||[]).map(reason=>({reason}))};}
+const gpzuLocal87=new Set(['zone','regStatus','floorTable','maxKz','maxKpd','maxHeight','maxFloors','minArea','maxArea']);
+const units87={land:'м²',minArea:'м²',maxArea:'м²',maxKz:'%',maxKpd:'коэффициент (безразмерный)',maxHeight:'м',maxFloors:'эт.',floorTable:'этажность / Кз, % / КПЗ'};
+function gpzuEvidence87(d,region,asOf){
+ const p=preview(d),mun=D().municipalityEvidence(d.pages,region),refs=p.rows.filter(r=>r.key==='gpzu'&&!r.ocr&&/(?:^|; )Дата выдачи \d{4}-\d{2}-\d{2}/u.test(r.value));
+ const age=D().gpzuAge(refs.length===1?refs[0].value:'',asOf);
+ return {mun,age,limitsBlocked:mun.status!=='match'||age.status!=='within'};
+}
+function xmlRows87(s,d){
+ try{return dep('parcel46','Parcel46').candidates(s,d.card).map(r=>({...r,unit:units87[r.key]||'',quote:r.quote+' · XML: '+({cad:'land_record/object/common_data/cad_number',land:'land_record/params/area/value (м² профиля)',address:'land_record/address_location/address',vriText:'land_record/params/permitted_use'}[r.key]||'land_record')+' · электронная подпись не проверена; формирование '+(d.card.when||'неизвестно')}));}catch{return []}
+}
+function preview(d,s=null){
+ if(d.card){return {rows:s?xmlRows87(s,d):[],warnings:(d.card.errors||[]).map(reason=>({reason}))};}
  if(landType(d.kind)){
   if(!d.pages)return {rows:[],warnings:[{reason:'Для ГПЗУ/ЕГРН/ПЗЗ нужен читаемый PDF/TXT. Excel-показатели не заменяют исходный регламент.'}],truncated:false};
   const r=D().extract(d.pages,d.name,d.kind);
@@ -237,17 +247,18 @@ function plan(s,docs=[],options={}){
  if(cads.length!==1)issues.push({label:'Кадастровый номер',status:cads.length>1?'conflict':'unknown',reason:cads.length>1?'В разделах проекта разные КН.':'Укажите КН или загрузите документ с однозначным номером.'});
  const stagedCards=docs.filter(x=>x.card&&!x.error&&!x.verification86?.block).map(x=>x.card);
  const cards=[...S.cards(s),...stagedCards].filter(c=>cads.length?c.cad===cads[0]:stagedCards.includes(c));
- for(const c of cards){try{if(strictCad(s,[c.cad]))throw Error('Не совпадает контур');for(const r of P.candidates(s,c))add('land:'+r.key,{r,review:true,card:c});if(c.errors?.length)for(const e of c.errors)issues.push({label:S.label(c),status:'manual',reason:e})}catch(e){issues.push({label:S.label(c),status:'conflict',reason:e.message})}}
+ for(const c of cards){try{if(strictCad(s,[c.cad]))throw Error('Не совпадает контур');for(const r of (stagedCards.includes(c)&&c.channel==='egrn'?xmlRows87(s,{card:c}):P.candidates(s,c)))add('land:'+r.key,{r,review:true,card:c,compareOnly:c.channel==='egrn'&&!stagedCards.includes(c)});if(c.errors?.length)for(const e of c.errors)issues.push({label:S.label(c),status:'manual',reason:e})}catch(e){issues.push({label:S.label(c),status:'conflict',reason:e.message})}}
  // Independent archived records remain evidence. A contradictory old document cannot disappear on repeat import.
  if(cads.length===1){for(const x of S.compare(s,cads[0],s.opt.region)){if(x.status.includes('Расхождение'))issues.push({label:x.label,status:'conflict',reason:'Сохранённые независимые источники расходятся: '+x.values.filter(v=>v.bound&&present(v.value)).map(v=>v.source+' '+v.value).join(' / '),key:'land:'+x.key});}}
  docs.forEach((d,i)=>{if(d.error){issues.push({label:d.name,status:'manual',reason:d.error});return}if(d.verification86?.block){issues.push({label:d.name,status:'conflict',reason:d.verification86.message});return}if(d.card)return;const p=preview(d),ids=sourceCads(d),landRows=landType(d.kind)?p.rows:[];
  // A land document may contain auxiliary adjoining parcels. In the batch, do not infer which is the subject.
- const municipality=d.kind==='gpzu'?D0.municipalityEvidence(d.pages,s.opt?.region):null;
+ const proof87=d.kind==='gpzu'?gpzuEvidence87(d,s.opt?.region,options.asOf):null,municipality=proof87?.mun;
+ if(proof87?.age.status==='future'){issues.push({label:d.name,status:'conflict',reason:proof87.age.message});return}
  if(municipality?.status==='mismatch'){issues.push({label:d.name,status:'conflict',reason:municipality.message});return}
  const actualIds=landType(d.kind)?[...new Set([...ids,...landRows.flatMap(r=>r.parcel?[r.parcel]:r.key==='cad'?D0.cadastralList(r.value):[])])]:ids;
  if(strictCad(s,actualIds)||landType(d.kind)&&actualIds.length!==1){issues.push({label:d.name,status:'conflict',reason:'КН источника отсутствует, неоднозначен либо не совпадает с проектом. Пакетный перенос заблокирован.'});return}
  for(const w of p.warnings||[])issues.push({label:d.name,status:'manual',reason:[w.where,w.reason].filter(Boolean).join(' · ')});
- if(landType(d.kind)){for(const r of landRows){if(r.ocr||r.reviewOnly&&!reliableGpzuRow(r)||r.fragment51){issues.push({label:r.label,status:'manual',reason:d.name+' · значение требует отдельной сверки оригинала.'});continue}add('land:'+r.key,{r:{...r,source:d.name,...(r.key==='zone'&&dep('planning-engine','PlanningEngine').isZh5(r.value)?{value:'Ж5'}:{})},doc:i,review:false});}return}
+ if(landType(d.kind)){for(const r of landRows){if(proof87&&!options.autoDocument&&proof87.limitsBlocked&&gpzuLocal87.has(r.key)){issues.push({label:r.label,status:'manual',reason:'Местный регламент не переносится: '+(municipality.status==='unknown'?'муниципалитет не определён. ': '')+proof87.age.message});continue}if(r.ocr||r.reviewOnly&&!reliableGpzuRow(r)||r.fragment51){issues.push({label:r.label,status:'manual',reason:d.name+' · значение требует отдельной сверки оригинала.'});continue}add('land:'+r.key,{r:{...r,source:d.name,...(r.key==='zone'&&dep('planning-engine','PlanningEngine').isZh5(r.value)?{value:'Ж5'}:{})},doc:i,review:false});}return}
  if(d.kind==='other')return;
  if(!h||h.method==='mix'){issues.push({label:d.name,status:'manual',reason:'Выберите дом с прямым вводом ТЭП; квартирография не заменяется.'});return}
  if(actualIds.length===0&&!options.boundDocs?.includes(i)){issues.push({label:d.name,status:'manual',reason:'КН в ведомости не найден. Явно подтвердите её принадлежность выбранному дому.'});return}
@@ -259,8 +270,8 @@ function plan(s,docs=[],options={}){
  const rows=[];for(const [id,list] of groups){const [kind,key]=id.split(':'),values=list.map(x=>x.r.value),value=values[0],target=landTargets[key],old=kind==='land'?land[key]:h?.[key],related=kind==='land'?[...(target?[site[target]]:[]),...(key==='land'?[s.shared?.land,s.decision35?.land?.main?.area]:[]),...(key==='cad'?cads:[])]:[],different=[old,...related].filter(present).some(v=>!same(v,value)),archives=issues.some(x=>x.key===id),within=values.some(v=>!same(value,v)),conflict=idConflict||within||different||archives;let status='candidate',reason='Пустое поле, можно заполнить после сверки источника.';
  if(conflict){status='conflict';reason=idConflict?'Нет единой привязки КН.':archives?'Есть расхождение в архиве источников.':different?'Отличается от уже введённого значения.': 'В загруженных источниках разные значения.';}
  else if(present(old)){const prov=kind==='land'?land.provenance?.[key]:null,accepted=kind==='land'?prov&&same(prov.value,old)&&!D0.stale(land,prov):journalFor(s,key,idx).length;const seenEvidence=new Set((prov?.sources||[]).map(evidenceKey));
- const bindEqual=(options.autoGpzu||options.autoDocument)&&kind==='land'&&(!prov||accepted&&prov.autoRead)&&['cad','land','zone','gpzu','floorTable','regStatus','address','vriText','maxKz','maxKpd','maxHeight','maxFloors'].includes(key)&&String(old)===String(value)&&list.some(x=>freshRecord(x,docs)&&['gpzu','egrn'].includes(x.r.kind)&&!x.r.ocr&&!x.r.fragment51&&!x.r.lookalike51&&!seenEvidence.has(evidenceKey(x.r)));
- status=bindEqual?'candidate':accepted&&!prov?.autoRead?'confirmed':'estimate';reason=bindEqual?'Введённое значение совпадает с новым независимым источником; привязать без замены.':accepted?prov?.autoRead?'Считано автоматически из исходного документа; применено предварительно, сверить источник.':'Сохранённое значение и источник совпадают.':'Уже введено вручную; не заменяется.';}
+ const bindEqual=kind==='land'&&(!prov||accepted&&prov.autoRead)&&['cad','land','zone','gpzu','floorTable','regStatus','address','vriText','maxKz','maxKpd','maxHeight','maxFloors'].includes(key)&&same(old,value)&&list.some(x=>freshRecord(x,docs)&&(options.autoDocument||options.autoGpzu||x.card&&docs.some(d=>d.card===x.card&&d.verification86)||docs[x.doc]?.ext==='pdf')&&['gpzu','egrn'].includes(x.r.kind)&&!x.r.ocr&&!x.r.fragment51&&!x.r.lookalike51&&(!seenEvidence.has(evidenceKey(x.r))||accepted&&prov?.autoRead&&!options.autoDocument&&!options.autoGpzu));
+ status=bindEqual?'candidate':accepted&&!prov?.autoRead?'confirmed':'estimate';reason=bindEqual?(accepted&&prov?.autoRead&&!options.autoDocument&&!options.autoGpzu?'Проверить предварительно считанное значение; подтвердить источник без повторного ввода.':'Введённое значение совпадает с новым независимым источником; привязать без замены.'):accepted?prov?.autoRead?'Считано автоматически из исходного документа; применено предварительно, сверить источник.':'Сохранённое значение и источник совпадают.':'Уже введено вручную; не заменяется.';}
  else if(list.every(x=>x.compareOnly)){status='manual';reason='Площадь из ТЭП не заменяет площадь по документам участка.';}
  else if(kind==='tep'&&key==='green'&&present(s.shared?.green)){status='manual';reason='Есть отдельный общий показатель озеленения ЗУ; не дублировать по дому без сверки.';}
  else if(kind==='tep'&&(!h||h.method==='mix'||!cads.length)){status='manual';reason='До переноса ТЭП сначала сохраните КН участка и выберите одного дома.';}
@@ -299,14 +310,14 @@ function attachGpzuGeometry(s,docs=[]){
 }
 function applyPlan(s,docs,options,selected,stamp){
  const a=plan(s,docs,options);if(stamp!==a.stamp)throw Error('Исходные данные или контур изменились. Обновите предложения.');if(!a.cad||strictCad(s,[a.cad]))throw Error('Единый КН не подтверждён.');
- const wanted=new Set(selected),rs=a.rows.filter(r=>wanted.has(r.id));if(rs.length!==wanted.size||rs.some(x=>x.status!=='candidate'))throw Error('Выберите только непротиворечивые пустые поля.');
+ const wanted=new Set(selected);if(!s.gip?.land?.cad&&[...wanted].some(x=>x.startsWith('land:'))&&a.rows.some(r=>r.id==='land:cad'&&r.status==='candidate'))wanted.add('land:cad');const rs=a.rows.filter(r=>wanted.has(r.id));if(rs.length!==wanted.size||rs.some(x=>x.status!=='candidate'))throw Error('Выберите только непротиворечивые пустые поля.');
  let next=copy(s);const sources=dep('sources75','Sources75'),D0=D(),affected=[];
  const landRows=rs.filter(r=>r.kind==='land').flatMap(x=>x.list.filter(z=>!z.compareOnly).map(z=>z.r));
- if(landRows.length){const prior=next.gip?.land||{},r=D0.apply(prior,landRows,landRows.map((_,i)=>i),false);if(r.skipped.length)throw Error(r.skipped.join('; '));next.gip??={};next.gip.land=r.land;if(options.autoGpzu||options.autoDocument)for(const k of r.applied){
- const saved=r.land.provenance[k],old=prior.provenance?.[k];saved.autoRead=true;
+ if(landRows.length){const prior=next.gip?.land||{},r=D0.apply(prior,landRows,landRows.map((_,i)=>i),false);if(r.skipped.length)throw Error(r.skipped.join('; '));next.gip??={};next.gip.land=r.land;for(const k of r.applied){
+ const saved=r.land.provenance[k],old=prior.provenance?.[k];if(options.autoGpzu||options.autoDocument)saved.autoRead=true;
  if(options.partialReadNotice&&saved.sources.some(x=>x.kind==='gpzu'))saved.readNotice=options.partialReadNotice;
  else if(old?.readNotice&&same(old.value,saved.value))saved.readNotice=old.readNotice;
- if(old?.autoRead&&same(old.value,saved.value)&&old.parcel===saved.parcel&&!D0.stale(prior,old)){
+ if(old&&same(old.value,saved.value)&&old.parcel===saved.parcel&&!D0.stale(prior,old)){
   // New independent same-value evidence extends, but does not replace, old
   // automatic provenance. The archive keeps the previous snapshot as well.
   const uniq=new Map([...saved.sources,...old.sources].map(z=>[evidenceKey(z),z]));saved.sources=[...uniq.values()].slice(0,20);
@@ -316,7 +327,7 @@ function applyPlan(s,docs,options,selected,stamp){
  const reduced={...r.land,provenance:Object.fromEntries(r.applied.map(k=>[k,r.land.provenance[k]]))},tr=D0.transfer({...next,gip:{...next.gip,land:reduced}});next.planning??={};next.planning.site=tr.site;if(tr.sharedLand!==null)next.shared.land=tr.sharedLand;
  }
  const h=next.houses[a.house],j=copy(next.intake792||{records:[]});for(const r of rs.filter(x=>x.kind==='tep')){if(!h||h.method==='mix'||present(h[r.key])||currentCad(next).length!==1||currentCad(next)[0]!==a.cad)throw Error('ТЭП: контур или дом изменился.');h[r.key]=r.value;for(const x of r.list){j.records.push({cad:a.cad,region:next.opt.region,scope:next.opt.scope,field:r.key,house:a.house,houseName:h.name,source:String(x.r.source).slice(0,500),where:String(x.r.page||'').slice(0,500),raw:String(x.r.quote||'').slice(0,12000),value:r.value,kind:String(x.r.kind),at:new Date().toISOString()})}affected.push(r.id)}
- if(j.records.length)next.intake792=journalValidate(j);const geo=attachGpzuGeometry(next,docs);next=geo.state;if(geo.added)affected.push('map:gpzuGeometry');dep('snapshot','NGSnapshot').validate(next);return {state:next,affected,geometryReason:geo.reason||''};
+ if(j.records.length)next.intake792=journalValidate(j);const safeGeoDocs=options.autoDocument?docs:docs.filter(d=>d.kind!=='gpzu'||!gpzuEvidence87(d,next.opt?.region,options.asOf).limitsBlocked);const geo=attachGpzuGeometry(next,safeGeoDocs);next=geo.state;if(geo.added)affected.push('map:gpzuGeometry');dep('snapshot','NGSnapshot').validate(next);return {state:next,affected,geometryReason:geo.reason||''};
 }
 
 // Only fresh uploaded documents can be authority for unattended preliminary fill;
@@ -415,14 +426,15 @@ function mount(host,{read,go,openTep}={}){
  function draw(){
   drawBatch();$('#i781Docs').innerHTML=docs.map((d,i)=>{
    if(d.error)return '<article class="i781doc"><b>'+H(d.name)+'</b><p role="alert">'+H(d.error)+'</p></article>';
-   const p=preview(d),cad=compareCad(owner,p,d.kind),bad=conflicts(p.rows),rows=p.rows.filter(r=>bad.has(r.key)),rest=p.rows.filter(r=>!bad.has(r.key));
-   const renderRows=rs=>'<ul class="i781list">'+rs.map(r=>'<li><b>'+H(r.label||(T().fields[r.key]||[])[0]||r.key)+'</b><strong>'+H(fmt(r.value))+' '+H(r.unit||'')+'</strong><small>'+H(r.where||('Стр. '+r.page))+(r.formula?' · кэш формулы, не пересчитан':'')+'</small><details><summary>Фрагмент</summary>'+H(r.raw||r.quote||'')+'</details></li>').join('')+'</ul>';
-   const canLand=landType(d.kind)&&d.pages&&p.rows.length&&!cad.block&&!d.verification86?.block;
+   const p=preview(d,owner),proof87=d.kind==='gpzu'?gpzuEvidence87(d,owner.opt.region):null,cad=compareCad(owner,p,d.kind),bad=conflicts(p.rows),rows=p.rows.filter(r=>bad.has(r.key)),rest=p.rows.filter(r=>!bad.has(r.key));
+   const renderRows=rs=>'<ul class="i781list">'+rs.map(r=>'<li><b>'+H(r.label||(T().fields[r.key]||[])[0]||r.key)+'</b><strong>'+H(fmt(r.value))+' '+H(r.unit||units87[r.key]||'')+'</strong><small>'+H(r.where||('Стр. '+r.page))+(r.formula?' · кэш формулы, не пересчитан':'')+'</small><details><summary>Фрагмент</summary>'+H(r.raw||r.quote||'')+'</details></li>').join('')+'</ul>';
+   const canLand=landType(d.kind)&&d.pages&&p.rows.length&&!cad.block&&!d.verification86?.block&&!(proof87?.limitsBlocked&&p.rows.some(r=>gpzuLocal87.has(r.key)));
    const canOCR=landType(d.kind)&&d.ext==='pdf'&&d.pages?.some(p=>p.suspect)&&!cad.block&&!d.verification86?.block;
    const canTep=!landType(d.kind)&&d.kind!=='other'&&p.rows.length&&typeof openTep==='function'&&!cad.block&&!d.verification86?.block;
    return '<article class="i781doc" data-i781-doc="'+i+'"><div class="i781docTitle"><div><b>'+H(d.name)+'</b><small>'+H(d.suggestion)+'</small></div><label>Тип документа<select data-i781-kind="'+i+'">'+Object.entries(types).map(([v,l])=>'<option value="'+H(v)+'"'+(d.kind===v?' selected':'')+(d.card&&d.kind!==v?' disabled':'')+'>'+H(l)+'</option>').join('')+'</select></label></div>'+
     '<p>'+p.rows.length+' кандидатов · '+bad.size+' показателей с разными значениями'+(p.truncated?' · неполный результат':'')+'</p>'+
     '<p class="i781hint"'+(cad.block?' role="alert"':'')+'>'+H(cad.message)+'</p>'+
+    (proof87?'<details><summary>Проверка ГПЗУ: '+H(proof87.mun.status==='match'?'муниципалитет совпал':'муниципалитет не подтверждён')+'</summary><p>'+H(proof87.age.message)+'</p><p>'+H(proof87.mun.entries.map(x=>x.value+' · стр. '+x.page).join('; ')||'Нет явного названия муниципалитета в титуле.')+'</p><p>Подпись и действие регламента не проверены.</p></details>':'')+
     (d.verification86?'<p class="i781hint"'+(d.verification86.block?' role="alert"':'')+'>'+H(d.verification86.message)+'</p>':'')+
     (d.extraction?'<details data-i83-evidence><summary>Источник PDF · '+H(d.extraction.tableCount)+' табл.</summary><p>'+H(d.extraction.name)+' · pdfplumber '+H(d.extraction.tool)+'</p><p style="overflow-wrap:anywhere">SHA256 заявленного исходника: '+H(d.extraction.sha256)+'</p><p>Пакет не подписан. Сверьте с оригиналом PDF. Страницы и таблицы: '+H(d.pages.map(p=>p.page+' ('+p.tableCount+')').join(', '))+'</p></details>':'')+
     (d.workbook?'<p class="i781hint">Листы: '+H(d.workbook.sheets.map(s=>s.name+(s.visibility!=='visible'?' (скрытый)':'')).join(', '))+'. Объединённые ячейки не заполняются предположениями.</p>':'')+
@@ -445,7 +457,7 @@ function mount(host,{read,go,openTep}={}){
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.i792Go!==undefined){go(b.dataset.i792Go);return}
   if(b.dataset.i792All!==undefined){host.querySelectorAll('[data-i792-choice]').forEach(x=>x.checked=true);return}
-  if(b.dataset.i792Apply!==undefined){try{if(pending||read()!==owner)throw Error('Проект изменился. Откройте актуальную форму.');const ids=[...host.querySelectorAll('[data-i792-choice]:checked')].map(x=>x.value);if(!ids.length)throw Error('Выберите поля.');if(!root.confirm('Сверены выбранные источники, принадлежность участку и дому, единицы и методика? Заполнить только пустые поля: '+ids.length+'?'))return;const r=applyPlan(owner,docs,{house,boundDocs,registry},ids,batch.stamp);if(typeof root.storeCurrent!=='function')throw Error('Штатное сохранение недоступно.');Object.keys(owner).forEach(k=>{if(!Object.hasOwn(r.state,k))delete owner[k]});Object.assign(owner,r.state);root.storeCurrent();stamp=fingerprint(owner);session.stamp=stamp;draw();say('Заполнено '+r.affected.length+' полей; остальные не заменены.');root.render?.();}catch(e){say(e.message)}return}
+  if(b.dataset.i792Apply!==undefined){try{if(pending||read()!==owner)throw Error('Проект изменился. Откройте актуальную форму.');const ids=[...host.querySelectorAll('[data-i792-choice]:checked')].map(x=>x.value);if(!ids.length)throw Error('Выберите поля.');if(!root.confirm('Сверены выбранные источники, принадлежность участку и дому, единицы и методика? Заполнить пустые поля или привязать совпадающие значения: '+ids.length+'? Если паспорт ещё без КН, будет добавлен совпадающий КН.'))return;const r=applyPlan(owner,docs,{house,boundDocs,registry},ids,batch.stamp);if(typeof root.storeCurrent!=='function')throw Error('Штатное сохранение недоступно.');Object.keys(owner).forEach(k=>{if(!Object.hasOwn(r.state,k))delete owner[k]});Object.assign(owner,r.state);root.storeCurrent();stamp=fingerprint(owner);session.stamp=stamp;draw();say('Заполнено '+r.affected.length+' полей; остальные не заменены.');root.render?.();}catch(e){say(e.message)}return}
   if(b.dataset.i781Ocr!==undefined){
    if(pending||read()!==owner)return;
    const d=docs[+b.dataset.i781Ocr];if(!d||!landType(d.kind)||d.ext!=='pdf'||d.verification86?.block||!d.pages?.some(p=>p.suspect)||compareCad(owner,preview(d),d.kind).block)return;
@@ -461,6 +473,7 @@ function mount(host,{read,go,openTep}={}){
   if(read()!==owner||fingerprint(read())!==stamp){sessions.delete(owner);docs=[];draw();say('Текущий проект изменился. Загрузите документы заново.');return}
   const d=docs[+b.dataset.i781Review];if(!d||d.error||d.sent||d.verification86?.block)return;
   try{
+   if(d.kind==='gpzu'&&gpzuEvidence87(d,owner.opt.region).limitsBlocked&&preview(d).rows.some(r=>gpzuLocal87.has(r.key)))throw Error('Местный регламент требует подтверждённого муниципалитета и даты. Используйте пакетную сверку основных сведений.');
    if(compareCad(owner,preview(d),d.kind).block||strictCad(owner,sourceCads(d)))throw Error('Кадастровая привязка требует уточнения.');
    if(landType(d.kind)){
     const used=new Set(root.LandDocUI.rows().map(r=>r.source));let name=d.name,index=1;while(used.has(name))name=d.name+' · загрузка '+(++index);

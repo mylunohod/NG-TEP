@@ -17,10 +17,11 @@ def main():
     parser.add_argument('--out',required=True,type=Path)
     parser.add_argument('--baseline',type=Path,help='Human-reviewed baseline evidence directory; exact hash comparison in matching environment')
     parser.add_argument('--strict-accessibility',action='store_true')
+    parser.add_argument('--swiftshader',action='store_true',help='Require actual WebGL path using test-only software rendering; not GPU performance')
     args=parser.parse_args();out=args.out.resolve()
     if args.baseline and args.baseline.resolve()==out:parser.error('Separate evidence output from reviewed baseline')
     out.mkdir(parents=True,exist_ok=True)
-    records={'project':'ev30' if EV else 'ng86','fixture':'synthetic only','status':'not-run','runs':[],'blocked_external_hosts':[],'visual_baseline':'capture-only (requires human review)','accessibility':'not-run'}
+    records={'project':'ev31' if EV else 'ng87','fixture':'synthetic only','status':'not-run','runs':[],'blocked_external_hosts':[],'visual_baseline':'capture-only (requires human review)','accessibility':'not-run'}
     errors=[];blocked=set();report=out/'report.json'
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')))
     threading.Thread(target=server.serve_forever,daemon=True).start();origin=f'http://127.0.0.1:{server.server_port}'
@@ -71,6 +72,7 @@ def main():
         p.locator('[data-walk22-mode=overview]').click();p.locator('#walk22Panel').wait_for()
         canvas=p.locator('#walk22Viewport canvas').first;canvas.wait_for(timeout=30000)
         badge=p.locator('#walk22RenderBadge').inner_text();assert badge.strip()
+        if args.swiftshader:assert 'WebGL' in badge, badge
         assert canvas.evaluate('c=>c.width>1&&c.height>1')
         capture(p,'plan-3d',badge,'#walk22Viewport canvas');records['accessibility_checks'].append(a11y(p,'plan-3d'))
         p.set_viewport_size({'width':1366,'height':930});p.locator('[data-walk22-mode="2d"]').click()
@@ -96,6 +98,7 @@ def main():
         p.set_viewport_size({'width':1366,'height':930});btn('presentation').click();p.locator('.p820').wait_for()
         p.wait_for_function('document.querySelector("[data-p820-canvas]")?.hidden===false || !!document.querySelector("[data-p820-fallback] svg")')
         canvas=p.locator('[data-p820-canvas]')
+        if args.swiftshader:canvas.wait_for(state='visible',timeout=30000)
         render=p.locator('[data-p820-mode]').inner_text()
         if canvas.is_visible():assert canvas.evaluate('c=>c.width>1&&c.height>1')
         else:svg_check(p,'[data-p820-fallback] svg')
@@ -107,9 +110,10 @@ def main():
         records['accessibility_checks']=[]
         with sync_playwright() as pw:
             opt={'headless':True,'args':['--no-sandbox']}
+            if args.swiftshader:opt['args']+=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']
             if os.environ.get('CHROME_EXECUTABLE'):opt['executable_path']=os.environ['CHROME_EXECUTABLE']
             b=pw.chromium.launch(**opt)
-            records['environment']={'browser':b.version,'platform':platform.platform(),'locale':'ru-RU','widths':WIDTHS,'height':930,'device_scale':1}
+            records['environment']={'browser':b.version,'platform':platform.platform(),'locale':'ru-RU','widths':WIDTHS,'height':930,'device_scale':1,'renderer_requested':'SwiftShader' if args.swiftshader else 'default'}
             ctx=b.new_context(viewport={'width':1366,'height':930},accept_downloads=True,locale='ru-RU',timezone_id='UTC',device_scale_factor=1,reduced_motion='reduce',service_workers='block')
             ctx.route('**/*',route);p=ctx.new_page();p.on('pageerror',lambda e:errors.append(type(e).__name__))
             if axe_available:

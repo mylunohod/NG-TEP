@@ -12,7 +12,7 @@ const freeze=x=>{if(x&&typeof x==='object'&&!Object.isFrozen(x)){Object.freeze(x
 const txt=x=>typeof x==='string'&&x.trim()!=='',esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=x=>typeof x==='number'&&Number.isFinite(x)?x.toLocaleString('ru-RU',{maximumFractionDigits:2}):'—';
 const need=(ok,msg)=>{if(!ok)throw Error(msg)};
-const ids=['land','free','buildings','footprint','gfa','housing','apartments','people','commercial','sales','kz','kzLimit','kpd','kpdLimit','road','roadCount','approach','parking','mgn','green','kids','sport','other','used','unused','norm:parking','norm:doo','norm:school','norm:green','norm:vegetation','norm:kids','norm:sport','deficit:parking','deficit:mgn','deficit:green','deficit:kids','deficit:sport','deficit:other','normGap:parking','normGap:green','normGap:vegetation','normGap:kids','normGap:sport'];
+const ids=['land','free','buildings','footprint','gfa','housing','apartments','people','commercial','sales','kz','kzLimit','kpd','kpdLimit','road','roadCount','approach','parking','mgn','green','kids','sport','other','used','unused','norm:parking','norm:doo','norm:school','norm:green','norm:vegetation','norm:kids','norm:sport','deficit:parking','deficit:mgn','deficit:green','deficit:kids','deficit:sport','deficit:other','normGap:parking','normGap:green','normGap:vegetation','normGap:kids','normGap:sport','priority:coverage'];
 const labels={'land':'Земельный участок','footprint':'Пятно зданий','gfa':'Надземная площадь','housing':'Оценочная площадь квартир','apartments':'Оценка числа квартир','people':'Оценка жителей','commercial':'Оценочная площадь коммерции','sales':'Реализуемая площадь (не подтверждена)','parking':'Наземные места','norm:parking':'Расчётная потребность парковок','normGap:parking':'Не покрыто наземными местами','green':'Размещённое озеленение'};
 function basisFor(project,demo){
  const q=project?.gip?.normative?.quick||{},region=demo?null:project?.opt?.region,profile=demo?null:R().profiles[region];
@@ -75,6 +75,11 @@ function build(plan,project,{quarter=false,index=0}={}){
  const freshBudget=plan.demo?{basis:null,reason:'Учебный пример: ставки отсутствуют.'}:C().budgetStatus(project,false);
  const scenarios=plan.result.variants.map((_,i)=>{
   const scene=engine.scene(plan,i),metrics={};
+  // Separate check of actual geometry. It is not a legal review or an
+  // assertion that the user-supplied target programme is satisfied.
+  let geometry={status:'unknown',errors:0,unknown:1};
+  try{const a=d('concept86','Concept86').audit(scene,plan.context?.lock||plan.basePlan?.context?.lock||{});geometry={status:a.errors.length?'conflict':a.eligible?'checked':'unknown',errors:a.errors.length,unknown:a.unknown.length};}catch(_){}
+  const goalDeficits=Object.values(scene.deficits||{}),goals={deficit:goalDeficits.filter(x=>known(x)&&x>1e-6).length,unknown:goalDeficits.filter(x=>!known(x)).length};
   for(const m of scene.metrics||[])if(ids.includes(m.id))metrics[m.id]={value:number(m.value),label:labels[m.id]||m.label,unit:m.unit||'',status:m.status==='deficit'?'deficit':known(m.value)?'preliminary':'unknown',detail:m.detail||''};
   const get=id=>metrics[id]?.value??null,quantities={land:get('land'),footprint:get('footprint'),gfa:get('gfa'),housing:get('housing'),apartments:integer(get('apartments')),people:integer(get('people')),commercial:get('commercial'),parking:integer(get('parking')),green:get('green'),sales:null};
   // This is apartment floor area × reviewed common rate, not full cost or a
@@ -86,17 +91,48 @@ function build(plan,project,{quarter=false,index=0}={}){
   // Do not expose source paths, parcel numbers or contract/price notes in a
   // detachable discussion document. Detailed source citations remain in the
   // live scene; this snapshot has only a safe trace to which module and inputs.
-  return {index:i,quantities,metrics,engineering:loadRows(quantities,b,project),cost,deltas,
+  return {index:i,quantities,metrics,engineering:loadRows(quantities,b,project),cost,deltas,geometry,goals,
    buildings:scene.objects.filter(o=>o.kind==='building').map((o,j)=>({index:j+1,floors:o.floors,footprint:number(o.footprint),gross:number(o.gross),dimensions:{w:number(o.box?.w),h:number(o.box?.h)}})),
    normativeLimits:{evidenceCount:(scene.normativeEvidence||[]).length,sourceMode:scene.demo?'Учебные ограничения':scene.conditional?'Исторический ГПЗУ, условно':'Матрица применимых ограничений исходного эскиза',rows:scene.limits?.rows?scene.limits.rows.map(r=>({floor:integer(r.floor),kz:number(r.kz),kpd:number(r.kpd),exact:!!r.exact})):[{floor:integer(scene.floors),kz:get('kzLimit'),kpd:get('kpdLimit'),exact:!!plan.result.o?.row}]},
    conditional:!!scene.conditional,focus:scene.variantFocus||'',warningCount:(scene.warnings||[]).length};
  });
- return freeze({kind:'ng-tep-concept85',selected:index,preliminary:true,demo:plan.demo,conditional:plan.conditional,basis:b,sourceTarget,scenarios,
+ return freeze({kind:'ng-tep-concept85',selected:index,preliminary:true,demo:plan.demo,conditional:plan.conditional,basis:b,sourceTarget,scenarios,comparison:compare(scenarios,index),
   warnings:['Самостоятельный предварительный расчёт от выбранной геометрии. Исходные ТЭП, РСО и экономика проекта не изменены.',
    'Площади квартир, число квартир и жители расчётные; реализуемая площадь не подтверждена. Цели и фактически размещённые элементы не заменяют нормы.',
    'Расчётные инженерные ориентиры относятся только к указанным составляющим; полные нагрузки и ТУ не перенесены.',
    ...(plan.conditional?['Исторический ГПЗУ: компоновка условная, применимость действующих нормативов не подтверждена.']:[]),
    ...(plan.demo?['Учебные исходные: не фактический объект.']:[])]});
+}
+// Compare the same physical quantities against the active draft, never
+// substitute unknown sales or full engineering costs with calculated proxies.
+// Differences retain their own units and carry no 'good/bad' semantics.
+// This uses the same snapshot as the detailed table; no second calculation.
+function compare(scenarios,index){
+ const qty=(s,k)=>s.quantities?.[k],met=(s,k)=>s.metrics?.[k]?.value,eng=(s,k)=>s.engineering?.find(r=>r.id===k)?.value;
+ const defs=[
+  ['housing','Площадь квартир (оценка)','м²',s=>qty(s,'housing')],
+  ['commercial','Коммерция (оценка)','м²',s=>qty(s,'commercial')],
+  ['sales','Реализуемая площадь','м²',s=>qty(s,'sales')],
+  ['parking','Наземные места','м/м',s=>qty(s,'parking')],
+  ['green','Озеленение размещено','м²',s=>qty(s,'green')],
+  ['goals','Выполнение заданных целей','%',s=>met(s,'priority:coverage')],
+  ['housingEstimate','Чувствительность стоимости жилья','₽',s=>s.cost?.housingEstimate],
+  ['fullCost','Полная стоимость проекта','₽',s=>s.cost?.fullCost],
+  ['water','Вода · жилая часть','м³/сут',s=>eng(s,'water')],
+  ['elec','ЭОМ · квартиры','кВт',s=>eng(s,'elec')],
+  ['heat','ОВ · ориентир по площади квартир','кВт',s=>eng(s,'heat')]
+ ];
+ const rows=defs.map(([id,label,unit,get])=>{
+  const base=number(get(scenarios[index]));
+  return {id,label,unit,values:scenarios.map(s=>{const value=number(get(s));return {value,delta:base!==null&&value!==null?value-base:null};})};
+ });
+ return {base:index,rows};
+}
+function overview(snapshot){
+ const c=snapshot.comparison||compare(snapshot.scenarios,snapshot.selected),safe=x=>esc(x),status=s=>s.geometry?.status==='conflict'?'Конфликт геометрии':s.geometry?.status==='checked'?'Геометрия сверена':'Геометрия требует сверки';
+ const row=(label,cells)=>'<tr><th scope="row">'+safe(label)+'</th>'+cells.join('')+'</tr>';
+ const cells=c.rows.map(r=>row(r.label+' · '+r.unit,r.values.map((v,i)=>'<td data-c87-row="'+safe(r.id)+'" data-c87-variant="'+i+'">'+fmt(v.value)+(i!==c.base&&v.delta!==null?'<small data-c87-delta="'+safe(v.delta)+'">'+(v.delta>0?'+':'')+fmt(v.delta)+'</small>':'')+'</td>')));
+ return '<details data-c87-comparison open><summary>Короткое сравнение вариантов</summary><p>Разница относительно выбранного варианта №'+(c.base+1)+'. Это не рейтинг эффективности: увеличение площади меняет и стоимость, и нагрузки.</p><div class="q800table" tabindex="0" role="region" aria-label="Краткое сравнение вариантов"><table><thead><tr><th scope="col">Показатель</th>'+snapshot.scenarios.map((s,i)=>'<th scope="col">Вариант '+(i+1)+(i===c.base?' (выбран)':'')+'</th>').join('')+'</tr></thead><tbody>'+row('Геометрия и цели',snapshot.scenarios.map(s=>'<td>'+safe(status(s))+'<small>Целей с дефицитом: '+fmt(s.goals?.deficit)+'; не задано: '+fmt(s.goals?.unknown)+'</small></td>'))+cells.join('')+'</tbody></table></div><p>«—» означает отсутствие достоверного расчёта. Площади квартир и реакция на единую ставку не подтверждают реализуемую площадь или полный бюджет. Полные нагрузки РСО отдельно; геометрическая сверка не подтверждает нормы.</p></details>';
 }
 const compactIds=['footprint','gfa','housing','apartments','people','commercial','sales','parking','norm:parking','normGap:parking','green','deficit:parking','deficit:green'];
 function table(snapshot,engineer=false){
@@ -118,11 +154,11 @@ function provenance(snapshot){
 }
 function panel(snapshot,engineer=false){
  const s=snapshot.scenarios[snapshot.selected],k=s.quantities,b=snapshot.basis;
- return '<section class="c85panel" aria-label="Предварительный паспорт концепции"><h4>Паспорт концепции · Вариант '+(snapshot.selected+1)+'</h4><p>Самостоятельный расчёт • исходный проект не изменяется. Выгрузка рабочая; может содержать оценки стоимости.</p><div class="q800metrics">'+[['Площадь квартир, м²',k.housing],['Квартир',k.apartments],['Наземных мест',k.parking],['Оценка жилья, ₽',s.cost.housingEstimate]].map(([l,v])=>'<article><small>'+esc(l)+'</small><b>'+fmt(v)+'</b></article>').join('')+'</div><p>'+esc(b.waterBasis)+' '+esc(b.electricBasis)+'</p><details class="c85table"><summary>Сравнение вариантов и инженерные ориентиры</summary>'+table(snapshot,engineer)+'</details><details><summary>Сравнение с исходным ТЭП</summary>'+targetTable(snapshot)+'</details><details><summary>Ограничения и происхождение цифр</summary>'+provenance(snapshot)+snapshot.warnings.map(x=>'<p>'+esc(x)+'</p>').join('')+'<p>Пятно/надземная площадь: размещённые контуры × этажность. Оценочные квартиры и жители: принятые только для эскиза доля жилья, средняя квартира и коэффициент заселения. Нормативные ориентиры — исходное ядро Model, инженерные — существующее Engineering19.</p></details><div class="c796topActions"><button type="button" data-c796-action="c85-export">Рабочий паспорт JSON</button><button type="button" data-c796-action="c85-print">Паспорт для печати</button></div></section>';
+ return '<section class="c85panel" aria-label="Предварительный паспорт концепции"><h4>Паспорт концепции · Вариант '+(snapshot.selected+1)+'</h4><p>Самостоятельный расчёт • исходный проект не изменяется. Выгрузка рабочая; может содержать оценки стоимости.</p><div class="q800metrics">'+[['Площадь квартир, м²',k.housing],['Квартир',k.apartments],['Наземных мест',k.parking],['Оценка жилья, ₽',s.cost.housingEstimate]].map(([l,v])=>'<article><small>'+esc(l)+'</small><b>'+fmt(v)+'</b></article>').join('')+'</div><p>'+esc(b.waterBasis)+' '+esc(b.electricBasis)+'</p>'+overview(snapshot)+'<details class="c85table"><summary>Сравнение вариантов и инженерные ориентиры</summary>'+table(snapshot,engineer)+'</details><details><summary>Сравнение с исходным ТЭП</summary>'+targetTable(snapshot)+'</details><details><summary>Ограничения и происхождение цифр</summary>'+provenance(snapshot)+snapshot.warnings.map(x=>'<p>'+esc(x)+'</p>').join('')+'<p>Пятно/надземная площадь: размещённые контуры × этажность. Оценочные квартиры и жители: принятые только для эскиза доля жилья, средняя квартира и коэффициент заселения. Нормативные ориентиры — исходное ядро Model, инженерные — существующее Engineering19.</p></details><div class="c796topActions"><button type="button" data-c796-action="c85-export">Рабочий паспорт JSON</button><button type="button" data-c796-action="c85-print">Паспорт для печати</button></div></section>';
 }
 function printHTML(snapshot){
  const s=snapshot.scenarios[snapshot.selected],b=snapshot.basis;
  return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Предварительный паспорт концепции</title><style>@page{size:auto;margin:12mm 0}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#222;max-width:1180px;margin:20px auto;padding:10px}h1{font-size:21px}h2{font-size:15px}p{line-height:1.35}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #bbb;padding:4px 6px;vertical-align:top;overflow-wrap:anywhere}th:first-child{width:48%;text-align:left}td{text-align:right}small{display:block;color:#444;font-weight:normal}thead{display:table-header-group}tr{break-inside:avoid}button{margin:8px}@media print{button{display:none}body{margin:0;padding:3mm 12mm;max-width:none}}</style></head><body><h1>Новый город · Предварительный паспорт концепции</h1><h2>Вариант '+(snapshot.selected+1)+' · '+(snapshot.demo?'Учебный':'Предварительный')+'</h2><p>'+snapshot.warnings.map(esc).join(' ')+'</p><p>'+esc(b.waterBasis)+' '+esc(b.electricBasis)+'</p>'+provenance(snapshot)+targetTable(snapshot)+table(snapshot,true)+'<p>Корпуса выбранного варианта: '+s.buildings.map(x=>'№'+x.index+': '+fmt(x.dimensions.w)+' × '+fmt(x.dimensions.h)+' м; '+fmt(x.floors)+' эт.').join('; ')+'</p><button onclick="window.print()">Печать / Сохранить в PDF</button></body></html>';
 }
-return Object.freeze({build,panel,table,printHTML});
+return Object.freeze({build,panel,table,printHTML,compare,overview});
 });

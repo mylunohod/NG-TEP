@@ -73,6 +73,27 @@ class Geo781Test(unittest.TestCase):
         code,s=self.req(self.q());self.assertEqual(code,502);self.assertNotIn(KEY,json.dumps(s));self.assertEqual(len(self.calls),1)
         self.s.config.api_token=''
         self.assertEqual(self.req(self.q())[0],409);self.assertEqual(len(self.calls),1)
+    def test_completed_provider_lock_released_before_response(self):
+        # Deterministic guard against spurious 429 when the caller receives a
+        # completed response and immediately confirms another query.
+        original=server.Handler.reply
+        observed=[]
+        def spy(handler,status,value,head=False):
+            if handler.path=='/api/parcel/context' and status in (200,502):
+                observed.append((status,handler.server.busy.locked()))
+            return original(handler,status,value,head)
+        with patch.object(server.Handler,'reply',spy):
+            self.assertEqual(self.req(self.q())[0],200)
+            self.obj=RuntimeError(KEY)
+            self.assertEqual(self.req(self.q())[0],502)
+            self.obj=mock()
+            self.s.busy.acquire()
+            try:
+                self.assertEqual(self.req(self.q())[0],429)
+            finally:self.s.busy.release()
+            self.assertEqual(self.req(self.q())[0],200)
+        self.assertEqual(observed,[(200,False),(502,False),(200,False)])
+        self.assertEqual(len(self.calls),3)
     def test_provider_payload_mock(self):
         fake=MagicMock()
         fake.__enter__.return_value.status=200

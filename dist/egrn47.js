@@ -5,7 +5,7 @@ const must=(v,m)=>{if(!v)throw Error(m)};
 const children=(e,k)=>Array.from(e?.children||[]).filter(n=>!n.namespaceURI&&n.localName===k);
 function one(e,k){const a=children(e,k);must(a.length<=1,'Неоднозначный XML: '+k);return a[0]}
 const path=(e,...ks)=>ks.reduce(one,e);
-const txt=(e,n=800)=>{const s=String(e?.textContent||'').trim().replace(/\s+/g,' ');must(s.length<=n,'Поле XML превышает допустимую длину.');return s};
+const txt=(e,n=800)=>{must(!e?.children?.length,'Ожидалось простое значение XML, не вложенная структура.');const s=String(e?.textContent||'').trim().replace(/\s+/g,' ');must(s.length<=n,'Поле XML превышает допустимую длину.');return s};
 const val=(e,...ks)=>txt(path(e,...ks));
 const dec=t=>/^[+-]?\d+(?:[.,]\d+)?$/.test(t)?Number(t.replace(',','.')):NaN;
 const validDate=t=>/^\d{4}-\d{2}-\d{2}$/.test(t)&&!isNaN(Date.parse(t))&&new Date(t).toISOString().slice(0,10)===t;
@@ -33,7 +33,12 @@ function parse(text,name,region,expected='',metric=false){
  const d=path(r,'details_statement','group_top_requisites');
  const formed=val(d,'date_formation'),when=validDate(formed)?formed:'',reg=val(d,'registration_number');
  const params=one(rec,'params');
- const ar=dec(val(params,'area','value')),area=Number.isFinite(ar)&&ar>0?ar:null;
+ const areaNode=one(params,'area'),ar=dec(val(areaNode,'value'));
+ // In the supported XML profile area/value is in square metres. Reject
+ // explicit conflicting/unknown unit fields instead of guessing conversion.
+ const units=['unit','unit_measure','unit_measurement','unit_name','measure','area_unit'].map(k=>one(areaNode,k)).filter(Boolean);
+ const unitOk=units.every(e=>/^(?:м²|м2|кв\.?\s*м\.?|m²|m2)$/iu.test(txt(e)));
+ const area=unitOk&&Number.isFinite(ar)&&ar>0?ar:null;
  const category=val(params,'category','type','value'),uses=one(params,'permitted_use');
  const use=val(uses,'permitted_use_text')||val(uses,'land_use','value');
  const addr=path(rec,'address_location','address');
@@ -43,7 +48,7 @@ function parse(text,name,region,expected='',metric=false){
  const errors=['Электронная подпись и полнота XML не проверены. Сверьте с оригиналом и актуальной выпиской.','ЗОУИТ, права и режимы ПЗЗ не подтверждены. Данные не означают разрешение застройки.'];
  if(!supported)errors.push('Код региона не соответствует выбранной территории. Только просмотр.');
  if(!when)errors.push('Дата формирования не найдена или некорректна.');
- if(!area)errors.push('Площадь по выписке не извлечена.');
+ if(!area)errors.push(unitOk?'Площадь по выписке не извлечена.':'Единица площади не соответствует поддерживаемому профилю м²; значение не применяется.');
  if(!address)errors.push('Текстовый адрес не найден — не собирается из отдельных кодов.');
  if(!use)errors.push('Текст ВРИ не найден.');
  // Только явно указанный раздел границы основного ЗУ, никогда не координаты частей/обременений.

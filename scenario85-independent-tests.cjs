@@ -89,6 +89,16 @@ test('real quarter snapshot uses actual mixed dimensions, all variants, common e
   near(t.cost.housingEstimate,q.housing*rate);A.equal(t.cost.rate,rate);A.match(t.cost.note,/не бюджет/);
   A(b.some(i=>i.footprint===144));A(b.every(i=>i.gross===i.footprint*i.floors));
  }
+ // 0.87: independently reconcile the comparison against the same
+ // confirmed common rate and water/heat formulas, in original units.
+ const selected=z.scenarios[1],rows=Object.fromEntries(z.comparison.rows.map(r=>[r.id,r]));
+ z.scenarios.forEach((t,i)=>{
+  near(rows.housingEstimate.values[i].delta,(t.quantities.housing-selected.quantities.housing)*rate);
+  near(rows.water.values[i].delta,(t.quantities.people-selected.quantities.people)*.160);
+  near(rows.heat.values[i].delta,(t.quantities.housing-selected.quantities.housing)*89/1000);
+  A.equal(rows.sales.values[i].value,null);A.equal(rows.sales.values[i].delta,null);
+  A.equal(rows.fullCost.values[i].value,null);A.equal(rows.fullCost.values[i].delta,null);
+ });
  A.equal(snap(x),x0);A.equal(snap(a),a0);A.equal(snap(p),p0);A.equal(S.build(p,x,{quarter:true,index:1}).scenarios[1].quantities.gfa,z.scenarios[1].quantities.gfa);
  A(Object.isFrozen(z.scenarios[1].quantities)&&Object.isFrozen(z.scenarios[1].engineering[0]));
  A.throws(()=>S.build(clone(p),x,{quarter:true}));A.throws(()=>S.build(p,x,{quarter:true,index:99}));

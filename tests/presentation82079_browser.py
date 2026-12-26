@@ -25,7 +25,7 @@ try:
     def action(k):return p.locator(f'[data-p820-action="{k}"]')
     def c796(k):return p.locator(f'[data-c796-action="{k}"]')
     c796('presentation').click();p.locator('.p820').wait_for()
-    assert '0.86' in p.locator('.p820-eyebrow').inner_text() and 'Ранняя альфа' in p.locator('.p820-header').inner_text()
+    assert '0.87' in p.locator('.p820-eyebrow').inner_text() and 'Ранняя альфа' in p.locator('.p820-header').inner_text()
     assert p.locator('[data-p820-variant]').count()==3
     assert '2800' in p.locator('[data-p820-metric=gfa] b').inner_text().replace('\u00a0','').replace('\u202f','').replace(' ','')
     assert 'условные деревья' in p.locator('[data-p820-source]').inner_text()

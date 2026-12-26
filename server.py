@@ -679,12 +679,15 @@ class Handler(SimpleHTTPRequestHandler):
             raw = dump(result)
             if len(raw) > API_LIMIT or key != "demo" and key.encode() in raw:
                 raise ValueError("Provider response rejected")
-            return self.reply(200, result)
+            status = 200
         except Exception:
             # No exception messages from provider or transport may leak credentials.
-            return self.reply(502, {"error": "Ответ не получен или не прошёл проверку. Проверьте историю запросов перед повтором."})
+            status, result = 502, {"error": "Ответ не получен или не прошёл проверку. Проверьте историю запросов перед повтором."}
         finally:
+            # The provider transaction is complete. Release before writing headers/body;
+            # otherwise an immediate *next* confirmed request can spuriously receive 429.
             self.server.busy.release()
+        return self.reply(status, result)
 
     def request_parcel_context(self):
         try:
@@ -703,11 +706,12 @@ class Handler(SimpleHTTPRequestHandler):
             raw = dump(result)
             if len(raw)>API_LIMIT or key != "demo" and key.encode() in raw:
                 raise ValueError("Provider response rejected")
-            return self.reply(200,result)
+            status = 200
         except Exception:
-            return self.reply(502, {"error":"Ответ не получен или не прошёл проверку. Проверьте историю запросов и доступ к полям перед повтором. Автоповтора нет."})
+            status, result = 502, {"error":"Ответ не получен или не прошёл проверку. Проверьте историю запросов и доступ к полям перед повтором. Автоповтора нет."}
         finally:
             self.server.busy.release()
+        return self.reply(status, result)
 
     def request_point_parcel(self):
         try:
@@ -726,28 +730,32 @@ class Handler(SimpleHTTPRequestHandler):
             lookup = getattr(self.server, "lookup_point", None)
             obj = lookup(lat, lon, key) if lookup else parcel.provider_point(lat, lon, key, limit=API_LIMIT, decode=strict_load)
             if obj is None:
-                self.send_response(204)
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-                return
-            if not isinstance(obj, dict):
-                raise ValueError
-            cn = obj.get("area_number")
-            parcel.check(cn)
-            result = limited(obj, cn)
-            # If provider returned a contour, it must be valid and contain the selected point.
-            source_geom = obj["data"].get("area_geometry")
-            geom = result["data"].get("area_geometry")
-            if source_geom is not None and (geom is None or not parcel.point_in_geometry(geom, lat, lon)):
-                raise ValueError("Provider contour does not contain selected point")
-            raw = dump(result)
-            if len(raw) > API_LIMIT or key.encode() in raw:
-                raise ValueError
-            return self.reply(200, result)
+                status, result = 204, None
+            else:
+                if not isinstance(obj, dict):
+                    raise ValueError
+                cn = obj.get("area_number")
+                parcel.check(cn)
+                result = limited(obj, cn)
+                # If provider returned a contour, it must be valid and contain the selected point.
+                source_geom = obj["data"].get("area_geometry")
+                geom = result["data"].get("area_geometry")
+                if source_geom is not None and (geom is None or not parcel.point_in_geometry(geom, lat, lon)):
+                    raise ValueError("Provider contour does not contain selected point")
+                raw = dump(result)
+                if len(raw) > API_LIMIT or key.encode() in raw:
+                    raise ValueError
+                status = 200
         except Exception:
-            return self.reply(502, {"error": "Ответ не получен или не прошёл проверку соответствия точке. Проверьте историю запросов перед повтором."})
+            status, result = 502, {"error": "Ответ не получен или не прошёл проверку соответствия точке. Проверьте историю запросов перед повтором."}
         finally:
             self.server.busy.release()
+        if status == 204:
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        return self.reply(status, result)
 
     def save_backup(self):
         try:

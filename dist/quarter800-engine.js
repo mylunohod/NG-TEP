@@ -63,6 +63,7 @@ function comparePlacement(a,b){
 // Compare only quantities that are actually calculated. Coverage uses
 // dimensionless fractions rather than adding m² to parking counts.
 function demandCoverage(v,keys=['parking','green','kids','sport']){
+ if(v.core?.conditional||v.core?.sourceError)return null;
  const d={parking:'total',green:'green40',kids:'kids',sport:'sport'};
  const rows=keys.map(k=>[v.core?.[d[k]],v.normGaps?.[k]]).filter(([need,gap])=>num(need)&&need>0&&num(gap));
  return rows.length?sum(rows.map(([need,gap])=>Math.max(0,1-gap/need)))/rows.length:null;
@@ -78,6 +79,15 @@ function floorPatterns(count,low,high,c,input){
  add(Array.from({length:count},(_,i)=>i%2===0?low:high));
  add(Array.from({length:count},(_,i)=>i%2===0?high:low));
  add(Array(count).fill(low));add(Array(count).fill(high));
+ // Keep the original three-building search intact. Larger quarters gain
+ // distinct high/low mixes beyond alternating or uniform heights; limit
+ // the candidate count and send every mix through the applicable exact rows.
+ if(count>=4&&high>low){
+  for(const n of [...new Set([1,Math.floor(count/2),count-1])]){
+   add(Array.from({length:count},(_,i)=>i<n?high:low));
+   add(Array.from({length:count},(_,i)=>i<count-n?low:high));
+  }
+ }
  const mid=Math.round((low+high)/2);
  if(mid>low&&mid<high){add(Array(count).fill(mid));add(Array.from({length:count},(_,i)=>i%2===0?mid:high));}
  return candidates;
@@ -154,7 +164,10 @@ function build(project,input={},opts={}){
  catch(e){if(a.networkMode==='expanded'&&[a.secondaryWidth,a.secondaryDepth].some(x=>x!=null&&String(x).trim()!=='')&&/фиксированным пятном/i.test(e.message))throw Error('Фиксация пятна сохранена. Пока подбор разных площадей при фиксированном пятне ограничен проверкой исходного однотипного набора; задайте равновеликие габариты, либо выполните отдельный черновой сценарий без фиксации. Это не доказательство невозможности различающихся пятен.');throw e;}
  const c=base.context,o=L().parse({...base.input,count,floors:high,template:'section'},c),g=c.geometry,free=base.free;
  const floors=Array.from({length:count},(_,i)=>i%2===0?low:high),limits=limitsFor(c,base.input,floors),{kz,kpd}=limits;
- const optimize=a.searchModes==='compare'&&low!==high&&!conditional;
+ // Equal heights are a fixed constraint, not a reason to suppress
+ // the explicitly requested comparison of typologies. Historical mode
+ // remains single-type and tied to the accepted exact GPZU row.
+ const optimize=a.searchModes==='compare'&&!conditional;
  const patterns=optimize?floorPatterns(count,low,high,c,base.input):[{floors,limits}];
  const kindsToTry=optimize?[kind,...Object.keys(types).filter(t=>t!==kind&&(t!=='perimeter'||count>=3&&count<=4))]:[kind];
  const expanded=a.networkMode==='expanded';

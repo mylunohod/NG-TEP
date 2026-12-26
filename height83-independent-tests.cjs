@@ -71,12 +71,15 @@ function verify(p,index,x=null){
  return s;
 }
 let groups=0;const test=(name,fn)=>{fn();console.log('PASS height independent: '+name);groups++};
-test('fixed output and uniform compare remain exactly on published 0.83 baseline',()=>{
+test('fixed output remains exactly on 0.83 baseline; 0.87 uniform compare explores typology',()=>{
  const fixed=Q.build({},Q.demoInput,{demo:true}),
  uniform=Q.build({},{...Q.demoInput,floorsLow:5,floorsHigh:5,searchModes:'compare'},{demo:true});
  // Captured from the released 0.83 result+scenes on the identical synthetic inputs.
  A.equal(hash([fixed.result,fixed.result.variants.map((_,i)=>Q.scene(fixed,i))]),'9c634df053434c2c8def5b0c292b8d71d6328dfbf0e97d8b312eb1f8af2b93d5');
- A.equal(hash([uniform.result,uniform.result.variants.map((_,i)=>Q.scene(uniform,i))]),'c565b71ed5813e008a599a1389a01c547d0574f2edfb49f36e1a373a6ceff4a0');
+ A(uniform.result.search.optimization&&uniform.result.search.heightPatterns===1);
+ A(new Set(uniform.result.variants.map(v=>v.quarterType)).size>=2);
+ A(uniform.result.variants.every(v=>v.buildings.every(b=>b.floors===5)));
+ A(uniform.result.variants.every(v=>v.footprint===fixed.result.variants[0].footprint));
 });
 test('verified synthetic parcel: distinct tradeoffs, objective and physical amounts, independently clipped geometry',()=>{
  const x=project(),s=snap(x),a={...Q.demoInput,searchModes:'compare'},a0=snap(a),p=Q.build(x,a);
@@ -99,6 +102,17 @@ test('missing exact row, stricter actual minimum, no interpolation, no range ext
  A(q.result.search.heightRejected>0);A(q.result.variants.every(v=>v.buildings.every(b=>b.floors!==5)));
  const z=structuredClone(x);z.gip.land.provenance.floorTable.parcel='69:99:9999999:999999999999';A(!Q.valid(p,z));A.throws(()=>Q.build(z,a));A.throws(()=>Q.edit(p,0,0,{floors:6},z));A.throws(()=>Q.undo(p,0,z));A.throws(()=>Q.redo(p,0,z));
  A.throws(()=>Q.build({},a,{conditional:true}),/Исторический ГПЗУ/);
+});
+test('0.87 four-building mixes explore additional combinations without inventing exact rows',()=>{
+ const t='4 эт.: Кз 25%, КПЗ 1.5; 6 эт.: Кз 20%, КПЗ 1.2; 7 эт.: Кз 18%, КПЗ 1.1';
+ const x=project(t),a={...Q.demoInput,count:4,searchModes:'compare'},before=snap(x),p=Q.build(x,a);
+ A(p.result.search.heightPatterns>4);
+ const candidates=p.result.search.heightEnvelopes;
+ A(candidates.some(v=>v.floors.filter(f=>f===6).length===1));
+ A(candidates.some(v=>v.floors.filter(f=>f===6).length===3));
+ A(candidates.every(v=>v.floors.every(f=>[4,6].includes(f))));
+ for(const [i,v] of p.result.variants.entries()){verify(p,i,x);A(v.buildings.every(b=>[4,6].includes(b.floors)));A(v.limits.rows.every(r=>r.exact));}
+ A.equal(snap(x),before);
 });
 test('optimized scene manual height edit, undo and redo are separate immutable scenarios',()=>{
  const x=project(),p=Q.build(x,{...Q.demoInput,searchModes:'compare'}),state=snap(p),old=p.result.variants[0],b=old.buildings[0],f=b.floors===4?6:4,projectState=snap(x);

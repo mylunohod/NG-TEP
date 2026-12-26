@@ -17,7 +17,7 @@ try:
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.route('**/*',lambda r:r.continue_() if r.request.url.startswith((f'http://127.0.0.1:{server.server_port}/','data:','blob:')) else r.abort())
         p.goto(f'http://127.0.0.1:{server.server_port}/');p.wait_for_function('window.Studio && window.Intake781 && window.Work79')
-        assert p.evaluate('NGRelease.version')=='0.86'
+        assert p.evaluate('NGRelease.version')=='0.87'
         cad=p.evaluate('Map30.demo().cad') # built-in fictional parcel, not cadastral data from a customer
         q=p.locator('#work79QuickForm');q.locator('[name=cad]').fill(cad);q.locator('[name=region]').select_option('tver');q.locator('[data-work79-documents]').click()
         p.evaluate("Studio.setWorkView('main'); Studio.go('home')")

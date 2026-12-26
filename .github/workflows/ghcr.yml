@@ -122,6 +122,7 @@ jobs:
             npm pack axe-core@4.10.3 --ignore-scripts --pack-destination "$RUNNER_TEMP"
             python tools/qa86/install_axe.py "$RUNNER_TEMP/axe-core-4.10.3.tgz"
             python tools/qa86/run_browser.py --out "$NG_VISUAL_OUT/qa86"
+            python tools/qa86/release87_browser.py --out "$NG_VISUAL_OUT/qa87"
             pip install "pdfplumber==0.11.9" "reportlab==4.4.10"
             python tools/intake86_flow_browser.py
           fi

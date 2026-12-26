@@ -209,3 +209,15 @@
 .c796 .c85panel details{margin-top:8px}
 .c796 .c85panel table th small{display:block;font-weight:normal;font-size:.8em;white-space:normal;overflow-wrap:anywhere}
 .c796 .c85panel .c796topActions{margin-top:8px;display:flex;flex-wrap:wrap}
+/* 0.87: amount and comparison delta remain on distinct lines. */
+.c796 [data-c87-comparison] td small{display:block;margin-top:3px;line-height:1.35;color:#465b6b;font-size:.81em;white-space:normal;overflow-wrap:normal;word-break:normal}
+.c796 [data-c87-comparison] td[data-c87-row]{font-variant-numeric:tabular-nums}
+.c796 [data-c87-comparison] td[data-c87-variant][data-c87-row]:has([data-c87-delta="0"]) small{color:#59646b}
+.c796 .c796layers,.c796main.c796expanded .c796layers{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+.c796 .c796layers label,.c796 .c796layers label span{overflow-wrap:normal;word-break:normal;white-space:normal}
+@media(max-width:480px){.c796 .c796layers,.c796main.c796expanded .c796layers{grid-template-columns:repeat(auto-fit,minmax(min(152px,100%),1fr))}}
+.c796 [data-c87-comparison] table{table-layout:fixed;min-width:660px}
+.c796 [data-c87-comparison] th:first-child{width:30%}
+.c796 [data-c87-comparison] th,.c796 [data-c87-comparison] td{overflow-wrap:normal;word-break:normal}
+.c796[data-c796-root] .c796layers label,.c796[data-c796-root] .c796layers label span{overflow-wrap:normal!important;word-break:normal!important;white-space:normal!important}
+@media(max-width:480px){.c796[data-c796-root] .c796layers,.c796main.c796expanded .c796layers{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}}

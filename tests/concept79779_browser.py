@@ -73,7 +73,7 @@ try:
         assert p.evaluate('JSON.stringify(state)')==original
         # Same imported parcel through the conditional scene and report sheets.
         btn('presentation').click()
-        assert '0.84' in p.locator('.p820-eyebrow').inner_text()
+        assert '0.85' in p.locator('.p820-eyebrow').inner_text()
         p.locator('[data-p820-action=close]').click()
         assert p.evaluate("""()=>{
             const a=Site82.assess(state),sheets=Object.values(Studio.sheets()).flat()

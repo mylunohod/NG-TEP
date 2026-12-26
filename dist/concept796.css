@@ -201,3 +201,11 @@
 
 /* Keep the rotation control and variant switch together on a desktop plan. */
 @container(min-width:820px) and (max-width:1000px){.c796 .c796bar{gap:4px}.c796 .c796bar :is(.c796switch,.c796tools,.c796variants){gap:2px;flex-wrap:nowrap}.c796 .c796bar .c796tools,.c796 .c796bar .c796variants{padding-left:4px}.c796 .c796bar button{font-size:11.5px!important;min-width:28px!important;padding-inline:5px!important;min-height:36px!important}.c796 .c796bar [data-c796-action=plus],.c796 .c796bar [data-c796-action=minus]{font-size:16px!important}}
+/* Detached preliminary snapshot: compact block, comparison only on demand. */
+.c796 [data-c85-panel]{margin:12px 0}
+.c796 .c85panel{border:1px solid #d5dadf;border-radius:10px;padding:12px;min-width:0;background:#fff}
+.c796 .c85panel h4{margin:0 0 6px}
+.c796 .c85panel p{font-size:.85em;margin:8px 0}
+.c796 .c85panel details{margin-top:8px}
+.c796 .c85panel table th small{display:block;font-weight:normal;font-size:.8em;white-space:normal;overflow-wrap:anywhere}
+.c796 .c85panel .c796topActions{margin-top:8px;display:flex;flex-wrap:wrap}

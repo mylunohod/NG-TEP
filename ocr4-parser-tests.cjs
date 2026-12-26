@@ -1,0 +1,66 @@
+'use strict';
+const A=require('node:assert/strict'),D=require('./dist/land-doc-engine'),I=require('./dist/intake781');
+const cad='69:99:9999999:987',other='69:99:9999999:988';
+const page=(text,n=1,extra={})=>({page:n,text,ocr:true,confidence:86,...extra});
+const title=page('Градостроительный план земельного участка\nКадастровый номер земельного участка\n(при наличии)\n'+cad+'\nПлощадь земельного участка: 12000 м²\nКадастровый номер смежного земельного участка: '+other);
+let r=D.extract([title],'Synthetic','gpzu');A.deepEqual([...new Set(r.found.filter(x=>x.key==='cad').map(x=>x.value))],[cad]);A(r.found.every(x=>x.ocr&&x.reviewOnly));A.equal(D.defaultSelection(r.found,{}).length,0);
+const p2=page('Кадастровый номер земельного участка: '+other,3);r=D.extract([title,p2],'Synthetic','gpzu');A(r.found.filter(x=>x.key==='cad').every(x=>x.parcel===cad));
+r=D.extract([{...title,ocrVariants:[{text:'Кадастровый номер земельного участка: '+other,method:'crop-top',confidence:91}]}],'Synthetic','gpzu');A(r.found.filter(x=>x.key==='cad').length===2);A(r.found.every(x=>x.parcel===null));A.deepEqual(D.apply({},r.found,[0]).applied,[]);
+const limits=page('Предельное количество надземных этажей — 17 этажей.\nПредельная высота зданий, строений и сооружений — 60 м.\nДопускаются высотные доминанты до 25 этажей, 90 м.\nМаксимальный процент застройки не установлен.',2);
+r=D.extract([title,limits],'Synthetic','gpzu');
+A.equal(r.found.find(x=>x.key==='maxFloors').value,17);A.equal(r.found.find(x=>x.key==='maxHeight').value,60);A(r.limitEvidence.some(x=>x.key==='maxKz'&&x.status==='not-set'));A(!r.found.some(x=>x.key==='regStatus'||x.key==='maxKz'||x.value===25||x.value===90));
+r=D.extract([title,page('Высотные доминанты: предельная этажность — 25 этажей.\nПредельная высота зданий, строений и сооружений — 90 м для высотной доминанты.',2)],'Synthetic','gpzu');A(!r.found.some(x=>x.key==='maxFloors'||x.key==='maxHeight'));
+const table='№ Этажность Коэффициент застройки (Кз), % Коэффициент плотности застройки (Кпз)\n1 9 38% 3.42\n2 10 30% 3.00\nПримечание: проверить документ';
+r=D.extract([title,page(table,3)],'Synthetic','gpzu');A.equal(r.found.find(x=>x.key==='floorTable').value,'9 эт.: Кз 38%, КПЗ 3.42; 10 эт.: Кз 30%, КПЗ 3');
+for(const noisy of [table.replace('38%','3B%'),table.replace('2 10','3 10'),table.replace('Примечание: проверить документ',''),table.replace('(Кз)','(Кпз)').replace('(Кпз)\n','(Кз)\n')])A(!D.extract([title,page(noisy,3)],'Synthetic','gpzu').found.some(x=>x.key==='floorTable'));
+const xy='Описание границ земельного участка: перечень координат характерных точек\nX м Y м\n1 100 000,00 200 000,00\n2 100 010,00 200 000,00\n3 100 010,00 200 010,00\n1 100 000,00 200 000,00';
+let c=D.scanEvidence(page(xy));A.equal(c.coordinates.length,1);A(c.coordinates[0].closed&&c.coordinates[0].reviewOnly);A.equal(c.coordinates[0].rows[1].x,'100 010,00');A.equal(c.coordinates[0].unit,'м (как в шапке)');
+c=D.scanEvidence(page(xy.replace('X м Y м','Y м X м')));A.equal(c.coordinates[0].rows[1].x,'200 000,00');A.equal(c.coordinates[0].axisOrder,'Y/X');
+for(const incomplete of [xy.split('\n').slice(0,-1).join('\n'),xy.replace('2 100 010,00','2 100 01O,00'),xy.replace('3 100 010,00','5 100 010,00')]){let q=D.scanEvidence(page(incomplete));A.equal(q.coordinates.length,0);A(q.coordinateFragments.length||q.warnings.length)}
+r=D.extract([title,page(xy,2,{ocrVariants:[{method:'deskew',confidence:90,text:xy.replace('200 010,00','200 020,00')}]})],'Synthetic','gpzu');A.equal(r.coordinates.length,2);A(r.warnings.some(x=>/Несовпадающие координатные чтения/.test(x)));
+r=D.extract([title,page('Дата выдачи\n01.01.2026\nЗемельный участок расположен в территориальной зоне: Ж5.',2)],'Synthetic','gpzu');A(r.found.some(x=>x.key==='gpzu'&&/2026-01-01/.test(x.value)&&x.reviewOnly));A(!I.autoGpzu({gip:{land:{cad}},opt:{region:'tver',scope:'shared',contour:'lot'},shared:{land:12000},houses:[{name:'Дом'}]},[{kind:'gpzu',name:'Synthetic',pages:[title,limits]}]).affected.length);
+console.log('PASS OCR4 contextual subject/conflict, general limits vs dominance, explicit no-limit, table units and noise, XY closure/partial/conflicting variants, date and import gate');
+// Fixed-seed independent synthetic mutations. Do not repair OCR digits/letters.
+let seed=0x5ca4,rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+for(let n=0;n<120;n++){
+ const a='69:99:9999999:'+String(1000+n),b='69:99:9999999:'+String(2000+n);
+ const h=page('Кадастровый номер земельного участка: '+a+'\nСмежный участок: '+b,1);
+ const result=D.extract([h],'Synthetic','gpzu');
+ A.deepEqual(D.subjectIds([h]),[a]);A.equal(result.found.filter(x=>x.key==='cad').length,1);A(result.found.every(x=>x.ocr&&x.reviewOnly));
+ const corrupt=a.slice(0,-1)+'O';
+ const uncertain=page('Кадастровый номер земельного участка: '+corrupt+'\nСмежный участок: '+b,1);
+ A.deepEqual(D.subjectIds([uncertain]),[]);A(!D.extract([uncertain],'Synthetic','gpzu').found.some(x=>x.key==='cad'));
+ const base=100000+Math.round(rand()*10000),y=200000+Math.round(rand()*10000),xx='Описание границ: Перечень координат\nX Y\n1 '+base+'.00 '+y+'.00\n2 '+(base+10)+'.00 '+y+'.00\n3 '+(base+10)+'.00 '+(y+10)+'.00\n1 '+base+'.00 '+y+'.00';
+ A.equal(D.scanEvidence(page(xx)).coordinates.length,1);
+ const noisy=xx.split('\n'),j=Math.floor(rand()*3)+2;noisy[j]=noisy[j].replace(/\d(?=\.00)/,'O');A.equal(D.scanEvidence(page(noisy.join('\n'))).coordinates.length,0); // coordinate rows cannot become fabricated from noisy input
+ const deliberatelyTruncated=xx.split('\n').slice(0,-1).join('\n');
+ A.equal(D.scanEvidence(page(deliberatelyTruncated)).coordinates.length,0);
+}
+console.log('PASS 120 synthetic property cases: no guessed subject, explicit OCR hold, complete/partial XY');
+const column=table.replace('38%','38').replace('30%','30');let col=D.extract([title,page(column,3)],'Synthetic','gpzu').found.find(x=>x.key==='floorTable');A(col&&col.tableRows.every(r=>r.unitFromHeader));A.equal(col.tableRows[0].line,'1 9 38 3.42');
+A(!D.extract([title,page(column.replace('38 3.42','0.38 3.42'),3)],'Synthetic','gpzu').found.some(r=>r.key==='floorTable'));
+console.log('PASS explicit Кз percent column with unmarked integral rows; raw row retained, fractional ambiguity blocked');
+const both=page('ГПЗУ № РФ-69-2-40-0-00-2026-0999\nДата выдачи: 01.01.2026\nКадастровый номер земельного участка: '+cad,1);
+r=D.extract([both],'Synthetic','gpzu');A(r.found.some(q=>q.key==='gpzu'&&/Дата выдачи 2026-01-01/.test(q.value)&&q.ocr&&q.reviewOnly));
+console.log('PASS explicit same-page OCR date and title ref remains preliminary');
+const zpage=page('Земельный участок расположен в территориальной зоне комплексного развития территории — КРТ1. Установлен градостроительный регламент.\nОсновные виды разрешенного использования\n2.6 | Многоэтажная жилая застройка (высотная застройка)\n3.5.1 Дошкольное, начальное и среднее общее образование\nВспомогательные виды разрешенного использования\n9.9 Парковки',2);
+r=D.extract([title,zpage],'Synthetic','gpzu');A(r.found.some(q=>q.key==='zone'&&q.value.includes('КРТ1')&&q.reviewOnly));A(r.found.some(q=>q.key==='vriText'&&q.value.includes('2.6')&&q.value.includes('3.5.1')&&!q.value.includes('9.9')&&q.reviewOnly));
+console.log('PASS explicit descriptive zone with dash/code and VRI table label; no inferred authorization');
+const paren=page('Предельная этажность - 17 (для утвержденных проектом планировки территории высотных доминант этажность - 27).\nПредельная высота зданий, строений и сооружений - 60 м (для высотных доминант предельная высота - 100 м).\nМаксимальный процент застройки не устанавливается.',2);
+r=D.extract([title,paren],'Synthetic','gpzu');A.equal(r.found.find(x=>x.key==='maxFloors').value,17);A.equal(r.found.find(x=>x.key==='maxHeight').value,60);A(r.limitEvidence.some(x=>x.key==='maxKz'&&x.status==='not-set'));A(!r.found.some(x=>x.value===27||x.value===100));
+console.log('PASS explicit main 17/60 followed by parenthetical exceptions and «не устанавливается»');
+const adjacent=page('Кадастровый номер земельного участка: '+cad+'\nИнформация о границах зоны планируемого размещения объекта капитального строительства\nКадастровый номер земельного участка: '+other);
+A.deepEqual(D.subjectIds([adjacent]),[cad]);
+console.log('PASS explicit subordinate PMT section does not become subject');
+const state={opt:{region:'tver',scope:'shared',contour:'lot',stage:'pd'},gip:{land:{cad}},shared:{},houses:[{name:'Дом',method:'direct'}]};
+const cleanDoc={kind:'gpzu',name:'Synthetic',pages:[title,paren,zpage]};
+const held=I.plan(state,[cleanDoc],{house:0,boundDocs:[]});A(!held.rows.some(x=>x.status==='candidate'));A.equal(held.cad,cad);
+const conflictDoc={...cleanDoc,pages:[{...title,ocrVariants:[{text:'Кадастровый номер земельного участка: '+other,confidence:91,method:'crop-top'}]},paren]};
+const conflict=I.plan(state,[conflictDoc],{house:0,boundDocs:[]});A(!conflict.rows.some(x=>x.status==='candidate'));A(conflict.issues.some(x=>x.status==='conflict'));
+console.log('PASS real package planning gate: recognized OCR target held and alternative conflict blocks');
+const conditionalOnly=page('Отступ от территории высотных доминант (зданий, строений и сооружений)\nпредельное\nколичество этажей - 28.\nэтажность — 27).\n| Предельная высота |\nзданий. строений и’\n| сооружений - 60 м (для |\nутвержденных\n| проектом планировки',2);
+r=D.extract([title,conditionalOnly],'Synthetic','gpzu');A(!r.found.some(q=>q.key==='maxFloors'));A.equal(r.found.find(q=>q.key==='maxHeight').value,60);
+const modern=page('Кадастровый номер земельного участка (при наличии) или в случае, предусмотренном ч.1.1\nст.57.3 Градостроительного кодекса Российской Федерации, условный номер образуемого\nземельного участка на основании утвержденных проекта межевания территории и (или) схемы\nрасположения земельного участка или земельных участков на кадастровом плане территории\n'+cad,2);
+A.deepEqual(D.subjectIds([modern]),[cad]);
+A.deepEqual(D.subjectIds([{...modern,text:modern.text.replace('земельного участка на основании','земельного участка на основании сведений о смежных участках')}]),[]);
+console.log('PASS interleaved conditional-only 28/27 excluded, actual modern statutory header, neighbor term blocks');

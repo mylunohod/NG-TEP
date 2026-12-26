@@ -188,7 +188,7 @@ function evidenceKey(r){
 function freshRecord(x,docs){return !x.compareOnly&&(Number.isInteger(x.doc)&&landType(docs[x.doc]?.kind)||x.card&&docs.some(d=>d.card===x.card));}
 const statusNames={unknown:'Неизвестно',candidate:'Предлагается (сверить)',confirmed:'Подтверждён ввод',estimate:'Оценка / не сверено',conflict:'Противоречие',manual:'Уточнить вручную'};
 const findCads=x=>String(x??'').match(/(?:^|(?<!\d))\d{1,2}:\d{1,2}:\d{1,7}:\d{1,20}(?!\d)/g)||[];
-const sourceCads=d=>[...new Set([...(d.pages||[]).flatMap(p=>[...findCads(p.text),...findCads(p.layout)]),...(d.workbook?.sheets||[]).flatMap(sh=>sh.visibility==='visible'?sh.rows.flatMap(r=>r.cells.flatMap(c=>findCads(c.value))):[]),...(d.card?[d.card.cad]:[])])];
+const sourceCads=d=>d.kind==='gpzu'&&Array.isArray(d.pages)&&d.pages.some(p=>p?.ocr)?D().subjectIds(d.pages):[...new Set([...(d.pages||[]).flatMap(p=>[...findCads(p.text),...findCads(p.layout)]),...(d.workbook?.sheets||[]).flatMap(sh=>sh.visibility==='visible'?sh.rows.flatMap(r=>r.cells.flatMap(c=>findCads(c.value))):[]),...(d.card?[d.card.cad]:[])])];
 function strictCad(s,ids){const target=currentCad(s);return s.opt?.scope!=='shared'||target.length>1||ids.length>1||ids.length===1&&(target.length===1&&target[0]!==ids[0]||D().contextError(s,ids[0]));}
 function journalValidate(j){return dep('snapshot','NGSnapshot').validateIntake(j)}
 function journalFor(s,field,idx){const h=s.houses?.[idx],cad=currentCad(s);return (s.intake792?.records||[]).filter(r=>r.field===field&&r.house===idx&&r.houseName===h?.name&&r.cad===cad[0]&&cad.length===1&&r.region===s.opt?.region&&r.scope===s.opt?.scope&&same(r.value,h?.[field]));}
@@ -565,7 +565,7 @@ function mount(host,{read,go,openTep}={}){
     (d.workbook?'<p class="i781hint">Листы: '+H(d.workbook.sheets.map(s=>s.name+(s.visibility!=='visible'?' (скрытый)':'')).join(', '))+'. Объединённые ячейки не заполняются предположениями.</p>':'')+
     (rows.length?'<details open><summary>Спорные значения · '+rows.length+'</summary>'+renderRows(rows)+'</details>':'')+
     (rest.length?'<details><summary>Остальные кандидаты · '+rest.length+'</summary>'+renderRows(rest)+'</details>':'')+
-    (canOCR?'<p class="i781hint">Нет текстового слоя на '+H(d.pages.filter(p=>p.suspect).length)+' стр. Распознайте исходный PDF локально, без повторного выбора файла. Все распознанные значения сверяются вручную.'+(batch?.kit?.holds.length?' Комплект содержит расхождения: OCR доступен только для чтения, перенос заблокирован.':'')+'</p>':'')+
+    (canOCR?'<p class="i781hint">Нет текстового слоя на '+H(d.pages.filter(p=>p.suspect).length)+' стр. Распознайте исходный PDF локально, без повторного выбора файла. Все распознанные значения сверяются вручную. <label>Объём OCR <select data-i781-ocr-mode aria-label="Объём OCR"><option value="auto">Стандартное (до 20 листов)</option><option value="enhanced">Расширенное (до 20, медленнее)</option><option value="key">Основные 1–8 (частичное)</option></select></label>'+(batch?.kit?.holds.length?' Комплект содержит расхождения: OCR доступен только для чтения, перенос заблокирован.':'')+'</p>':'')+
     (p.warnings.length?'<details><summary>Не извлечено / требуется уточнить · '+p.warnings.length+'</summary><ul>'+p.warnings.map(w=>'<li>'+H([w.where,w.reason,w.raw].filter(Boolean).join(' · '))+'</li>').join('')+'</ul></details>':'')+
     '<div class="i781actions">'+(d.sent?'<small>Передано в штатную сверку</small>':canLand?'<button type="button" class="primary" data-i781-review="'+i+'">Сверить и принять в паспорт участка →</button>':canTep?'<button type="button" class="primary" data-i781-review="'+i+'">Открыть сверку ТЭП →</button>':isNorm89(d)?'<small>Только сверка источника. Норма не переносится.</small>':'<small>Выберите точный тип или добавьте данные вручную.</small>')+(canOCR?'<button type="button" data-i781-ocr="'+i+'">Распознать скан →</button>':'')+'<button type="button" data-i781-remove="'+i+'">Убрать</button></div></article>';
   }).join('');
@@ -586,13 +586,13 @@ function mount(host,{read,go,openTep}={}){
   if(b.dataset.i781Ocr!==undefined){
    if(pending||read()!==owner)return;
    const d=docs[+b.dataset.i781Ocr];if(!d||isNorm89(d)||!landType(d.kind)||d.ext!=='pdf'||d.verification86?.block||!d.pages?.some(p=>p.suspect)||compareCad(owner,preview(d),d.kind).block)return;
-   const locked=!!batch?.kit?.holds.length;
+   const locked=!!batch?.kit?.holds.length,requestedMode=b.closest('[data-i781-doc]')?.querySelector('[data-i781-ocr-mode]')?.value,ocrMode=['key','enhanced'].includes(requestedMode)?requestedMode:'auto';
    go('gipland');
-   const doc=host.ownerDocument,k=doc.getElementById('doc23Kind'),f=doc.getElementById('doc23File');
+   const doc=host.ownerDocument,k=doc.getElementById('doc23Kind'),f=doc.getElementById('doc23File'),m=doc.getElementById('doc24OCRForce');if(m&&Array.from(m.options).some(o=>o.value===ocrMode))m.value=ocrMode;
    if(k){k.value=d.kind;k.dispatchEvent(new Event('change',{bubbles:true}));}
    for(let el=f;el;el=el.parentElement){if(el.tagName==='DETAILS')el.open=true}
    const status=doc.getElementById('doc23Status');if(status)status.textContent='OCR выполняется локально. Выберите исходный PDF ещё раз и сверяйте распознанные значения с оригиналом; они не принимаются автоматически.';
-   f?.scrollIntoView?.({block:'center'});f?.focus?.({preventScroll:true});const orig=originalFiles89.get(d);if(orig&&root.LandDocUI?.loadFiles89){if(status)status.textContent='Распознаём выбранный PDF локально, без отправки наружу…';root.LandDocUI.loadFiles89([orig],d.kind,false,{reviewOnly:locked}).catch(err=>{if(status)status.textContent=err.message});}return;
+   f?.scrollIntoView?.({block:'center'});f?.focus?.({preventScroll:true});const orig=originalFiles89.get(d);if(orig&&root.LandDocUI?.loadFiles89){if(status)status.textContent='Распознаём выбранный PDF локально, без отправки наружу…';root.LandDocUI.loadFiles89([orig],d.kind,false,{reviewOnly:locked,ocrMode}).catch(err=>{if(status)status.textContent=err.message});}return;
   }
   if(b.dataset.i781Remove!==undefined){docs.splice(+b.dataset.i781Remove,1);boundDocs=[];draw();return;}
   if(b.dataset.i781Review===undefined||pending)return;

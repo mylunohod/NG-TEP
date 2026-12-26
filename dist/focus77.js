@@ -18,10 +18,10 @@ function action(item,cls=''){
  if(!/^(?:go-[a-zA-Z0-9]+|pro-go-[a-zA-Z0-9]+|edit|norm72-edit|lock71-edit|w71-task|w64-input|w64-concept|q55case[012]|passport64|report65gip|one)$/.test(a))return '';
  return '<button type="button" class="f77action '+H(cls)+'" data-act="'+H(a)+'"'+(item.task71?' data-task71="'+H(item.task71)+'"':'')+(item.proNet?' data-pro-net="'+H(item.proNet)+'"':'')+(item.disabled?' disabled aria-pressed="true"':'')+'>'+H(item.actionLabel||'Уточнить')+'</button>';
 }
-const dot=x=>'<span class="f77dot f77-'+status(x)+'" data-focus77-status="'+status(x)+'" title="'+H(states[status(x)])+'" aria-label="'+H(states[status(x)])+'"></span>';
 const sr=x=>'<span class="f77sr">'+H(x)+'</span>';
+const dot=x=>'<span class="f77dot f77-'+status(x)+'" data-focus77-status="'+status(x)+'" title="'+H(states[status(x)])+'" aria-hidden="true"></span>'+sr(states[status(x)]);
 function issue(i,mode,primary){
- return '<li class="f77issue" data-focus77-id="'+H(i.id||'')+'"><div>'+dot(i.status)+'<b>'+H(i.label)+'</b>'+sr(states[status(i.status)])+(i.detail?'<p>'+H(i.detail)+'</p>':'')+(mode&&i.origin?'<small>Источник: '+H(i.origin)+'</small>':'')+'</div>'+(i.action===primary?.action&&i.task71===primary?.task71&&i.proNet===primary?.proNet?'':action(i,'f77minor'))+'</li>';
+ return '<li class="f77issue" data-focus77-id="'+H(i.id||'')+'"><div>'+dot(i.status)+'<b>'+H(i.label)+'</b>'+(i.detail?'<p>'+H(i.detail)+'</p>':'')+(mode&&i.origin?'<small>Источник: '+H(i.origin)+'</small>':'')+'</div>'+(i.action===primary?.action&&i.task71===primary?.task71&&i.proNet===primary?.proNet?'':action(i,'f77minor'))+'</li>';
 }
 function output(i,mode,{refs,missing=false,label}={}){
  const source=i.origin||'';
@@ -79,7 +79,7 @@ function render(model,mode){
  const metricMarkup=groups.filter(g=>g.entries.length).map(g=>'<section class="f77group"><h4>'+H(g.title)+'</h4><div class="f77metrics">'+g.entries.map(e=>output(e.i,mode,{...e,refs})).join('')+'</div></section>').join('');
  const primaryBtn=primary?action(primary.action==='edit'?{...primary,actionLabel:'Ввод / ГПЗУ'}:primary,'f77next'):(nextStage[cur.id]?'<button type="button" class="f77next" data-focus77-step="'+nextStage[cur.id]+'">Далее: '+goLabel[nextStage[cur.id]]+' →</button>':action({action:'passport64',actionLabel:'Паспорт PDF'},'f77next'));
  return '<section id="focus77Short" class="f77short" aria-label="Короткий рабочий маршрут">'+
-  '<div class="f77intro"><nav class="f77steps" aria-label="Этапы оценки">'+model.stages.map((s,i)=>'<button type="button" data-focus77-step="'+H(s.id)+'" aria-current="'+(s.id===cur.id?'step':'false')+'"><span>'+Number(i+1)+'</span><b>'+H(labels[s.id]||s.label)+'</b>'+dot(s.status)+sr(states[status(s.status)])+'</button>').join('')+'</nav>'+
+  '<div class="f77intro"><nav class="f77steps" aria-label="Этапы оценки">'+model.stages.map((s,i)=>'<button type="button" data-focus77-step="'+H(s.id)+'" aria-current="'+(s.id===cur.id?'step':'false')+'"><span>'+Number(i+1)+'</span><b>'+H(labels[s.id]||s.label)+'</b>'+dot(s.status)+'</button>').join('')+'</nav>'+
   '<div class="f77purpose"><label for="focus77Intent">Цель</label><select id="focus77Intent" aria-label="Цель проверки">'+Object.entries(intents).map(([v,l])=>'<option value="'+H(v)+'"'+(model.intent===v?' selected':'')+'>'+H(l)+'</option>').join('')+'</select></div></div>'+
   '<section class="f77card"><header><div><h3>'+H(goLabel[cur.id]||cur.label)+'</h3>'+badge(cur.status)+'</div><div class="f77headerActions">'+(cur.id==='plot'&&primary?.action!=='edit'?action({action:'edit',actionLabel:'Ввод / ГПЗУ'},'f77minor'):'')+primaryBtn+'</div></header>'+
   (scen.length?'<div class="f77scenarios"><h4>Вариант застройки</h4><div>'+scen.map(s=>'<article class="'+(s.selected?'selected':'')+'"><b>'+H(s.label)+'</b>'+(Array.isArray(s.outputs)?s.outputs.slice(0,2).map(i=>'<small>'+H(i.label)+': '+escapeValue(i.value,i.unit)+'</small>').join(''):'')+(s.status==='red'?'<small>'+dot(s.status)+H(s.detail||'Нет расчётного варианта')+'</small>':'')+action({...s,disabled:s.selected,actionLabel:s.selected?'Выбран':'Выбрать'},s.selected?'f77chosen':'f77minor')+'</article>').join('')+'</div></div>':'')+

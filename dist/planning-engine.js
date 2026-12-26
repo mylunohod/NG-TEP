@@ -295,7 +295,7 @@ function study(s={},config=s.gip?.normative?.quick||{}){
  let view=s;
  if(assumed){
   const a=selected;
-  view={...s,opt:{...s.opt,popMode:'project',reduction:'none'},shared:{...shared,land},houses:[{name:'Оценка · '+a.name,area:a.area,sales:a.area,gfa:a.gfa,footprint:a.footprint,apartments:a.q,population:a.forecastPop,commercial:a.commercial}],auto24:true};
+  view={...s,opt:{...s.opt,popMode:'project',reduction:'none'},shared:{...shared,land},houses:[{name:'Оценка · '+a.name,area:a.area,sales:null,gfa:a.gfa,footprint:a.footprint,apartments:a.q,population:a.forecastPop,commercial:a.commercial}],auto24:true};
  }else if(!separate&&land>0&&missing)view={...s,shared:{...shared,land}};
  if(!separate){
   const aa={...view.audit};

@@ -59,3 +59,5 @@
 /* Keep the network heading whole. Let the status badge wrap to its own line
    on narrower three-column cards instead of extending the title outside its box. */
 @media(min-width:1180px){.n54card>header h3{flex-basis:12rem}}
+
+.rso32 .scroll[tabindex]:focus-visible,.n54 .scroll[tabindex]:focus-visible{outline:2px solid #00777d;outline-offset:2px}

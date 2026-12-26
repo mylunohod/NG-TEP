@@ -58,6 +58,11 @@ try:
         p.locator('#eco75-profile-apply').click()
         p.wait_for_function('state.economy75?.cases?.every(c=>c.realizableRate===12345)')
         qc=p.evaluate('()=>{const m=Economy75.model(state);return [m.q.map(q=>q.housing),m.results.map(r=>[r.housingBuild,r.cost,r.profit]),!!Materials794.getProfile(state)]}')
+        # Revision 5: a rate alone cannot authorize an estimated realizable area.
+        assert qc[2] and all(v is None for v in qc[0]) and all(r[0] is None and r[1] is None and r[2] is None for r in qc[1]),qc
+        for i in range(3):
+            p.locator(f'[data-e75-sales-estimate="{i}"]').check()
+        qc=p.evaluate('()=>{const m=Economy75.model(state);return [m.q.map(q=>q.housing),m.results.map(r=>[r.housingBuild,r.cost,r.profit]),!!Materials794.getProfile(state)]}')
         assert qc[2] and all(abs(r[0]-qc[0][i]*12345)<0.01 and r[1] is None and r[2] is None for i,r in enumerate(qc[1])),qc
         assert p.evaluate("state.economy75.cases.every(c=>c.coverage.marketing===false && c.coverage.realEstate===false && c.coverage.projectTeam===false)")
         assert 'Бюджет реализуемой площади' in p.evaluate('Econ77.printable(state)')

@@ -23,6 +23,8 @@ function row(key,a){
  else if(stale){tone='risk';status='Перепроверить расчёт'}
  else if(under||over||l.shortage){tone='risk';status=l.shortage?'Дефицит по ТУ':under?'Запрос ниже потребности':'Запрос выше лимита'}
  else if(!full){status=l.display==null?'Нет расчётных данных':'Предварительно / неполный расчёт'}
+ else if(a.requestIssue89){status='Уточнить запрос'}
+ else if(a.tuIssue66){status='Лимит по ТУ не подтверждён'}
  else if(!reviewed){status='Требуется сверка расчёта'}
  else if(!valid(req)||!E.filled66(c.basis34)){status='Уточнить запрос'}
  else if(!valid(lim)){status='Лимит по ТУ не подтверждён'}
@@ -32,6 +34,6 @@ function row(key,a){
  return {key,title:l.title,tone,status,na,calc:naRequested?null:l.display,calcUnit:l.unit,calcLabel:l.label,calcKind:naRequested?'':l.demandKind,formula:p?.formula||'',request:req,requestUnit:a.requestUnit,limit:lim,limitUnit:l.limitUnit,delta:naRequested||under||over?null:l.delta,point:c.point||'',org:c.org||'',ref:a.ref,limitRef:c.tuRef||'',basis:c.basis||'',review:a.review,rawStatus:a.status,missing,warnings:a.warnings,notes:l.note,source:l.source,supplement56:a.rows.filter(r=>(r.supplement56||r.supplement60)&&Number.isFinite(r.value)&&/Массовый расход|Объёмный расход|нагрев наружного воздуха|минимальные абонентские|всех одинаковых помещений|Расход одного кровельного|Совместный ориентир ОВ|Отопление \+ вентиляция \(ориентир\)|Магистраль · ориентир|Наружное ПТ · оценка/.test(r.label))};
 }
 function fromAssessment(a){return {base:a.base,issue:a.issue,meta:a.meta,rows:E.keys.map(k=>row(k,a.systems[k])),preview:a.preview||[],previewNote:a.previewNote}}
-function assess(s,p,x){return fromAssessment(E.assess(s,p,x))}
+function assess(s,p,x,now){return fromAssessment(E.assess(s,p,x,now))}
 const api={row,fromAssessment,assess};if(node)module.exports=api;else root.Net54=api;
 })(globalThis);

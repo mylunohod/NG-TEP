@@ -21,6 +21,7 @@ function budgetStatus(project,demo=false){
   const comparable=c=>R().stamp([c.buildBasis,c.realizableRate,c.realizableSource,c.coverage]);
   if(!m.d.cases.every(c=>comparable(c)===comparable(a)))return {reason:'Ставки, их источники или состав бюджета трёх сценариев различаются. Для эскиза нужна общая сопоставимая ставка.',basis:null};
   if(m.stale||!m.d.reviewedAt)return {reason:'Ставки не сверены с текущими ТЭП или исходные данные изменились. Повторите сверку в «Экономических исходных».',basis:null};
+  if(!m.sensitivityAccepted)return {reason:'Нужно явно разрешить условную чувствительность 3D (площадь квартир × ставка) в «Экономических исходных».',basis:null};
   return {reason:'',basis:{buildBasis:'realizable',realizableRate:a.realizableRate,realizableSource:a.realizableSource,coverage:copy(a.coverage)}};
  }catch(_){return {reason:'Не удалось проверить исходные ставки. Откройте «Экономические исходные».',basis:null}}
 }

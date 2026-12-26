@@ -19,6 +19,7 @@ for(const row of x.review34.sources)row.context=R.context(x);
 const Econ=require('./dist/economy75');
 const rate={buildBasis:'realizable',realizableRate:80000,realizableSource:'Synthetic common rate',coverage:{land:false}};
 x.economy75={cases:[rate,rate,rate],basis:Econ.model(x).b,reviewedAt:'2026-01-01T00:00:00Z'};
+A.equal(require('./dist/concept796-engine').budgetStatus(x).basis,null);x.economy75.sensitivityKey=Econ.quantities(x)[0].sensitivityKey;
 const before=JSON.stringify(x),input={...Q.demoInput,count:3,searchModes:'adaptive',adaptCountMin:2,adaptWidth:12,adaptDepth:22,quarterType:'sections',networkMode:'expanded',roadLength:50,parking:10,mgn:0,green:180,kids:80,sport:50,other:0};
 const p=Q.build(x,input),s=P.build(p,x,{quarter:true}); const e=s.executive89;
 A(e.eligible.length>0,JSON.stringify(s.scenarios.map(v=>[v.goals,v.placementCheck,v.normativeLimits.evidenceCount])));

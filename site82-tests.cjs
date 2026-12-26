@@ -45,6 +45,7 @@ check('Cost source, separate items, no invented budget or repeated multiplier',(
  const c=s.economy75.cases[1];Object.assign(c,{coverage:{...E.scope82},buildBasis:'realizable',realizableRate:12345});
  A.equal(row(s,'Строительство жилья'),'Нет данных');
  c.realizableSource='Учебный расчёт 01.01.2026';
+ A.equal(E.model(s).results[1].housingBuild,null);A.equal(row(s,'Строительство жилья'),'Нет данных');c.salesEstimateKey=E.quantities(s)[1].consentKey;
  const m=E.model(s);A.equal(m.results[1].housingBuild,m.q[1].housing*12345);
  A.notEqual(row(s,'Строительство жилья'),'Нет данных');A.equal(row(s,'Бюджет'),'Нет данных');
  for(const item of m.results[1].statusRows.filter(r=>r.key in E.scope82))

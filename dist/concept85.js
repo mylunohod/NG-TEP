@@ -131,7 +131,7 @@ function build(plan,project,{quarter=false,index=0}={}){
   // realizable-area calculation. Use Economy75's guarded multiplication path,
   // but keep its realizable basis false in the returned conceptual projection.
   const budget=freshBudget.basis,est=budget&&quantities.housing!==null?EC().calc({housing:quantities.housing,commercial:null,gfa:null,parking:null,land:null},budget).housingEstimate:null;
-  const cost={housingEstimate:number(est),fullCost:null,rate:budget?number(budget.realizableRate):null,note:budget?'Оценка площади квартир × сверенная единая итоговая ставка на реализуемый м². Площади не тождественны: это чувствительность, не бюджет проекта.':freshBudget.reason||'Нужна общая сверенная ставка.'};
+  const cost={housingEstimate:number(est),fullCost:null,rate:budget?number(budget.realizableRate):null,note:budget?'Явно разрешённая пользователем условная чувствительность: площадь квартир × сверенная единая итоговая ставка на реализуемый м². Площади не тождественны: это чувствительность, не бюджет проекта.':freshBudget.reason||'Нужна общая сверенная ставка.'};
   const deltas=sourceTarget?Object.fromEntries(Object.keys(sourceTarget).map(k=>[k,known(sourceTarget[k])&&known(quantities[k])?quantities[k]-sourceTarget[k]:null])):null;
   // Do not expose source paths, parcel numbers or contract/price notes in a
   // detachable discussion document. Detailed source citations remain in the

@@ -9,7 +9,7 @@ const safeHtml=x=>esc(x??'');
 const message=t=>{$('doc23Status').textContent=t};
 const kind=()=>$('doc23Kind').value||'gpzu';
 const ocrMode89=$('doc24OCRForce');if(ocrMode89){for(const [value,text] of [['enhanced','Расширенное (до 20 листов, медленнее)'],['key','Основные листы 1–8 (частичное чтение)']])if(!Array.from(ocrMode89.options).some(o=>o.value===value)){const opt=document.createElement('option');opt.value=value;opt.textContent=text;ocrMode89.append(opt);}}
-const locked89=r=>!!r?.locked89||reviewPages.some(p=>p.name===r?.source&&p.reviewLocked89);
+const locked89=r=>!!r?.blockedReason||!!r?.locked89||reviewPages.some(p=>p.name===r?.source&&p.reviewLocked89);
 function source43(r){
  const at=reviewPages.findIndex(p=>p.page===r.page&&p.name===r.source&&p.type===r.kind);
  return at<0?'':' <button type="button" class="doc43Jump" data-doc43="'+at+'">Стр. '+safeHtml(r.page)+' · '+(originals.has(r.source)?'оригинал':'текст')+'</button>';
@@ -32,12 +32,12 @@ function draw(){
  $('doc23Rows').innerHTML=rows.length?'<div class="doc44List">'+rows.map((r,i)=>{
   const old=land()[r.key],hasOld=String(old??'').trim()!=='',different=hasOld&&String(old)!==String(r.value);
   const conflict=conf.has(r.key);
-  const status=locked89(r)?'Только чтение · конфликт комплекта':r.bound&&(!r.parcel||land().cad&&land().cad!==r.parcel||D.contextError(state,r.parcel))?'Проверьте номер ЗУ':r.fragment51?'Возможен обрыв адреса':r.ocr?(r.lookalike51?'OCR · проверьте З/3, О/0':'OCR · сверить вручную')+(Number.isFinite(r.confidence)?' · '+r.confidence+'%':'')+(r.ocrMethod?' · '+ocrMethod89(r.ocrMethod):''):conflict?'Несколько значений':different?'Есть отличие':r.reviewOnly?'Нужна ручная сверка':'Требуется сверка';
+  const status=r.blockedReason?'Только чтение · '+r.blockedReason:locked89(r)?'Только чтение · конфликт комплекта':r.bound&&(!r.parcel||land().cad&&land().cad!==r.parcel||D.contextError(state,r.parcel))?'Проверьте номер ЗУ':r.fragment51?'Возможен обрыв адреса':r.ocr?(r.lookalike51?'OCR · проверьте З/3, О/0':'OCR · сверить вручную')+(Number.isFinite(r.confidence)?' · '+r.confidence+'%':'')+(r.ocrMethod?' · '+ocrMethod89(r.ocrMethod):''):conflict?'Несколько значений':different?'Есть отличие':r.reviewOnly?'Нужна ручная сверка':'Требуется сверка';
   const page=safeHtml(r.page);
   const label=safeHtml(r.label);
   const table=r.tableRows?.length;
   return '<article class="doc44Card"><div class="doc44Head"><label class="doc44Check"><input type="checkbox" aria-label="Принять '+label+' · стр. '+page+'" data-doc23="'+i+'" '+(locked89(r)?'disabled ':'')+(selected.has(i)?'checked':'')+'><span>'+label+'</span></label>'+badge44(status,conflict||different?'warn':'check')+'</div>'+
-   '<div class="doc44Body"><div class="doc44Data"><span class="doc44Caption">'+(table?'Кз и КПЗ · стр. '+page:'Найдено в документе')+'</span><div class="doc44Value">'+(r.lookalike51?'<strong>Код не подтверждён</strong><br>OCR · '+safeHtml(r.value)+(r.codeHint52?'<br>Проверьте по листу · '+safeHtml(r.codeHint52):''):tableMarkup43(r))+'</div>'+(hasOld?(table?'<details class="doc44Quote"><summary>Текущая таблица</summary><p>'+safeHtml(old)+'</p></details>':'<p class="doc44Old">Текущее значение: '+safeHtml(old)+'</p>'):'')+'</div>'+
+   '<div class="doc44Body"><div class="doc44Data"><span class="doc44Caption">'+(table?'Кз и КПЗ · стр. '+page:'Найдено в документе')+'</span><div class="doc44Value">'+(r.lookalike51?'<strong>Код не подтверждён</strong><br>OCR · '+safeHtml(r.value)+(r.codeHint52?'<br>Проверьте по листу · '+safeHtml(r.codeHint52):''):tableMarkup43(r))+'</div>'+(r.reviewReason?'<p>'+safeHtml(r.reviewReason)+'</p>':'')+(r.sourceUnit?'<p>'+safeHtml(String(r.sourceValue)+' '+r.sourceUnit+(r.uncertainty!=null?' ± '+r.uncertainty:'')+(r.operator==='='?'':' · '+r.operator))+'</p>':'')+(hasOld?(table?'<details class="doc44Quote"><summary>Текущая таблица</summary><p>'+safeHtml(old)+'</p></details>':'<p class="doc44Old">Текущее значение: '+safeHtml(old)+'</p>'):'')+'</div>'+
    '<div class="doc44Source"><span class="doc44Caption">Источник</span><p>'+safeHtml(r.source)+(r.page==='XML'?' · XML':' · стр. '+page)+'</p>'+source43(r)+quote44(r.quote).replace('<details','<details data-doc-quote="'+i+'"'+(opened.has(String(i))?' open':''))+'</div></div></article>'
  }).join('')+'</div>':'<p class="hint">После чтения документа появятся значения. Однозначные поля читаемого ГПЗУ автоматически применяются предварительно; спорные поля требуют сверки.</p>';
  $('doc23Warnings').innerHTML=warnings.length?'<div class="audit-note">'+warnings.map(w=>'<p>'+safeHtml(w)+'</p>').join('')+'</div>':'';

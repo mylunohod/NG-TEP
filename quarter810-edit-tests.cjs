@@ -99,6 +99,7 @@ test('historical conditional edits keep exact original floor, mask and local-onl
 test('quarter estimate uses only shared reviewed rate, updates with floors, excludes cost from share',()=>{
  const Econ=require('./dist/economy75'),x=project(),rate={buildBasis:'realizable',realizableRate:1234,realizableSource:'Синтетическая ставка',coverage:{land:false}};
  x.economy75={cases:[rate,rate,rate],basis:Econ.model(x).b,reviewedAt:'2026-01-01T00:00:00Z'};
+ A.equal(metric(Q.scene(Q.build(x,Q.demoInput)),'budget:housing').value,null);x.economy75.sensitivityKey=Econ.quantities(x)[0].sensitivityKey;
  const p=Q.build(x,Q.demoInput),e=Q.edit(p,0,0,{floors:7},x);
  near(metric(Q.scene(p),'budget:housing').value,p.result.variants[0].sold*1234);
  near(metric(Q.scene(e),'budget:housing').value,e.result.variants[0].sold*1234);

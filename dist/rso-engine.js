@@ -38,6 +38,14 @@ const extra60=(typeof module==='object'?require('./thermal60.js'):root.Thermal60
 for(const [k,fs] of Object.entries(extra60))defs[k].push(...fs);
 defs.water.push(['irrRef60','Источник и формула полива']);
 const keys=Object.keys(groups);
+// TU status is separate from document number. A legacy record without this field is
+// still readable, but does not bypass negative wording, dates or the review stamp.
+const tuStatuses66={active:'Действуют (сверено по документу)',unknown:'Не подтверждён',cancelled:'Отменены',revoked:'Отозваны / аннулированы',expired:'Срок истёк',conflict:'Противоречивый статус'};
+const telCountFields89=['telPer','telOther','optBase56','optOther56','telApt60','telVideo60','telMeter60','telOther60','telBuildings60','telFloors60','requested34','tu'];
+const count89=(k,f)=>k==='tel'&&telCountFields89.includes(f);
+const loadValue89=(k,f,raw)=>{const v=sane(num(raw));return count89(k,f)&&!Number.isSafeInteger(v)?null:v;};
+const entered89=x=>String(x??'').trim()!=='';
+function tuStatusLabel66(c){return c.tuStatus66===undefined?'Не указан отдельно (прежняя запись; сверить)':tuStatuses66[c.tuStatus66]||tuStatuses66.unknown;}
 const tuFields66=[["tuIssued66", "Дата выдачи ТУ (ДД.ММ.ГГГГ)"], ["tuUntil66", "ТУ действуют по (ДД.ММ.ГГГГ)"], ["tuOrg66", "Организация по ТУ"], ["tuPoint66", "Граница по ТУ"], ["tuUnit66", "Единица документа ТУ"], ["tuRegime66", "Режим по ТУ"]];
 const tuRegimes66={power:'Нормальный максимум',water:'Средние сутки ХВС',sewer:'Средние сутки К1',heat:'Совместная тепловая нагрузка',rain:'Сброс на выпуске',fire:'Наружное пожаротушение',gas:'Максимальный час',tel:'Точки с резервом'};
 function date66(raw){
@@ -50,7 +58,11 @@ const filled66=x=>!!text(x)&&!/^([-—–?.\s]+|нет(?: данных| доку
 function checkTU66(c,k,now=new Date()){
  const d=date66(c.tuIssued66),end=date66(c.tuUntil66);
  const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
- if(!filled66(c.tuRef)||/ист[её]к|просроч|отозван|аннулирован|недействител/i.test(c.tuRef))return 'Нет действующего документа ТУ.';
+ if(!filled66(c.tuRef))return 'Нет действующего документа ТУ.';
+ // Fail closed on cancellation, withdrawal, conflicting or unknown legal status,
+ // including conflicting text even if the separate selector says “active”.
+ if(/отмен[аеёи]|отзыв|отозва|аннулир|недейств|приостанов|прекращ|просроч|ист[её]к(?:ла|ло|ли|ш[а-яё]*)?(?![а-яё])|утрат[а-яё]*\s+сил|не\s+действ|не\s+подтвержд|статус\s+(?:неизвестен|неясен|спорный)|\b(?:revoked|withdrawn|cancelled|canceled|expired|invalid|suspended)\b/i.test(c.tuRef))return 'В реквизитах ТУ указан недействующий или противоречивый статус. Лимит не применяется.';
+ if(c.tuStatus66!==undefined&&c.tuStatus66!=='active')return 'Статус ТУ: '+tuStatusLabel66(c)+'. Лимит не применяется.';
  if(/(?:(?:^|\s|[,(;:])не\s+(?:является\s+)?ТУ(?:\s|$|[.,;:)])|информационн[а-яё]*\s+письм|письм[а-яё]*\s+(?:о|об)\s+тех(?:ническ[а-яё]*\s+)?возможност|письм[а-яё]*\s+о\s+техвозможност)/i.test(c.tuRef))return 'Письмо или сведения о технической возможности не заменяют действующие ТУ.';
  if(!d||!end||end<d)return 'Проверьте дату выдачи и срок действия ТУ.';
  if(d>today||end<today)return 'ТУ вне срока действия на '+today+'.';
@@ -58,10 +70,10 @@ function checkTU66(c,k,now=new Date()){
  if(!filled66(c.point)||text(c.point)!==text(c.tuPoint66))return 'Граница по ТУ должна совпадать с точкой расчёта.';
  if(text(c.tuUnit66)!==units34[k])return 'Сверьте единицу ТУ. Для сравнения требуется '+units34[k]+'.';
  if(text(c.tuRegime66)!==tuRegimes66[k])return 'Режим ТУ не подтверждён для сравнения «'+tuRegimes66[k]+'».';
- if(num(c.tu)==null||k==='tel'&&!Number.isSafeInteger(num(c.tu)))return 'Некорректное значение лимита ТУ.';
+ if(loadValue89(k,'tu',c.tu)==null)return count89(k,'tu')?'Лимит точек связи должен быть целым неотрицательным числом.':'Некорректное значение лимита ТУ.';
  return '';
 }
-const sourceFields=[['org','Организация / оператор'],['point','Граница нагрузки / точка подключения'],['basis','Документ, расчёт, лист или обоснование'],['tu','Доступный лимит (в ед. строки сравнения)'],['tuRef','Документ, подтверждающий лимит'],...tuFields66];
+const sourceFields=[['org','Организация / оператор'],['point','Граница нагрузки / точка подключения'],['basis','Документ, расчёт, лист или обоснование'],['tu','Доступный лимит (в ед. строки сравнения)'],['tuRef','Документ, подтверждающий лимит'],['tuStatus66','Статус действия ТУ по документу'],...tuFields66];
 const meta=[['label','Название этапа / расчётного контура'],['address','Адрес объекта / расположение'],['cad','Кадастровый номер или перечень ЗУ'],['customer','Заявитель'],['checker','Проверяющий']];
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const read=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{};
@@ -120,7 +132,7 @@ function parcelScope72(s,p){
  if(!effective.length)return fail('кадастровый номер не указан. Сравнение с ТУ и отметка проверки недоступны.');
  return {issue:'',project,profile:profile.ids,effective};
 }
-function assess(s,p,x){
+function assess(s,p,x,now=new Date()){
  p=read(p);x=x||(E||root.Engineering19).passport(s,s.gip?.normative?.quick||{});
  const b=byScope(s,p,x), a=b.a, g=k=>read(read(p.systems)[k]);
  const parcel72=parcelScope72(s,p);
@@ -135,7 +147,7 @@ function assess(s,p,x){
  let waterCooling=null;
  for(const key of keys){
   const c=g(key),d=groups[key],rows=[],warnings=[],m=c.mode||'auto',basis=filled66(c.basis),skip=m==='na';let mixValid56=true,consistency67=true,extraInputs56=[];
-  const n=k=>num(c[k]), positive=k=>n(k)>0?n(k):null, factor=(k,max=1)=>n(k)!=null&&n(k)<=max?n(k):null, drow=k=>m==='linked'?b.avail[k]:null, estimate=k=>/оценк|оценочн|предварительн/i.test(drow(k)?.kind||''), use=k=>estimate(k)?null:drow(k)?.value??null, linked=k=>drow(k)?(estimate(k)?'Оценка не переносится в расчётный лист РСО. ':'')+drow(k).formula+' · '+drow(k).ref:'Нет значения в привязанной группе';
+  const n=k=>loadValue89(key,k,c[k]), positive=k=>n(k)>0?n(k):null, factor=(k,max=1)=>n(k)!=null&&n(k)<=max?n(k):null, drow=k=>m==='linked'?b.avail[k]:null, estimate=k=>/оценк|оценочн|предварительн/i.test(drow(k)?.kind||''), use=k=>estimate(k)?null:drow(k)?.value??null, linked=k=>drow(k)?(estimate(k)?'Оценка не переносится в расчётный лист РСО. ':'')+drow(k).formula+' · '+drow(k).ref:'Нет значения в привязанной группе';
   const add=(label,unit,v,formula,kind='Расчёт',extra={})=>{const row={label,unit,value:sane(v),formula,kind,...extra};rows.push(row);return row};
   const input=(key,label,unit)=>add(label,unit,n(key),'Ввод по документу','Ввод');
   const sample=(label,unit,v,formula)=>add(label,unit,v,formula,'Оценка');
@@ -257,8 +269,12 @@ function assess(s,p,x){
    }
    case 'tel':{
     const per=n('telPer'),o=n('telOther'),rv=n('telReserve');
-    const qty=Number.isSafeInteger(a.apartments)&&Number.isSafeInteger(per)&&Number.isSafeInteger(o)?sane(a.apartments*per+o):null;
-    const z=qty!=null&&rv!=null?sane(Math.ceil(qty+qty*rv/100)):null;
+    const q=Number.isSafeInteger(a.apartments)&&a.apartments>=0&&Number.isSafeInteger(per)&&Number.isSafeInteger(o)?a.apartments*per+o:null;
+    const qty=Number.isSafeInteger(q)?q:null;
+    const withReserve=qty!=null&&rv!=null?Math.ceil(qty+qty*rv/100):null;
+    const z=Number.isSafeInteger(withReserve)?withReserve:null;
+    if(['telPer','telOther'].some(f=>entered89(c[f])&&n(f)==null))warnings.push('Количество точек связи и подключений на квартиру — только целые неотрицательные числа.');
+    if(q!=null&&qty==null||withReserve!=null&&z==null)warnings.push('Количество точек связи выходит за диапазон точных целых чисел.');
     add('Точки без резерва','шт.',qty,'Квартиры из ТЭП × точек на квартиру + другие точки',m==='auto'?'Оценка':'Расчёт');
     core('Точки с резервом','шт.',z,'Округление вверх: точки × (1 + резерв / 100)',m==='manual'?'Расчёт':'Оценка');
     break;
@@ -284,10 +300,13 @@ function assess(s,p,x){
   const sourceMismatch72=v=>parcel72.effective.length&&R34.cad(v).some(id=>!parcel72.effective.includes(id));
   const basisIssue72=!skip&&sourceMismatch72(c.basis)?'В основании расчёта указан чужой кадастровый номер. Нагрузку перенести нельзя без сверки документа.':'';
   const tuSource72=sourceMismatch72(c.tuRef)?'В документе ТУ указан чужой кадастровый номер.':'';
-  const tuIssue66=skip||!String(c.tu??'').trim()?'':parcel72.issue||basisIssue72||tuSource72||checkTU66(c,key);
+  const tuIssue66=skip||!entered89(c.tu)?'':parcel72.issue||basisIssue72||tuSource72||checkTU66(c,key,now);
+  const requested=loadValue89(key,'requested34',c.requested34);
+  const requestIssue89=!skip&&entered89(c.requested34)&&requested==null?(key==='tel'?'Запрос точек связи должен быть целым неотрицательным числом.':'Введён некорректный объём запроса.'):'';
+  if(requestIssue89)warnings.push(requestIssue89);
   if(tuIssue66)warnings.push('Лимит не сравнивается. '+tuIssue66);
   const limit=skip||tuIssue66||stale66||transferStale?null:n('tu');
-  if(compared){compared.limit=limit;compared.delta=!!c.stamp34&&!stale66&&compared.value!=null&&limit!=null&&compared.kind!=='Оценка'&&m!=='auto'&&x.mode==='tep'&&basis&&!b.issue&&!transferStale&&compared.value>=0?limit-compared.value:null;}
+  if(compared){compared.limit=limit;compared.delta=!!c.stamp34&&!stale66&&!requestIssue89&&compared.value!=null&&limit!=null&&compared.kind!=='Оценка'&&m!=='auto'&&x.mode==='tep'&&basis&&!b.issue&&!transferStale&&compared.value>=0?limit-compared.value:null;}
   
   if(!skip){
    if(parcel72.issue)warnings.push(parcel72.issue);
@@ -303,16 +322,14 @@ function assess(s,p,x){
   const status=schemeConflict?'Конфликт схемы — перепроверить':skip?(basis?'Не требуется (по введённому основанию)':'Не требуется — основание не указано'):m==='auto'||x.mode==='concept'?'Предпроектная оценка':incomplete?'Неполный расчётный лист':'Расчётный лист для проверки ГИПом';
   if(compared&&status!=='Расчётный лист для проверки ГИПом')compared.delta=null;
   if(compared?.delta<0)warnings.push('Нагрузка превышает документированный лимит для введённой точки.');
-  const requested=sane(num(c.requested34));
-
-  const review=!c.stamp34?'Не проверено':stale66||transferStale||status!=='Расчётный лист для проверки ГИПом'?'Основание изменилось — перепроверить':'Проверка расчётной базы отмечена пользователем';
+  const review=!c.stamp34?'Не проверено':stale66||transferStale||status!=='Расчётный лист для проверки ГИПом'?'Основание изменилось — перепроверить':requestIssue89||tuIssue66?'Отметка сверки не действует — уточнить запрос или документ ТУ':'Проверка расчётной базы отмечена пользователем';
   if(transferStale)warnings.push('Подробная электрика или граница контура изменилась. Значение в листе сохранено: перенесите его снова либо проверьте независимый расчёт.');
   if(c.stamp34&&review.startsWith('Основание'))warnings.push(review+'; прежняя проверка не действует.');
-  if(text(c.requested34)&&requested==null)warnings.push('Введён некорректный объём запроса.');
+
   if(requested!=null&&!filled66(c.basis34))warnings.push('Укажите обоснование расхождения или выбора запрашиваемой нагрузки.');
   if(requested!=null&&compared?.value!=null&&m!=='auto'&&requested<compared.value)warnings.push('Запрос ниже расчётной потребности на данной границе.');
   if(requested!=null&&limit!=null&&requested>limit)warnings.push('Запрос превышает документированный лимит ТУ.');
-  result.systems[key]={...d,tuIssue66,rows,warnings,status,main,compared,c,requested,requestUnit:units34[key],review,checkStamp,transferStale,schemeConflict,inputs:[...sourceFields,...defs[key]].filter(([k])=>c[k]!=null&&String(c[k]).trim()!=='').map(([k,l])=>[l,c[k]]).concat(extraInputs56)};
+  result.systems[key]={...d,tuIssue66,requestIssue89,rows,warnings,status,main,compared,c,requested,requestUnit:units34[key],review,checkStamp,transferStale,schemeConflict,inputs:[...sourceFields,...defs[key]].filter(([k])=>c[k]!=null&&String(c[k]).trim()!=='').map(([k,l])=>[l,c[k]]).concat(extraInputs56)};
  }
  return result
 }
@@ -326,12 +343,13 @@ function validate(o){
   for(const [k,c] of Object.entries(p.systems)){
    if(!own(groups,k)||!plain(c))throw Error('Повреждён расчёт системы РСО');
    if(tuFields66.some(([field])=>own(c,field)&&typeof c[field]!=='string'))throw Error('Поля документа ТУ заполняются текстом');
+   if(own(c,'tuStatus66')&&(typeof c.tuStatus66!=='string'||!own(tuStatuses66,c.tuStatus66)&&c.tuStatus66!==''))throw Error('Неизвестный статус действия ТУ');
    const allowed=new Set(sourceFields.concat(defs[k]).map(([a])=>a).concat('mode',...extra34,...(k==='power'?['powerType','transfer60','powerInput60']:k==='gas'?['gasHeatStamp56']:k==='heat'?['heatClimateOwned60','heatClimateStamp60','heatRateStamp60']:k==='water'?['hotScheme','alphaMethod','homogeneous','water34','water56','mixConfirmed56','mixStamp56']:[])));
    if(Object.entries(c).some(([a,v])=>!allowed.has(a)||(a==='water56'?(!Array.isArray(v)||v.length>20||v.some(row=>!plain(row)||row.k&&!['housing','commerce','parking','other'].includes(row.k)||Object.keys(row).some(k=>!['k','name','source','U','Nt','Nc','Nh','dt','dc','dh','st','sc','sh','ht','hc','hh','qt','qc','qh'].includes(k))||Object.values(row).some(t=>!val(t)))):a==='water34'?(!Array.isArray(v)||v.length>20||v.some(row=>!plain(row)||Object.keys(row).length!==4||!waterGroups.includes(row.k)||typeof row.name!=='string'||row.name.length>150||!['w','h'].every(t=>val(row[t])))):!val(v)))||c.mode&&!['auto','linked','manual','na','vk','mix56'].includes(c.mode)||['vk','mix56'].includes(c.mode)&&k!=='water'||c.mode==='linked'&&k==='tel'||c.powerType&&!['elec','mixed'].includes(c.powerType)||c.hotScheme&&!['local','central'].includes(c.hotScheme)||c.alphaMethod&&!['upper','linear'].includes(c.alphaMethod)||c.homogeneous&&!['yes'].includes(c.homogeneous))throw Error('Некорректные поля расчёта системы РСО');
   }
  }
  return o
 }
-const api={units34,tuRegimes66,tuFields66,checkTU66,parcelScope72,filled66,VERSION,STATE,groups,keys,defs,meta,sourceFields,extra56,extra60,waterGroups,waterNames,empty,assess,validate,mixStamp,gasHeatStamp,heatClimateStamp,heatRateStamp,heatClimateStale,heatRateStale};
+const api={units34,tuRegimes66,tuFields66,tuStatuses66,tuStatusLabel66,count89,loadValue89,checkTU66,parcelScope72,filled66,VERSION,STATE,groups,keys,defs,meta,sourceFields,extra56,extra60,waterGroups,waterNames,empty,assess,validate,mixStamp,gasHeatStamp,heatClimateStamp,heatRateStamp,heatClimateStale,heatRateStale};
 if(typeof module==='object')module.exports=api;else root.RSOEngine=api;
 })(typeof window==='undefined'?globalThis:window);

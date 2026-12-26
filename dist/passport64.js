@@ -81,7 +81,7 @@ function executiveBrief(s,z,inv=Economy()?.investment(s,{decision:z})){
  const units=blocked?null:q?q.q:t.apartments,area=blocked?null:q?q.area:t.sales;
  const cost=inv?.complete?inv.rows?.find(x=>x[0]==='Полный бюджет')?.[1]:inv?.housingEstimate;
  const costType=inv?.complete?'Бюджет по введённым статьям':f(cost)?'Условная стоимость жилья':'Бюджет не определён';
- const finance=inv?.blocked?'Нет сопоставимого сценария':f(cost)?costType+' '+num(cost,'₽')+(inv.complete?'':'; не полный бюджет')+(inv.stale?'; нужна сверка':'')+(inv.housingEstimateStatus&&!inv.housingIncluded&&!inv.complete?'; состав / источник не проверен':''):inv?.budgetStatus||'Нет исходных для бюджета';
+ const finance=inv?.blocked?'Нет сопоставимого сценария':f(cost)?costType+' '+num(cost,'₽')+(inv.complete?'':'; не полный бюджет')+(inv.stale?'; нужна сверка':'')+(inv.housingEstimateStatus&&!inv.housingIncluded&&!inv.complete?'; состав / источник не проверен':'')+(inv.quantities?.housingMode==='estimate'?'; площадь квартир принята для условной оценки':''):inv?.budgetStatus||'Нет исходных для бюджета';
  return {model,units,area,cost:f(cost)?cost:null,costType,finance,risks:risks.length,risk:first?brief(first.name,62)+' · '+(state[first.state]||'Не проверено'):'Открытых отметок нет; не заключение',next:brief(z.advice,140)||'Сверить первичные документы и условия.'};
 }
 // One concise manager passport; the full engineering passport remains unchanged.

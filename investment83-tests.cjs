@@ -23,6 +23,7 @@ delete input.rsoFee;const partial=E.investment(s);A.equal(partial.complete,false
 A.equal(E.investment(project()).entered,false);A.equal(E.investment(project()).subtotal,null);A.equal((R.html(project(),D.models(project()).current).match(/class="p64sheet"/g)||[]).length,2);
 // Selected concept is bound to the exact quick55 scenario, not silently shifted.
 const concept=project();concept.houses=[{name:'Дом',method:'direct'}];concept.gip.normative.quick.passportMode='concept';concept.economy75={cases:[{},{},input],basis:null};
+A.equal(E.quantities(concept)[2].housing,null);concept.economy75.cases[2]={...input,salesEstimateKey:E.quantities(concept)[2].consentKey};
 const c=D.models(concept).current, ci=E.investment(concept,{decision:c});
 A.equal(ci.index,2);A.ok(!ci.blocked);A.equal(ci.quantities.housing,c.quick55.selected.area);
 A.ok(E.investment(concept,{decision:{quick55:{...c.quick55,selected:null}}}).blocked);
@@ -32,6 +33,7 @@ console.log('PASS 0.83: independent full and partial investment, selected TEP, s
 // document or complete coverage. Preserve the conditional product, not budget.
 {
  const s=project();s.houses=[{name:'Дом',method:'direct'}];s.shared.land=10000;s.gip.normative.quick={passportMode:'concept',passportCase:'1'};s.economy75={cases:[{},{buildBasis:'realizable',realizableRate:61000,coverage:{...E.scope82}},{}],basis:null};
+ A.equal(E.investment(s).housingEstimate,null);s.economy75.cases[1].salesEstimateKey=E.quantities(s)[1].consentKey;
  const z=D.models(s).current,a=E.investment(s,{decision:z}),q=E.quantities(s)[1],raw=E.model(s).results[1];
  A.equal(a.index,1);A.ok(q.housing>0);A.equal(a.housingEstimate,q.housing*61000);A.equal(raw.housingBuild,null);A.equal(a.housingIncluded,false);A.equal(a.subtotal,null);A.equal(a.complete,false);A.equal(a.rows.find(t=>t[0]==='Полный бюджет')[1],null);A.ok(a.housingEstimateStatus.includes('не проверен'));
  A.ok(R.html(s,z).includes('состав ставки не проверен'));A.equal(Object.values(R.sheets(s,z))[0].find(t=>String(t[0]).startsWith('Строительство жилья ·'))[1],a.housingEstimate);

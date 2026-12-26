@@ -5,7 +5,7 @@ const H=v=>String(v??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp
 const labels=Object.freeze({red:'Нужно',yellow:'Предварительно',green:'Проверено'});
 const status=x=>Object.hasOwn(labels,x)?x:'yellow';
 const badge=x=>'<span class="w79status w79-'+status(x)+'" data-work79-status="'+status(x)+'"><i aria-hidden="true"></i>'+labels[status(x)]+'</span>';
-const dot=x=>'<span class="w79dot w79-'+status(x)+'" data-work79-status="'+status(x)+'" title="'+H(labels[status(x)])+'" aria-label="'+H(labels[status(x)])+'"></span>';
+const dot=x=>'<span class="w79dot w79-'+status(x)+'" data-work79-status="'+status(x)+'" title="'+H(labels[status(x)])+'" aria-hidden="true"></span><span class="w79sr">'+H(labels[status(x)])+'</span>';
 const N=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}),C=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
 const finite=Number.isFinite;
 const value=(v,u='')=>v===null||v===undefined||v===''||typeof v==='number'&&!finite(v)?'—':H(typeof v==='number'?N.format(v):v)+(u?' '+H(u):'');
@@ -20,7 +20,7 @@ const units=['м²','м³','кВт','м³/сут','чел.','м/м','мест','
 function metric(r,extra=''){
  const x=r?.value,coef=r?.id==='kpd'||r?.id==='limit:kpd',u=coef?'':r?.unit||'',compact=finite(x)&&(String(N.format(x))+' '+u).length<=13;
  const explain=['kz','kpd','limit:kz','limit:kpd','sales','area','gfa','commercial','residentialGross','aboveLessCommercial'].includes(r?.id),hint=[r?.detail,r?.origin].filter(Boolean).join('\n'),help=explain&&hint?'<span class="w793hint" tabindex="0" role="note" title="'+H(hint)+'" aria-label="'+H(hint)+'">?</span>':'';
- return '<div class="w79metric" data-work79-metric="'+H(r?.id||'')+'"><dt>'+H(r?.label||'Показатель')+help+'</dt><dd data-work79-value><span class="'+(compact?'w79number':'')+'">'+(coef&&finite(x)?H(C.format(x)):value(x,u))+'</span>'+(r?.status==='red'||r?.status==='green'?dot(r.status):'')+'</dd>'+(finite(r?.delta)?'<small class="w793difference">'+H((r.delta<0?'Превышение: ':'Запас: ')+C.format(Math.abs(r.delta))+(coef?'':' п. п.'))+'</small>':'')+((r?.id==='limit:kz'||r?.id==='limit:kpd')&&x==null?'<small class="w793missing">'+H(r?.missingLabel||'Нужен источник')+'</small>':'')+extra+'</div>';
+ return '<div class="w79metric" data-work79-metric="'+H(r?.id||'')+'"><dt>'+H(r?.label||'Показатель')+help+'</dt><dd data-work79-value><span class="'+(compact?'w79number':'')+'">'+(coef&&finite(x)?H(C.format(x)):value(x,u))+'</span>'+(r?.status==='red'||r?.status==='green'?dot(r.status):'')+(finite(r?.delta)?'<small class="w793difference">'+H((r.delta<0?'Превышение: ':'Запас: ')+C.format(Math.abs(r.delta))+(coef?'':' п. п.'))+'</small>':'')+((r?.id==='limit:kz'||r?.id==='limit:kpd')&&x==null?'<small class="w793missing">'+H(r?.missingLabel||'Нужен источник')+'</small>':'')+extra+'</dd></div>';
 }
 const netTitles={power:'Электроснабжение',water:'Водоснабжение',sewer:'Бытовые стоки',heat:'Теплоснабжение',rain:'Ливневая канализация',fire:'Пожаротушение',gas:'Газоснабжение',tel:'Связь'};
 const metricIds=[['apartments','Квартиры'],['area','Площадь квартир'],['residentialGross','Общая площадь жилой части'],['aboveLessCommercial','Надземная площадь без коммерции'],['sales','Реализация жилья'],['gfa','Надземная площадь для КПЗ'],['commercial','Коммерция'],['population','Жители'],['floors','Этажность'],['kz','Кз'],['limit:kz','Предел Кз'],['kpd','КПЗ'],['limit:kpd','Предел КПЗ'],['need:parking','Парковки · потребность'],['need:green','Озеленение · потребность'],['need:kids','Детские площадки'],['need:sport','Спортивные площадки'],['need:school','Школа · потребность'],['need:doo','ДОО · потребность']];
@@ -78,7 +78,7 @@ function economyBrief(s,m){
  const rows=items.filter(x=>x[2]!=null);
  return head+'<p class="w79note"><strong>'+H((!inv.complete?'Недостаточно данных. ':'')+(!inv.complete&&finite(inv.housingEstimate)&&!inv.housingIncluded?'Неполный бюджет · условная оценка жилья':inv.budgetStatus))+'</strong> · '+H(inv.name||'Сценарий')+(inv.stale?' · требуется сверка ставок и ТЭП.':'')+'</p>'+
  (rows.length?'<dl class="w79metrics w792headlineMetrics">'+rows.map(([id,label,v,u])=>metric({id:'economy:'+id,label,value:v,unit:u})).join('')+'</dl>':'')+(finite(lookup('Предельная цена земли'))?'<p class="w79note">Предельная цена земли: <strong>'+value(lookup('Предельная цена земли'),'₽')+'</strong></p>':'')+
- (finite(inv.rate)&&finite(inv.quantities?.housing)?'<p class="w79note">Жильё: '+value(inv.quantities.housing,'м²')+' × '+value(inv.rate,'₽/м²')+'. Отдельные статьи не заменяются нулём. '+H(inv.housingEstimateStatus||'')+'</p>':'')+
+ (finite(inv.rate)&&finite(inv.quantities?.housing)?'<p class="w79note">Жильё: '+value(inv.quantities.housing,'м²')+' × '+value(inv.rate,'₽/м²')+'. Отдельные статьи не заменяются нулём. '+H(inv.housingEstimateStatus||'')+' '+H(inv.quantities?.housingSource||'')+'</p>':'')+
  (inv.missing?.length?'<details><summary>Что требуется уточнить · '+inv.missing.length+'</summary><ul>'+inv.missing.map(t=>'<li>'+H(t)+'</li>').join('')+'</ul></details>':'')+
  '<p class="w79note">Предварительная оценка, не инвестиционное решение. Инженерные нагрузки не являются стоимостью подключения.</p></section>';
 }

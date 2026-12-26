@@ -39,7 +39,7 @@ const config=(x,waterProfile='short')=>{
 function economy(x,which='common'){
  const c={buildBasis:'realizable',realizableRate:rate,realizableSource:sampleSource,coverage:{...Econ.scope82},landCost:98765432,rsoFee:12345678,marketingExpense:87654321,commercialBuild:45678912};
  x.economy75={cases:[clone(c),clone(c),clone(c)],basis:null,reviewedAt:'2026-01-01T00:00:00Z'};
- x.economy75.basis=Econ.model(x).b;
+ x.economy75.basis=Econ.model(x).b;x.economy75.sensitivityKey=Econ.quantities(x)[0].sensitivityKey;
  if(which==='different')x.economy75.cases[1].realizableRate+=10;
  else if(which==='stale')x.economy75.basis='устарело';
  return x;

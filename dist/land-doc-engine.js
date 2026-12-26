@@ -258,6 +258,113 @@ function subjectIds(pages){
  }
  return [...new Set(ids)];
 }
+
+// Actual parcel area is not a min/max regulatory field. Preserve every literal
+// alternative from a single row; a relational sign, missing/conflicting unit,
+// unknown tail or more than one printed value never becomes an exact area.
+const landLabel=/^(?:\s*\d{1,2}[.)]\s*)?площадь(?:\s+(?:земельного участка|зу)(?:\s+по\s+егрн)?(?=\s|[,;:=(—–-]|$)|(?=\s*[,;:=(—–-]|\s+(?:м\s*(?:²|2|\^2)|га|кв\.|\d)|\s*$))/iu;
+const normalizeAreaUnit=v=>/^(?:га|гектар)/iu.test(v||'')?'га':v?'м²':'';
+function landAreaReading(line,next='',ocr=false){
+ // Superscript 2 is sometimes lost during OCR. "м" is explicitly only a
+ // possible square-metre reading, never an automatically accepted unit.
+ const head=landLabel.exec(line);if(!head)return null;
+ let body=line.slice(head[0].length).trim(),quote=line;
+ const au=areaUnit, prefix=new RegExp('^\\s*[,(/]?\\s*'+au+'\\s*\\)?(?:\\s*[:=;])?','iu');
+ let h=prefix.exec(body),pre=h?normalizeAreaUnit(h[1]):'';
+ if(h)body=body.slice(h[0].length).trim();
+ const explicitDelimiter=/[:=;]/u.test(h?.[0]||'')||/^[:=;]/u.test(body);
+ body=body.replace(/^[:=;]\s*/u,'');
+ // A spaced dash immediately after the heading may separate the value. After
+ // an explicit separator (:, =, ;) it is a sign, not a second delimiter.
+ if(!explicitDelimiter)body=body.replace(/^[—–-]\s+/u,'');
+ if(!body&&next&&/^(?:не\s+(?:более|менее)|до|от|[+−–-]?\s*\d)/iu.test(next)){body=next;quote=line+' '+next;}
+ if(!body)return null;
+ // A signed or uncertain measurement is not a parcel-area candidate at all.
+ // Keep its literal evidence in the warning; never present it as a numeric choice.
+ if(/^[+−–—-]\s*\d/u.test(body)||/±/u.test(body))return {quote,rows:[],reasons:['не точная площадь: знак или погрешность ('+body.slice(0,160)+')'],blocked:true};
+ const oper=/^(не\s+более|не\s+менее|до|от|свыше|более|менее|около|≈|~|[<>≤≥]|[+−–-])\s*/iu.exec(body);
+ if(oper)body=body.slice(oper[0].length);
+ const rx=new RegExp(num+'\\s*(?:'+au+')?','giu');
+ const vals=[],parts=[];
+ let m;while((m=rx.exec(body))&&vals.length<16){
+  const n=numeric(m[1]);let unit=normalizeAreaUnit(m[2]),before=body.slice(0,m.index),after=body.slice(rx.lastIndex);
+  // Mark an apparent OCR metre unit explicitly; do not infer m² from other words.
+  let suspected=false;if(ocr&&!unit&&!pre&&/^\s*[мm](?:[?°*])?\s*[.;|]*$/iu.test(after)){unit='м²';suspected=true;}
+  vals.push({n,unit,suspected,matched:m[0],at:m.index,end:rx.lastIndex,negative:!!oper&&/^[−–-]$/.test(oper[1])&&vals.length===0});
+  parts.push(m[0]);
+ }
+ if(!vals.length)return null;
+ const first=vals[0],pureTail=body.slice(first.end).trim().replace(/[.;|]+$/u,'').trim();
+ const onlyOcrMeter=first.suspected&&/^[мm](?:[?°*])?$/iu.test(pureTail);
+ const operator=oper?.[1]||(/±/.test(body)?'±':vals.length>1&&/[—–-]/.test(body)?'диапазон':vals.length>1?'альтернативы':'=');
+ const conflictUnit=vals.some(v=>pre&&v.unit&&pre!==v.unit);
+ const units=[...new Set([pre,...vals.map(v=>v.unit)].filter(Boolean))];
+ // Reject unknown extra material even if a number happened to be readable.
+ const reasons=[];
+ if(oper||/±/.test(body))reasons.push('не точная площадь: оператор '+operator);
+ if(vals.length>1)reasons.push('несколько чисел/столбцов или границы диапазона');
+ if(conflictUnit)reasons.push('противоречат единицы '+units.join(' / '));
+ if(!pre&&!first.unit&&!first.suspected&&units.length!==1)reasons.push('единица площади не установлена');
+ if(first.at!==0||pureTail&&!onlyOcrMeter&&vals.length===1)reasons.push('неоднозначное продолжение строки');
+ if(first.suspected)reasons.push('OCR: печатная степень ² не прочитана; возможные м², сверить изображение');
+ if(!Number.isFinite(first.n)||first.n<=0||first.negative)reasons.push('значение площади недопустимо');
+ // Uncertain OCR metre candidate remains manually reviewable (never selected
+ // by default); all other unsafe syntax is an evidence-only row.
+ const blocked=reasons.some(x=>!x.startsWith('OCR:'));
+ const rows=[];
+ vals.forEach((v,i)=>{
+  if(operator==='±'&&i>0)return;
+  const sharedUnit=!pre&&units.length===1?units[0]:'';
+  const choices=conflictUnit?[...new Set([pre,v.unit].filter(Boolean))]:[v.unit||pre||sharedUnit];
+  for(const u of choices){
+   const value=(v.negative?-v.n:v.n)*(u==='га'?10000:1);
+   if(!Number.isFinite(value)||Math.abs(value)>1e10)continue;
+   rows.push({value,sourceValue:v.negative?-v.n:v.n,sourceUnit:v.suspected?body.slice(v.end).trim()+' (OCR, возможные м²)':u||'не определена',uncertainty:operator==='±'?vals[1]?.n:undefined,column:i+1,operator,reviewOnly:reasons.length>0,blockedReason:blocked?reasons.join('; '):null,reviewReason:reasons.join('; ')||null});
+  }
+ });
+ return {quote,rows,reasons,blocked};
+}
+// Scalar coefficients are unsafe when the source qualifies application for
+// another use, a special condition/exception or an invalidated clause.
+// Look at physical lines, including a heading and following footnote even
+// across a page boundary. An explicit general/regulatory heading resets it.
+const limitUse=/\b(?:отмен[а-яё]*|утратил[а-яё]*\s+силу|не\s+действует|аннулирован[а-яё]*|исключ[а-яё]*|допускается)\b|(?:^|[^а-яё])(?:только\s+для|при\s+(?:размещении|условии|строительстве)|для\s+(?:административн[а-яё]*|общественн[а-яё]*|нежил[а-яё]*|производственн[а-яё]*|коммерческ[а-яё]*|объект[а-яё]*\s+(?:инженерн[а-яё]*|социальн[а-яё]*|образовательн[а-яё]*|специальн[а-яё]*)|школ[а-яё]*|детск[а-яё]*|доминант[а-яё]*))(?=$|[^а-яё])/iu;
+// JS \b is ASCII-only; explicit Cyrillic edges for status words.
+const limitCancelled=/(?:^|[^а-яё])(?:отмен[а-яё]*|утратил[а-яё]*\s+силу|не\s+действует|аннулирован[а-яё]*)(?=$|[^а-яё])/iu;
+const limitSpecial=/(?:^|[^а-яё])(?:исключени[а-яё]*|допускается)(?=$|[^а-яё])/iu;
+const scalarLimitKeys=new Set(['minArea','maxArea','maxKz','maxKpd','maxHeight','maxFloors']);
+function guardLimitContext(rows,pages,warnings){
+ const physical=pages.flatMap((p,i)=>String(p?.layout||normPage(p)).split(/\r?\n/).map((text,j)=>({page:p?.page||i+1,line:j+1,text:pretty(text)})).filter(r=>r.text));
+ let restricted=null;
+ for(let i=0;i<physical.length;i++){
+  const item=physical[i],t=item.text;
+  if(/^(?:общие|основные)\s+(?:градостроительные|предельные|нормативные)\s+(?:параметры|показатели|ограничения)|^для\s+(?:жилых зданий|многоквартирных жилых домов)\s*[:.]?$/iu.test(t))restricted=null;
+  if(/^(?:для|только для|при(?:\s+размещении)?)(?:\s|$)/iu.test(t)&&!rules.some(([,pat])=>new RegExp(compile(pat),'iu').test(t))&&(limitUse.test(t)||limitSpecial.test(t)||limitCancelled.test(t)))restricted=item;
+  for(const r of rows.filter(r=>scalarLimitKeys.has(r.key)&&r.page===item.page&&(r.quote===t||r.quote.startsWith(t+' ')))){
+   // A parser may have emitted a reviewed main height exception. Do not
+   // turn its isolated reviewed value into a general normative allowance.
+   if(r.reviewOnly&&!r.blockedReason&&/Общий предел; исключение для высотных доминант/.test(r.quote))continue;
+   const nearby=[...(restricted?[restricted]:[]),item,...physical.slice(i+1,i+4).filter((x,j)=>j===0||/^(?:[*†‡]|\d{1,2}[.)]|примечани[ея]|сноска|только|для|при|отмен|утратил)/iu.test(x.text))];
+   const caution=nearby.filter(x=>limitUse.test(x.text)||limitCancelled.test(x.text)||limitSpecial.test(x.text));
+   if(!caution.length&&!limitUse.test(r.quote)&&!limitCancelled.test(r.quote)&&!limitSpecial.test(r.quote))continue;
+   // The next *separate* scalar field is not a qualifier of this one.
+   const related=caution.filter(x=>x===restricted||x===item||!rules.some(([,pat])=>new RegExp(compile(pat),'iu').test(x.text)));
+   if(!related.length&&!limitUse.test(r.quote)&&!limitCancelled.test(r.quote)&&!limitSpecial.test(r.quote))continue;
+   const context=[...new Map([...related,item].map(x=>[x.page+'|'+x.line,x])).values()];
+   r.reviewOnly=true;r.blockedReason='Ограничение с особыми условиями, другим назначением или отменой; применимость к жилью не подтверждена.';
+   r.reviewReason=r.blockedReason;r.contextLines=context.map(x=>({page:x.page,line:x.line,text:x.text.slice(0,350)}));
+   r.quote=(r.quote+' · Контекст: '+context.map(x=>'стр. '+x.page+', строка '+x.line+': '+x.text).join(' | ')).slice(0,550);
+   warnings.push('Стр. '+item.page+', строка '+item.line+': '+r.blockedReason);
+  }
+ }
+ // Duplicate raw/layout representations must not bypass a scope hold.
+ for(const r of rows.filter(r=>scalarLimitKeys.has(r.key)&&r.blockedReason)){
+  for(const q of rows.filter(q=>q!==r&&q.key===r.key&&q.value===r.value&&q.page===r.page)){
+   q.reviewOnly=true;q.blockedReason=r.blockedReason;q.reviewReason=r.reviewReason;
+  }
+ }
+}
+
 function extractCore(pages,source='Документ',kind='other'){
  if(!Array.isArray(pages)||!kinds.includes(kind))throw Error('Неизвестный тип документа');
  const found=[],warnings=[],seen=new Set();let chars=0;
@@ -320,14 +427,21 @@ function extractCore(pages,source='Документ',kind='other'){
   for(let j=0;j<lines.length;j++){
    const line=lines[j],next=lines[j+1]||'',span=line+(next?' '+next:'');
    const hasNeighbor=/смежн|соседн|соседнего|прилегающ|иных\s+участ|других\s+участ/i.test(line);
+   if(['gpzu','egrn'].includes(kind)&&!hasNeighbor&&!/минимальн|максимальн|предельн|застройк|озеленен|сервитут|част[ьи]\s+участ|ограничен/iu.test(line)){
+    const reading=landAreaReading(line,next,!!pages[i]?.ocr);
+    if(reading){
+     for(const r of reading.rows)add('land',r.value,page,reading.quote,r.reviewOnly,{line:j+1,sourceValue:r.sourceValue,sourceUnit:r.sourceUnit,column:r.column,operator:r.operator,uncertainty:r.uncertainty,...(r.blockedReason?{blockedReason:r.blockedReason}:{}),...(r.reviewReason?{reviewReason:r.reviewReason}:{})});
+     if(reading.reasons.length)warnings.push('Стр. '+page+', строка '+(j+1)+': площадь ЗУ — '+reading.reasons.join('; ')+'. Сверить оригинал; '+(reading.blocked?'точная площадь не переносится.':'только предварительный OCR-кандидат.'));
+    }
+   }
+
    if(kind!=='gpzu'&&/кадастров(?:ый|ые)\s+номер(?:а)?\s*(?:земельн[а-яё]*\s+участ[а-яё]*|зу)?\s*[:=—–-]/i.test(line)&&!hasNeighbor){
     const value=(line.match(cadastral)||[]).join('; ')||(/^\s*\d{2}:\d{2}:/.test(next)?(next.match(cadastral)||[]).join('; '):'');
     if(value)add('cad',value,page, value.includes(';')||line.includes(value)?line:span)
    }
    for(const [key,pat,type] of rules){
     // Avoid generic area from PZZ tables; actual parcel area only in GPZU/EGRN.
-    if(key==='land'&&!['gpzu','egrn'].includes(kind))continue;
-    if(key==='land'&&(hasNeighbor||/минимальн|максимальн|предельн|застройк|озеленен|сервитут|част[ьи]\s+участ|ограничен/i.test(line)))continue;
+    if(key==='land')continue;
     if(key!=='land'&&kind==='egrn')continue;
     const rx=new RegExp(compile(pat)+separator+num+(type==='area'?'\\s*'+areaUnit:type==='percent'?'\\s*(%|процент(?:ов)?)':type==='meter'?'\\s*(м(?:етр(?:а|ов)?)?)(?![а-яёa-z0-9²])':type==='floors'?'(?:\\s*(?:эт\\.?|этаж(?:а|ей)?|шт\\.?))?':'')+'(?![\\d,.])','iu');
     let m=rx.exec(line),quote=line;
@@ -447,6 +561,11 @@ function extractCore(pages,source='Документ',kind='other'){
    add('floorTable',t.value,pg,'Строки: '+part.map(r=>r.line).join(' | ')+'; Кз '+(part[0].percent?'в процентах':'в источнике в долях, показан в процентах'),true,{tableRows:part});
   }
  }
+ if(kind==='gpzu'||kind==='pzz')guardLimitContext(found,pages,warnings);
+ // Any unsafe area reading from the same document must not be bypassed by
+ // a second, artificially simplified raw/layout rendering of that line.
+ const areaHold=found.find(r=>r.key==='land'&&r.blockedReason)||warnings.some(w=>w.includes('площадь ЗУ — не точная площадь: знак или погрешность'))&&{blockedReason:'Документ содержит подписанную или неопределённую площадь; требуется сверка оригинала.'};
+ if(areaHold)for(const r of found.filter(r=>r.key==='land')){r.reviewOnly=true;r.blockedReason=areaHold.blockedReason;r.reviewReason=r.blockedReason;}
  const ids=[...new Set(found.filter(r=>r.key==='cad').flatMap(r=>cadastralList(r.value)))];
  const scoped=kind==='gpzu'||kind==='egrn'||ids.length>0;
  const ocrPages=new Map(pages.flatMap((p,i)=>p?.ocr?[[p.page||i+1,p.confidence]]:[]));
@@ -491,6 +610,8 @@ function extract(pages,source='Документ',kind='other'){
   if(ids.length!==1)base.warnings.push('Кадастровый номер объекта не определен однозначно; перенос заблокирован.');
   for(const r of base.found){r.bound=true;r.parcel=ids.length===1?ids[0]:null;}
  }
+ const areaHold=base.found.find(r=>r.key==='land'&&r.blockedReason)||base.warnings.some(w=>w.includes('площадь ЗУ — не точная площадь: знак или погрешность'))&&{blockedReason:'Документ содержит подписанную или неопределённую площадь; требуется сверка оригинала.'};
+ if(areaHold)for(const r of base.found.filter(r=>r.key==='land')){r.reviewOnly=true;r.blockedReason=areaHold.blockedReason;r.reviewReason=r.blockedReason;}
  if(base.found.some(r=>r.key==='regStatus'&&r.value===NOT_SET)&&base.found.some(r=>r.key==='floorTable')){
   base.found=base.found.filter(r=>r.key!=='floorTable');base.warnings.push('Конфликт OCR: отсутствие регламента и таблица коэффициентов. Таблица заблокирована.');
  }
@@ -521,6 +642,7 @@ function apply(land,rows,selected,overwrite=false){
  for(const key of new Set(list.map(r=>r.key))){
   const group=list.filter(r=>r.key===key);
   if(blocked.has(key)){skipped.push(fields[key]+': выбраны противоречивые значения');continue}
+  if(group.some(r=>r.blockedReason)){skipped.push(fields[key]+': '+group.find(r=>r.blockedReason).blockedReason+' Сверьте оригинал и уточните источник.');continue}
   const bound=group.some(r=>r.bound||r.kind==='gpzu'||r.kind==='egrn')||['regStatus','floorTable'].includes(key);
   if(key==='floorTable'&&group.some(r=>rows.some(q=>q.key===key&&q.value===r.value&&q.source===r.source&&q.parcel===r.parcel&&!group.includes(q)))){skipped.push(fields[key]+': отметьте все страницы таблицы для одного документа');continue}
   const known=[...new Set([land.cad,...list.filter(r=>r.key==='cad').map(r=>r.value)].flatMap(cadastralList))];

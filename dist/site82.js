@@ -89,7 +89,7 @@ function assess(s,work,study){
  const rate=c.buildBasis==='realizable'&&c.realizableSource?.trim()&&c.realizableRate>0&&!blocked&&!noReg&&!wrongUse;
  const scopeOK=Object.entries(dep('economy75','Economy75').scope82).every(([k,v])=>k==='land'||c.coverage?.[k]===v);
  rows.push(['Строительство жилья',fmt(rate?r.housingBuild:null,'₽'),rate?
-  fmt(econ.q[i].housing,'м²')+' × '+fmt(c.realizableRate,'₽/м²')+' · '+c.realizableSource:
+  fmt(econ.q[i].housing,'м²')+' × '+fmt(c.realizableRate,'₽/м²')+' · '+c.realizableSource+' · '+econ.q[i].housingSource:
   'Нужна итоговая ставка с коэффициентами на реализуемую площадь и её источник']);
  rows.push(['Бюджет',fmt(rate&&scopeOK&&!econ.stale&&!r.missing?.length&&!r.issues?.length?r.cost:null,'₽'),
   [scopeOK?'':'Сверьте состав ставки и отдельные статьи',econ.stale?'Сверьте базу расчёта':'',c.source||'Нет источника цен',r.missing?.length?'Уточнить в экономике позиций — '+r.missing.length:'',...(r.issues||[])].filter(Boolean).join(' · ')]);

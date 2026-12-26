@@ -230,7 +230,7 @@ function proposal(c,input){
    // Additional outputs are conditional proposal-only TEP. Never mutate the existing scenario.
    v.sold=o.eff==null?null:gross*o.eff/100;v.apartments=v.sold==null||o.avg==null?null:Math.floor(v.sold/o.avg);v.people=v.apartments==null||o.people==null?null:Math.ceil(v.apartments*o.people);v.commercial=o.commercial==null?null:gross*o.commercial/100;
    if(c.project&&v.sold!=null&&v.apartments!=null&&v.people!=null&&M)try{
-    const mv=M.normalize({land:g.land,footprint:v.footprint,gfa:v.gross,area:v.sold,sales:v.sold,apartments:v.apartments,population:v.people,commercial:v.commercial});
+    const mv=M.normalize({land:g.land,footprint:v.footprint,gfa:v.gross,area:v.sold,sales:null,apartments:v.apartments,population:v.people,commercial:v.commercial});
     const calc=M.calc(mv,{...M.options(c.project),popMode:'project',reduction:'none'});
     v.core={total:calc.total??null,long:calc.l??null,short:calc.g??null,kind:calc.kind||'all',doo:calc.doo??null,school:calc.school??null,sourceError:calc.parcelNormError72??null,kids:calc.kids??null,sport:calc.sport??null,green40:calc.green40??null,vegetation:calc.vegetation??null,conditional:!!calc.conditional};
    }catch(_e){v.core=null;}

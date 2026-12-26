@@ -3,6 +3,12 @@
 const node=typeof module==='object',ajv=node?require('./schema60-standalone'):root.Schema60Standalone;
 if(!ajv)throw Error('Не загружен контракт исходных данных 0.60');
 const schema=ajv.schema;
+// These are discrete capacities, not continuous engineering loads. Keep legacy invalid
+// snapshots readable for correction, and surface field errors / block calculated use.
+const rsoSchemas89=schema.properties.rso32.properties.profiles.items.properties.systems.properties;
+for(const f of ['requested34','tu'])rsoSchemas89.tel.properties[f]['x-ng'].integer=true;
+for(const sc of Object.values(rsoSchemas89))sc.properties.tuStatus66={title:'Статус действия ТУ по документу',type:'string'};
+
 // Additional optional project-field: base validator allows additional properties; numeric contract is enforced by fields().
 schema.properties.houses.items.properties.residentialGross={...schema.properties.houses.items.properties.area,title:'Общая площадь жилой части'};
 const own=(o,k)=>o!=null&&Object.prototype.hasOwnProperty.call(o,k),obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);

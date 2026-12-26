@@ -25,7 +25,7 @@ try:
           x.maps30=[map];x.review34={sources:[],layers:'reviewed',useGeometry:true,layerProof:'Synthetic independent review',geometryStamp:Review34.mapStamp(map)};
           x.review34.geometryContext=Review34.context(x);
           for(const [key,value] of [['kz','25'],['kpd','1.5'],['floors','7'],['vri','yes']])x.review34.sources.push({key,value,doc:'Synthetic source',edition:'Synthetic',clause:'Synthetic clause',scope:'Synthetic context',decision:'applies',context:Review34.context(x)});
-          const rate={buildBasis:'realizable',realizableRate:80000,realizableSource:'Synthetic common rate',coverage:{land:false}};x.economy75={cases:[rate,rate,rate],basis:Economy75.model(x).b,reviewedAt:'2026-01-01T00:00:00Z'};
+          const rate={buildBasis:'realizable',realizableRate:80000,realizableSource:'Synthetic common rate',coverage:{land:false}};x.economy75={cases:[rate,rate,rate],basis:Economy75.model(x).b,reviewedAt:'2026-01-01T00:00:00Z'};if(Economy75.model(x).sensitivityAccepted)throw Error('Implicit sensitivity not permitted');x.economy75.sensitivityKey=Economy75.quantities(x)[0].sensitivityKey;
           return JSON.stringify(NGSnapshot.pack([{variant:'Synthetic',snapshot:x}]));
         }""")
         p.evaluate("Studio.go('reports')")

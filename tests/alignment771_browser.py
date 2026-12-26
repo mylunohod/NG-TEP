@@ -192,7 +192,7 @@ def main():
             page.evaluate("""()=>{
              const d=Economy75.blank();
              d.cases=d.cases.map(()=>({priceHousing:100000,saleCommercial:0,priceCommercial:0,saleParking:0,priceParking:0,buildRate:50000,extraDirect:12000000,soft:10000000,landCost:80000000,fees:1500000,tax:2000000,finance:3500000,reservePct:5,target:15,source:'Синтетический источник с длинным названием — '+ 'Уточнение'.repeat(10)}));
-             state.economy75=d;Econ77.session(state).shifts.sales='10';
+             state.economy75=d; const q=Economy75.quantities(state); d.cases.forEach((c,i)=>{if(q[i]?.consentKey)c.salesEstimateKey=q[i].consentKey;}); Econ77.session(state).shifts.sales='10';
             }""")
             page.evaluate("Studio.go('home')")
             assert page.locator(".e77compact").is_visible(),"No manager sensitivity card with synthetic rates"

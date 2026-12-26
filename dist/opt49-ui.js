@@ -63,7 +63,7 @@ function open({app,go,mode,getState,applyState}){
   const focus=rows.find(x=>x.id===chosen);
   const title=result.eligible?'Первый по выбранному критерию':'Нет вариантов со всеми проверяемыми потолками';
   out.innerHTML='<section class="box27"><h2>'+title+'</h2>'+evaluated+(!result.eligible?'<p class="o49-notice warn">Показаны справочные оценки. Неизвестный показатель не считается нулём или подтверждённым запасом.</p>':'')+
-    props([['Вариант',f(r.floors)+' эт.'],['Квартир',f(r.housing)],['Оценка продаж жилья',f(r.sales,1)+' м² (площадь квартир)'],['Пятно',f(r.footprint,1)+' м²'],['Потребность в парковке',f(r.parking)+' м/м'],['Оценки ЭОМ / воды',f(e.elec,2)+' кВт / '+f(e.water,2)+' м³/сут']])+
+    props([['Вариант',f(r.floors)+' эт.'],['Квартир',f(r.housing)],['Площадь квартир · оценка',f(r.sales,1)+' м² (площадь квартир)'],['Пятно',f(r.footprint,1)+' м²'],['Потребность в парковке',f(r.parking)+' м/м'],['Оценки ЭОМ / воды',f(e.elec,2)+' кВт / '+f(e.water,2)+' м³/сут']])+
     '<p class="o49-help">Ограничивает: '+h(r.limiting||'заданное пятно и этажность')+'.</p><h3>Сравнение вариантов</h3>'+table+(shown<rows.length?'<button type="button" data-opt49-more>Показать ещё '+f(Math.min(12,rows.length-shown))+'</button>':'')+rejected+'</section>'+(focus?detail(focus):'');
  }
  form.addEventListener('submit',e=>{

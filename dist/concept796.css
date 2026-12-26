@@ -194,8 +194,8 @@
  .c796 .c796bar button{min-height:38px;flex:1 1 auto;padding:6px 7px}
 }
 @container(max-width:340px){
- .c796 .c796bar .c796switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
- .c796 .c796bar .c796switch button{min-width:0;white-space:normal;overflow-wrap:normal;padding-inline:3px}
+ .c796 .c796bar .c796switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .c796 .c796bar .c796switch button{min-width:0;white-space:normal;overflow-wrap:anywhere;padding-inline:3px}
  .c796 .c796bar :is(.c796tools,.c796variants) button{min-width:34px}
 }
 

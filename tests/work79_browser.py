@@ -34,7 +34,7 @@ def rendered(text, expected, label):
     """Check the visible number itself; missing and explicit zero differ."""
     text=text.strip()
     if expected is None:
-        assert text in ('—','–','н/д','Нет данных','Не проверено','Не определено') or text.startswith('Нет данных'),(label,text,expected)
+        assert text in ('—','–','н/д','Нет данных','Не проверено','Не определено','—\nНужна сверка') or text.startswith('Нет данных'),(label,text,expected)
         return
     m=re.match(r"^([+-]?[\d\s\u00a0\u202f]+(?:[.,]\d+)?)",text)
     assert m,(label,text,expected)

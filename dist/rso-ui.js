@@ -30,9 +30,9 @@ const profile=(s=state)=>cfg(s).profiles[cfg(s).active];
 const get=(s=state,p=profile(s))=>E.assess(s,p,s===state?EngineeringUI.passportResult():null);
 const format=(v,d=2)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('ru-RU',{minimumFractionDigits:Number.isInteger(v)?0:Math.min(d,2),maximumFractionDigits:Math.min(d,2)}):v||'—';
 const issues=a=>a.length?'<ul>'+a.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'';
-const renderTable=(head,rows)=>'<div class="scroll"><table class="audit-table"><thead><tr>'+head.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(format(v,6))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const renderTable=(head,rows,label)=>'<div class="scroll"'+(label?' role="region" aria-label="'+esc(label)+'" tabindex="0"':'')+'><table class="audit-table"><thead><tr>'+head.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(format(v,6))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 const val=(s,k)=>s[k]??'';
-const field=(p,k,label,area='profile',numeric=false,options=null)=>'<label class="field n62editable"><span class="field-label">'+esc(label)+'</span>'+(options?'<select data-rso="'+area+'" data-id="'+k+'">'+options.map(([id,n])=>'<option value="'+esc(id)+'"'+(String(val(p,k))===String(id)?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>':'<input maxlength="'+(numeric?32:700)+'" type="text" '+(numeric?'inputmode="decimal" ':'')+'value="'+esc(val(p,k))+'" placeholder="'+(numeric?'Нет данных':'')+'" data-rso="'+area+'" data-id="'+k+'">')+'</label>';
+const field=(p,k,label,area='profile',numeric=false,options=null)=>'<label class="field n62editable"><span class="field-label">'+esc(label)+'</span>'+(options?'<select data-rso="'+area+'" data-id="'+k+'">'+options.map(([id,n])=>'<option value="'+esc(id)+'"'+(String(val(p,k))===String(id)?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>':'<input maxlength="'+(numeric?32:700)+'" type="text" '+(numeric?'inputmode="'+(area==='system'&&E.count89(kind,k)?'numeric':'decimal')+'" ':'')+'value="'+esc(val(p,k))+'" placeholder="'+(numeric?'Нет данных':'')+'" data-rso="'+area+'" data-id="'+k+'">')+'</label>';
 const rowsFields=['Показатель','Ед.','Потребность','Лимит по ТУ','Запас (+) / дефицит (−)','Метод / основание','Тип'];
 const safeDelta=(k,sys,x)=>x===sys.compared?Net54.row(k,sys).delta:null;
 const lines=sys=>sys.rows.map(x=>[x.label,x.unit,x.value,x.limit,safeDelta(kind,sys,x),x.formula,x.kind]);
@@ -75,7 +75,7 @@ function html(){
  ${kind==='water'&&mode==='mix56'?mix56(o)+Profiles60.waterUI(o,{people:get().meta.find(x=>x[0]==='Жители по контуру')?.[1],region:state.opt.region}):kind==='water'&&mode!=='na'?ledger(o):''}
  ${['water','sewer'].includes(kind)?'<div class="rsoActions"><button type="button" data-rso-act="vk">ВК: корпуса, коммерция и вводы</button><span class="hint">Пик берите на нужной границе, не складывайте пики отдельных вводов.</span></div>':''}
  <details id="rsoParams" class="n62editable"><summary>Параметры выбранного метода</summary><p class="hint">Неизвестное оставьте пустым. Ноль вводите только при фактическом отсутствии расхода. Параметры точки, запроса и ТУ находятся на шаге 4.</p><div class="form2">${fields(o,mode)}</div></details>${extraForm56(o,mode)}${Thermal60.form(kind,o,mode,field)}${kind==='power'?'<div id="power60Detail"></div>':''}<div class="n62actionsline"><button type="button" data-rso-section="result">К результату →</button><button type="button" data-rso-stage="request">К запросу и ТУ →</button></div></section>
- <section id="rsoResult62" class="n62section">${sectionTitle(3,'Расчётные показатели','Автоматически · не редактируются')}<div id="rsoConcept63"></div><div id="rsoResultLine" class="n54values n62result"></div>${stage54==='request'?'<div class="n62formula"><b>Нормативная база:</b> '+esc(E.groups[kind].ref)+'</div>':''}<div id="rsoData"></div></section><section id="n54Request" class="n54stage n62section" ${stage54==='request'?'':'hidden'}>${sectionTitle(4,'Запрос и технические условия','Ручной ввод')}<div class="n54info">Укажите именно ту организацию, границу и режим, для которых подготовлен расчёт. Для сравнения перенесите из ТУ обе даты, организацию и точку дословно. Выберите единицу и режим только при совпадении с документом. Срок проверяется по календарю устройства. Отметка специалиста не заменяет проверку подлинности ТУ.</div><div class="form2">${E.sourceFields.filter(([k])=>k!=='basis').map(([k,l])=>field(o,k,k==='tu'&&kind==='water'?'Лимит ХВС на вводе, м³/сут':l,'system',k==='tu',k==='tuUnit66'||k==='tuRegime66'?[['','Не подтверждено'],...[...new Set([k==='tuUnit66'?E.units34[kind]:E.tuRegimes66[kind],'Другое',o[k]].filter(Boolean))].map(v=>[v,v])]:null)).join('')}</div>
+ <section id="rsoResult62" class="n62section">${sectionTitle(3,'Расчётные показатели','Автоматически · не редактируются')}<div id="rsoConcept63"></div><div id="rsoResultLine" class="n54values n62result"></div>${stage54==='request'?'<div class="n62formula"><b>Нормативная база:</b> '+esc(E.groups[kind].ref)+'</div>':''}<div id="rsoData"></div></section><section id="n54Request" class="n54stage n62section" ${stage54==='request'?'':'hidden'}>${sectionTitle(4,'Запрос и технические условия','Ручной ввод')}<div class="n54info">Укажите именно ту организацию, границу и режим, для которых подготовлен расчёт. Для сравнения перенесите из ТУ обе даты, организацию и точку дословно. Отдельно отметьте статус действия ТУ по документу. Выберите единицу и режим только при совпадении с документом. Срок проверяется по календарю устройства. Отметка специалиста не заменяет проверку подлинности ТУ.</div><div class="form2">${E.sourceFields.filter(([k])=>k!=='basis').map(([k,l])=>field(o,k,k==='tu'&&kind==='water'?'Лимит ХВС на вводе, м³/сут':l,'system',k==='tu',k==='tuStatus66'?[['','Не указан отдельно (прежняя запись; сверить)'],...Object.entries(E.tuStatuses66)]:k==='tuUnit66'||k==='tuRegime66'?[['','Не подтверждено'],...[...new Set([k==='tuUnit66'?E.units34[kind]:E.tuRegimes66[kind],'Другое',o[k]].filter(Boolean))].map(v=>[v,v])]:null)).join('')}</div>
  <div class="r34rso"><h4>Заявка: отдельно от расчётной потребности и ТУ</h4>
  <div class="form2">${field(o,'requested34','Запрашиваемая нагрузка · '+get().systems[kind].requestUnit,'system',true)}${field(o,'basis34','Основание запроса / значение и дата заявки','system')}${field(o,'check34','Кем и по чему проверено · дата и документ','system')}</div>
  <details id="r34checklist"><summary>Комплект заявки и формы РСО</summary><p>Это самоконтроль, не подтверждение комплектности от РСО. Состав приложений уточните у владельца сети.</p><div id="r34forms"></div><div class="form2 n62checks">${docChecks.map((t,i)=>'<label><input type="checkbox" data-rso-doc="'+i+'"'+(marked(o.docs34).includes(String(i))?' checked':'')+'> '+esc(t)+'</label>').join('')}</div></details>
@@ -129,7 +129,7 @@ function refresh(force=false, x=null){
  $('rsoBase').innerHTML=brief(r);
  const prev=$('rsoOverview')?.open;
  $('rsoSource').innerHTML=(r.issue?'<div class="flag">'+esc(r.issue)+'</div>':'')+
- (r.preview.length&&!c63?.eligible?'<details id="rsoOverview"'+(prev===true?' open':'')+'><summary>Предварительные нагрузки: только из сценария ЗУ</summary><p class="hint">'+esc(r.previewNote)+'</p>'+renderTable(prelim,r.preview)+'</details>':'');
+ (r.preview.length&&!c63?.eligible?'<details id="rsoOverview"'+(prev===true?' open':'')+'><summary>Предварительные нагрузки: только из сценария ЗУ</summary><p class="hint">'+esc(r.previewNote)+'</p>'+renderTable(prelim,r.preview,'Предварительные нагрузки из сценария ЗУ')+'</details>':'');
  $('rsoStatus').textContent=sys.status;$('r34rsoReview').textContent=sys.review;
  const source=forms(state,kind,sys.c);
  $('r34forms').innerHTML=source?'<p><a href="'+esc(source[1])+'" target="_blank" rel="noopener noreferrer">'+esc(source[0])+'</a></p>':'<p class="hint">Для этого ресурса адресная форма не задана. Уточните комплект у выбранной организации.</p>';
@@ -137,17 +137,17 @@ function refresh(force=false, x=null){
  $('rsoConcept63').innerHTML=c63?.eligible?Concept63UI.metric(c63.rows[kind],true)+
  '<div class="rsoActions"><button type="button" data-rso-act="overview">Уточнить исходные допущения · все сети</button></div>':conceptReason(c63);
  $('rsoResultLine').innerHTML=netValues(summary,!!c63?.eligible);
- $('rsoData').innerHTML=(sys.rows.length?renderTable(rowsFields,lines(sys)):'')+'<p class="hint">'+esc(summary.status)+' · Запас и дефицит показаны только после сверки расчётной базы и сопоставимости режима. '+esc(sys.check)+'</p>'+issues(sys.warnings);
+ $('rsoData').innerHTML=(sys.rows.length?renderTable(rowsFields,lines(sys),'Расчётные показатели сети'):'')+'<p class="hint">'+esc(summary.status)+' · Запас и дефицит показаны только после сверки расчётной базы и сопоставимости режима. '+esc(sys.check)+'</p>'+issues(sys.warnings);
 }
 const fmtMode={'mix56':'СП 30 · несколько групп','auto':'Сценарная оценка','manual':'По данным профильного расчёта','linked':'Связь с подробной нагрузкой','na':'Не требуется','vk':'СП 30 · однородная жилая группа'};
 const optionsInReport=sys=>[['Режим',fmtMode[sys.c.mode||'auto']],...(sys.c.hotScheme?[['Схема ГВС',sys.c.hotScheme==='local'?'Местное приготовление':'Внешний ввод ГВС']]:[]),...(sys.c.mode==='vk'?[['Однородный профиль и общий ввод',sys.c.homogeneous==='yes'?'Подтверждено пользователем':'Не подтверждено'],['Подбор α',sys.c.alphaMethod==='linear'?'Интерполяция по Б.2':'Верхний узел']]:[]),...(sys.c.powerType?[['Граница электроснабжения',sys.c.powerType==='mixed'?'Смешанный ввод':'Жилой ввод']]:[])];
-const audit34=sys=>[['Запрашиваемая нагрузка, '+sys.requestUnit,sys.c.requested34],['Основание запроса',sys.c.basis34],['Сверка расчётной базы',sys.review],['Запись о проверке',sys.c.check34],...(sys.c.transfer34?[['Источник мощности','Подробная электрика · перенос вручную'+(sys.transferStale?' · требует повторения':'')]]:[]),...(sys.c.transfer60?[['Источник мощности','Ведомость вводов и режимов 0.60 · '+sys.c.powerInput60+(sys.transferStale?' · требует повторения':'')]]:[])];
+const audit34=sys=>[['Запрашиваемая нагрузка, '+sys.requestUnit+(sys.requestIssue89?' (ввод — не принято)':''),sys.c.requested34],['Основание запроса',sys.c.basis34],['Сверка расчётной базы',sys.review],['Запись о проверке',sys.c.check34],...(sys.c.transfer34?[['Источник мощности','Подробная электрика · перенос вручную'+(sys.transferStale?' · требует повторения':'')]]:[]),...(sys.c.transfer60?[['Источник мощности','Ведомость вводов и режимов 0.60 · '+sys.c.powerInput60+(sys.transferStale?' · требует повторения':'')]]:[])];
 const activeInputs=(k,sys)=>sys.inputs.filter(([l])=>{
  const field=[...E.sourceFields,...E.defs[k]].find(x=>x[1]===l)?.[0], mode=sys.c.mode||'auto';
  if(mode==='na')return field==='basis';
  if(E.sourceFields.some(([a])=>a===field))return true;
  return (E.extra56?.[k]||[]).some(([x])=>x===field)||(E.extra60?.[k]||[]).some(([x])=>x===field)||field==='irrRef60'||(!field&&mode==='mix56')||fieldKeys(k,mode).includes(field)&&!(k==='water'&&sys.c.water34?.length&&['other','otherHot'].includes(field))&&(!['nfixH','hHour','hSec'].includes(field)||sys.c.hotScheme==='central')
-}).map(([l,v])=>[k==='water'&&l===E.sourceFields[3][1]?'Лимит ХВС на вводе, м³/сут':l,v]);
+}).map(([l,v])=>[l===E.sourceFields[3][1]?(k==='water'?'Лимит ХВС на вводе, м³/сут':l)+(sys.tuIssue66?' (ввод — не принято)':''):l,l==='Статус действия ТУ по документу'?E.tuStatusLabel66(sys.c):v]);
 function sheets(s=state, only=null){
  const c=cfg(s),x=Engineering19.passport(s,s.gip?.normative?.quick||{});
  const selected=only?[[c.active,c.profiles[c.active]]]:c.profiles.map((p,i)=>[i,p]);
@@ -194,11 +194,33 @@ function jump(system,step,index){
  AuditUI.go('gipeng');refresh(true);if(stage54==='calc')$('rsoParams').open=true;root.scrollIntoView({block:'start'});
  if(system)root.querySelector('[data-rso-tab][aria-pressed="true"]')?.focus({preventScroll:true});if(step==='note'||step==='request')$(step==='note'?'rsoNote62':'n54Request')?.scrollIntoView({block:'start'});
 }
+// Do not persist an invalid draft or turn a decimal point count into its previous
+// integer prefix. Retain the previous saved value as history and invalidate its review.
+function countInput89(t,target,k){
+ const invalid=E.count89(kind,k)&&t.value.trim()!==''&&E.loadValue89(kind,k,t.value)==null;
+ let note=t.parentElement.querySelector('[data-count-error89]');
+ if(invalid){
+  const msg='Нужно целое неотрицательное число точек. Ввод не сохранён; ранее сохранённое значение: '+(String(target[k]??'').trim()||'нет данных')+'.';
+  t.setCustomValidity(msg);t.setAttribute('aria-invalid','true');
+  if(!note){note=document.createElement('small');note.dataset.countError89='';note.setAttribute('role','alert');note.id='rsoCountError89-'+k;t.parentElement.append(note);t.setAttribute('aria-describedby',note.id);}
+  note.textContent=msg;delete target.stamp34;
+  storeCurrent();refresh(false);return false;
+ }
+ t.setCustomValidity('');t.removeAttribute('aria-invalid');
+ if(note){note.remove();t.removeAttribute('aria-describedby');}
+ return true;
+}
+function resetTUStatus89(target,k,previous,next){
+ if(previous===next||!['tu','tuRef','org','point',...E.tuFields66.map(([f])=>f)].includes(k))return;
+ target.tuStatus66='unknown';
+ const field=root.querySelector('[data-rso="system"][data-id="tuStatus66"]');
+ if(field)field.value='unknown';
+}
 root.addEventListener('input',ev=>{
  const t=ev.target,a=t.dataset.rso,k=t.dataset.id;
  if(t.tagName==='SELECT'||!a||!k)return;
  const c=writable(),p=c.profiles[c.active],target=a==='profile'?p:a==='mix56'?p.systems.water?.water56?.[+t.dataset.idx]:a==='water34'?p.systems.water?.water34?.[+t.dataset.idx]:(p.systems[kind]??={});
- if(!target)return;if(a==='mix56'){delete p.systems.water.mixConfirmed56;delete p.systems.water.mixStamp56;const m=root.querySelector('[data-id="mixConfirmed56"]');if(m)m.value='';}const previous=target[k];if(a==='water34'&&k==='name')target[k]=t.value.slice(0,150);else target[k]=t.value;if(a==='mix56'){Profiles60.onGroupEdit(target,k,previous);for(const field of ['source','ht','hc','hh'])if(field!==k){const input=root.querySelector('[data-rso="mix56"][data-idx="'+t.dataset.idx+'"][data-id="'+field+'"]');if(input)input.value=target[field]??'';}}if(kind==='power'&&a==='system'&&['p','pFire','pf','u'].includes(k)){delete target.transfer34;delete target.transfer60;delete target.powerInput60;}if(kind==='water'&&a==='system'&&k==='irr')delete target.irrRef60;if(kind==='heat'&&a==='system'&&['heatRate56','heatRateRef56'].includes(k))delete target.heatRateStamp60;if(kind==='gas'&&a==='system'&&k==='boiler')delete target.gasHeatStamp56;if(a==='profile'&&['cad','address','label','checker','customer'].includes(k)&&previous!==t.value){for(const sys of Object.values(p.systems)){delete sys.docs34;}root.querySelectorAll('[data-rso-doc]').forEach(x=>x.checked=false);}if(a==='system'&&k==='check34')delete target.stamp34;if(a==='system'&&kind==='water'&&target.mode==='mix56'&&['irr','hotScheme','alphaMethod'].includes(k)){delete target.mixConfirmed56;const v=root.querySelector('[data-id="mixConfirmed56"]');if(v)v.value='';}if(a==='system'&&['org','point'].includes(k)){delete target.docs34;root.querySelectorAll('[data-rso-doc]').forEach(x=>x.checked=false);}storeCurrent();
+ if(!target)return;if(a==='system'&&!countInput89(t,target,k))return;if(a==='mix56'){delete p.systems.water.mixConfirmed56;delete p.systems.water.mixStamp56;const m=root.querySelector('[data-id="mixConfirmed56"]');if(m)m.value='';}const previous=target[k];if(a==='system')resetTUStatus89(target,k,previous,t.value);if(a==='water34'&&k==='name')target[k]=t.value.slice(0,150);else target[k]=t.value;if(a==='mix56'){Profiles60.onGroupEdit(target,k,previous);for(const field of ['source','ht','hc','hh'])if(field!==k){const input=root.querySelector('[data-rso="mix56"][data-idx="'+t.dataset.idx+'"][data-id="'+field+'"]');if(input)input.value=target[field]??'';}}if(kind==='power'&&a==='system'&&['p','pFire','pf','u'].includes(k)){delete target.transfer34;delete target.transfer60;delete target.powerInput60;}if(kind==='water'&&a==='system'&&k==='irr')delete target.irrRef60;if(kind==='heat'&&a==='system'&&['heatRate56','heatRateRef56'].includes(k))delete target.heatRateStamp60;if(kind==='gas'&&a==='system'&&k==='boiler')delete target.gasHeatStamp56;if(a==='profile'&&['cad','address','label','checker','customer'].includes(k)&&previous!==t.value){for(const sys of Object.values(p.systems)){delete sys.docs34;}root.querySelectorAll('[data-rso-doc]').forEach(x=>x.checked=false);}if(a==='system'&&k==='check34')delete target.stamp34;if(a==='system'&&kind==='water'&&target.mode==='mix56'&&['irr','hotScheme','alphaMethod'].includes(k)){delete target.mixConfirmed56;const v=root.querySelector('[data-id="mixConfirmed56"]');if(v)v.value='';}if(a==='system'&&['org','point'].includes(k)){delete target.docs34;root.querySelectorAll('[data-rso-doc]').forEach(x=>x.checked=false);}storeCurrent();
  if(k==='label'){const o=root.querySelector('[data-rso="active"]').selectedOptions[0];o.textContent=t.value||('Контур '+(c.active+1))}
  refresh(false)
 });
@@ -210,7 +232,7 @@ root.addEventListener('change',ev=>{
  if(a==='active')c.active=Number(t.value);
  else if(a==='mix56'){const r=p.systems.water?.water56?.[+t.dataset.idx];if(r&&['','housing','commerce','parking','other'].includes(t.value)){const previous=r[k];r[k]=t.value;Profiles60.onGroupEdit(r,k,previous);delete p.systems.water.mixConfirmed56;delete p.systems.water.mixStamp56;}}
  else if(a==='water34'){const r=p.systems.water?.water34?.[+t.dataset.idx];if(r&&E.waterGroups.includes(t.value))r[k]=t.value;}
- else {const obj=a==='profile'?p:(p.systems[kind]??={});obj[k]=t.value;if(a==='system'&&k==='mode'){delete obj.transfer34;delete obj.transfer60;delete obj.powerInput60;}if(a==='system'&&kind==='water'&&k==='mixConfirmed56'){if(t.value==='yes')obj.mixStamp56=E.mixStamp(state,p);else delete obj.mixStamp56;}if(a==='system'&&kind==='water'&&['mode','hotScheme','alphaMethod'].includes(k)){delete obj.mixConfirmed56;delete obj.mixStamp56;}}
+ else {const obj=a==='profile'?p:(p.systems[kind]??={});if(a==='system')resetTUStatus89(obj,k,obj[k],t.value);obj[k]=t.value;if(a==='system'&&k==='mode'){delete obj.transfer34;delete obj.transfer60;delete obj.powerInput60;}if(a==='system'&&kind==='water'&&k==='mixConfirmed56'){if(t.value==='yes')obj.mixStamp56=E.mixStamp(state,p);else delete obj.mixStamp56;}if(a==='system'&&kind==='water'&&['mode','hotScheme','alphaMethod'].includes(k)){delete obj.mixConfirmed56;delete obj.mixStamp56;}}
  storeCurrent();refresh(true);
  if(k==='mode')$('rsoParams').open=true
 });
@@ -239,6 +261,7 @@ root.addEventListener('click',ev=>{
   case 'vk':Studio.go('vk31');break;
   case 'review':{
    const sys=get().systems[kind],o=profile().systems[kind],msg=$('r34rsoMsg');
+   if(o&&(sys.requestIssue89||sys.tuIssue66||root.querySelector('[data-rso="system"][aria-invalid="true"]'))){delete o.stamp34;storeCurrent();refresh(false);msg.textContent=sys.requestIssue89||sys.tuIssue66||'Исправьте количество точек перед сверкой.';break}
    if(!o||sys.status!=='Расчётный лист для проверки ГИПом'||sys.transferStale||!E.filled66(o.check34)||(sys.requested!=null&&!E.filled66(o.basis34))){msg.textContent='Нужны полный расчётный лист, граница, актуальный источник и запись о сверке. Для указанного запроса нужно обоснование.';break}
    o.stamp34=sys.checkStamp;storeCurrent();refresh();msg.textContent='Сохранено. Это не согласование РСО.';break
   }

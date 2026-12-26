@@ -244,7 +244,7 @@ function run(s,input){
    // A lower override can also have understated surface area; never merely overwrite the parking number.
    why('Баланс рассчитан с '+r.housingPark+' жил. м/м, но известный минимум — '+housingMin+'. Уточните норматив парковок и пересчитайте.');continue;
   }
-  const v=M.normalize({name:'Условный сценарий',area:r.area,sales:r.area,gfa:r.gfa,footprint:r.footprint,apartments:r.q,population:r.forecastPop,land:c.land,commercial:r.commercial});
+  const v=M.normalize({name:'Условный сценарий',area:r.area,sales:null,gfa:r.gfa,footprint:r.footprint,apartments:r.q,population:r.forecastPop,land:c.land,commercial:r.commercial});
   const load=Q.loads(s,optLoad,{v,pop:r.forecastPop},'potential'), engineering={elec:load.values.elec??null,water:load.values.water??null,
    sewer:load.values.sewer??null,heat:load.values.heat??null,groups:load.groups,part:load.part,estimated:load.estimated,reason:load.reason};
   const stat={stop:[],open:[]};
@@ -296,7 +296,7 @@ function commit(s,result,id,label,seed){
  for(const k of ['publicPark','commPer24','perPlace','roads','green','parkCap','parkPerFlat','minArea','maxArea'])if(c.site[k]!=null)site[k]=c.site[k];
  const draft={
   opt:{...clone(s.opt),popMode:'project',reduction:'none'},
-  stage27:'A',...(s.locks71?{locks71:clone(s.locks71)}:{}),shared:{land:c.land,...(n(s.shared.publicNeed)>0?{publicNeed:r.parkingCommercial}:{})},houses:[{name:'Эскиз · '+r.floors+' эт.',method:'direct',area:r.sales,sales:r.sales,
+  stage27:'A',...(s.locks71?{locks71:clone(s.locks71)}:{}),shared:{land:c.land,...(n(s.shared.publicNeed)>0?{publicNeed:r.parkingCommercial}:{})},houses:[{name:'Эскиз · '+r.floors+' эт.',method:'direct',area:r.sales,sales:null,
    apartments:r.housing,population:r.population,gfa:r.gfa,footprint:r.footprint,commercial:r.commercial,floors:r.floors}],
   gip:{land:clone(s.gip?.land||{}),normative:{quick:{...clone(s.gip?.normative?.quick||{}),passportMode:'tep'},limits:{},entries:[]}},
   planning:{site,optimization49:{source:'Подбор 0.52 · предварительный вариант',cad:c.cad,region:s.opt.region,land:c.land,settings:clone(verified.settings),candidate:clone(r),created51:new Date().toISOString(),basis51:{applied:c.geo,exclusions:c.site.excluded,source:c.landSource,proof:c.geo?s.review34?.layerProof:null,mapStamp:c.geo?s.review34?.geometryStamp:null,limits:clone(c.site),sources:clone(s.review34?.sources||[])}}},

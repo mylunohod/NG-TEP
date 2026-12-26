@@ -2,27 +2,32 @@
 const R=typeof module!=='undefined'?require('./regional.js'):root.Regional;
 const N72=()=>typeof module!=='undefined'?require('./norm72.js'):root.Norm72;
 function options(s,o=s.opt||{}){const out={...o};delete out._norm72;delete out._norm72Error;if(s.norm72&&N72()){const st=N72().status(s,out);if(st.profile)out._norm72=st.profile;if(st.error)out._norm72Error=st.error;}return out}
-const ceil=n=>Math.ceil(n-Math.min(1e-8,Math.abs(n)*Number.EPSILON*4)), known=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0, sum=(arr,key)=>arr.every(x=>known(x[key]))?arr.reduce((s,x)=>s+x[key],0):null;
+const ceil=n=>Math.ceil(n-Math.min(1e-8,Math.abs(n)*Number.EPSILON*4)), known=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0, sum=(arr,key)=>safeSum(arr.map(x=>x[key]),counts.has(key)||derivedCounts.has(key));
 function n(x){
  if(typeof x==='string'){x=x.trim().replace(',','.'); if(!x)return null;if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(x))return NaN;x=Number(x)}
  return typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=Number.MAX_SAFE_INTEGER?x:x==null?null:NaN;
 }
 const counts=new Set(['apartments','population','long','short','longIn','shortIn','publicNeed','publicActual','publicIn','ev','doo','school','historicNeed','historicActual','unclassified','ageDoo','ageSchool','ageSenior','electric']);
+const derivedCounts=new Set(['pop','l','g','total','insideL','insideG','insideTotal','insideProject','project','guestRec','publicInNeed','ev','doo','school']);
+function safeSum(values,integer=false){let total=0;for(const value of values){if(!known(value)||integer&&!Number.isSafeInteger(value)||value>Number.MAX_SAFE_INTEGER-total)return null;total+=value;}return total}
 const fieldValue=(k,x)=>{const a=n(x);return known(a)&&(!counts.has(k)||Number.isSafeInteger(a))?a:null};
 const fields=['area','apartments','sales','commercial','residentialGross','gfa','footprint','land','population','long','short','longIn','shortIn','publicNeed','publicActual','publicIn','ev','green','kids','sport','rest','utility','doo','school','historicNeed','historicActual','unclassified','ageDoo','ageSchool','ageSenior','electric'];
 function normalize(h){
  const v={name:h.name||'Дом'};const fl=n(h.floors);if(Number.isSafeInteger(fl)&&fl>0)v.floors=fl;
  for(const k of fields){v[k]=fieldValue(k,h[k])}
  if(h.method==='mix'){
- const rows=h.mix||[];v.apartments=rows.length>0&&rows.every(r=>known(n(r.count))&&Number.isSafeInteger(n(r.count)))?rows.reduce((s,r)=>s+n(r.count),0):null;
- v.area=rows.length>0&&rows.every(r=>known(n(r.count))&&Number.isSafeInteger(n(r.count))&&(n(r.count)===0||known(n(r.avg))&&n(r.avg)>0))?rows.reduce((s,r)=>s+n(r.count)*(n(r.avg)||0),0):null;
+ const rows=h.mix||[];v.apartments=rows.length>0&&rows.every(r=>known(n(r.count))&&Number.isSafeInteger(n(r.count)))?safeSum(rows.map(r=>n(r.count)),true):null;
+ v.area=rows.length>0&&rows.every(r=>known(n(r.count))&&Number.isSafeInteger(n(r.count))&&(n(r.count)===0||known(n(r.avg))&&n(r.avg)>0))?safeSum(rows.map(r=>n(r.count)*(n(r.avg)||0))):null;
  if(v.apartments>Number.MAX_SAFE_INTEGER)v.apartments=null;if(v.area>Number.MAX_SAFE_INTEGER)v.area=null;
  }
  return v;
 }
 function calc(v,opt){
  if(opt.region==='batino')opt={...opt,place:'rural'};if(opt.region==='tver')opt={...opt,place:'urban'};
- const baseResult=calcTver(v,opt),result=R.tver(opt)?{...baseResult,...(opt.region==='batino'?{conditional:true}:{})}:R.calc(v,opt,baseResult,ceil,known);return opt._norm72&&N72()?N72().apply(v,result,opt,ceil):opt._norm72Error?{...result,conditional:true,parcelNormError72:opt._norm72Error}:result;
+ const baseResult=calcTver(v,opt),result=R.tver(opt)?{...baseResult,...(opt.region==='batino'?{conditional:true}:{})}:R.calc(v,opt,baseResult,ceil,known);const final=opt._norm72&&N72()?N72().apply(v,result,opt,ceil):opt._norm72Error?{...result,conditional:true,parcelNormError72:opt._norm72Error}:result;
+ const unsafe=Object.entries(final).filter(([k,x])=>typeof x==='number'&&(!Number.isFinite(x)||Math.abs(x)>Number.MAX_SAFE_INTEGER||derivedCounts.has(k)&&!Number.isSafeInteger(x))).map(([k])=>k);
+ if(unsafe.length){for(const k of unsafe)final[k]=null;for(const k of ['diff','dl','dg','diL','diG','dev','insideDiff','density','avg'])final[k]=null;final.valid=false;final.unsafeFields=unsafe;}
+ return final;
 }
 function calcTver(v,opt){
  let A=v.area,Q=v.apartments,valid=known(A)&&A>0&&(opt.stage==='dpt'||known(Q)&&Q>0&&Number.isInteger(Q));
@@ -79,6 +84,10 @@ function aggregate(houses,opt,shared={},audit={}){
  c.diff=known(c.total)&&known(c.project)?c.project-c.total:null;c.dl=known(v.long)&&known(c.l)?v.long-c.l:null;c.dg=known(v.short)&&known(c.g)?v.short-c.g:null;c.diL=known(v.longIn)&&known(c.insideL)?v.longIn-c.insideL:null;c.diG=known(v.shortIn)&&known(c.insideG)?v.shortIn-c.insideG:null;c.dev=known(v.ev)&&known(c.ev)?v.ev-c.ev:null;c.density=known(c.pop)&&v.land>0?c.pop/(v.land/10000):null;
  }
  const issues=[];
+ for(const k of fields)if(vs.length&&vs.every(x=>known(x[k]))&&sum(vs,k)===null)issues.push('Итого ЖК: '+k+' — сумма превышает безопасный числовой диапазон.');
+ if(opt.scope==='separate')for(const k of ['pop','l','g','total','insideL','insideG','ev','doo','school','vegetation','green40','kids','sport','rest','utility','publicInNeed','guestRec','insideTotal'])if(cs.length&&cs.every(x=>known(x[k]))&&sum(cs,k)===null){issues.push('Итого ЖК: '+k+' — сумма превышает безопасный числовой диапазон.');c.valid=false;}
+ for(const [i,x] of cs.entries())if(x.unsafeFields?.length)issues.push(vs[i].name+': числовой диапазон расчёта превышен ('+x.unsafeFields.join(', ')+')');
+ if(c.unsafeFields?.length)issues.push('Итого ЖК: числовой диапазон расчёта превышен ('+c.unsafeFields.join(', ')+')');
  if(opt._norm72Error)issues.push(opt._norm72Error);if(c.parcelNormError72&&c.parcelNormError72!==opt._norm72Error)issues.push(c.parcelNormError72);
  const pn=c.parcelNorm72;if(pn){if(/регламент не установлен/i.test(opt._norm72?.basis.regStatus||''))issues.push('Нормативы ЗУ: градостроительный регламент не установлен. Арифметика обеспеченности не подтверждает градостроительную допустимость.');if(!known(pn.pop))issues.push('Нормативы ЗУ: отсутствует расчётная численность жителей; удельные показатели не рассчитаны.');
  if(pn.hasLocalPark){const p=pn.parking;if(known(p.unclassified))issues.push('Нормативы ЗУ: неразнесённое число мест '+p.unclassified+' не суммируется с категориями и не зачтено. Сверьте ведомость.');if([p.longOff,p.shortOff,p.publicOff].some(x=>x>0))issues.push('Нормативы ЗУ: места вне участка приведены отдельно и не зачтены автоматически. Необходимо подтвердить основание и доступность.');if(!known(p.credited))issues.push('Нормативы ЗУ: состав жилых мест и размещение на ЗУ не подтверждены полностью.');if(pn.guest==='rec'&&pn.rate.short!==null)issues.push('Гостевые по документу — целевой показатель, а не доказанное нормативное нарушение; сравните с обязательными требованиями.');}
@@ -135,12 +144,12 @@ c.hasLocalDeficit=gaps.some(t=>t.plot||t.label!=='Всего по жилью'&&t
 // Minimum additional residential capacity while keeping the entered categories.
 // Do not add minima for subsets (on-site, accessible or charging) a second time.
 const shortage=r=>r.diff==null?null:Math.max(0,-r.diff,Math.max(0,-(r.dl??0))+Math.max(0,-(r.dg??0)));
-c.housingGap=opt.scope==='separate'?(cs.every(x=>shortage(x)!==null)?cs.reduce((s,x)=>s+shortage(x),0):null):shortage(c);
+c.housingGap=opt.scope==='separate'?(cs.every(x=>shortage(x)!==null)?safeSum(cs.map(shortage),true):null):shortage(c);
 if(issues.length){c.inputIssues=issues;c.conditional=true;}
  const coverage={};
  for(const k of fields){
   const valid=vs.filter(x=>known(x[k]));
-  coverage[k]={filled:valid.length,total:vs.length,minimum:valid.length?valid.reduce((sum,x)=>sum+x[k],0):null,missing:vs.flatMap((x,i)=>known(x[k])?[]:[houses[i]?.name||'Дом '+(i+1)])};
+  coverage[k]={filled:valid.length,total:vs.length,minimum:valid.length?sum(valid,k):null,missing:vs.flatMap((x,i)=>known(x[k])?[]:[houses[i]?.name||'Дом '+(i+1)])};
  }
  return {vs,cs,v,c,issues,checks,gaps,coverage};
 }

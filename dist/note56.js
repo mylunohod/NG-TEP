@@ -49,7 +49,7 @@ function build(a,key,o={}){
  table('2. Результат и технические условия',['Категория','Данные'],[
   ['Статус',n.status],['Расчётное основание',mode],['Потребность — '+(n.calcLabel||'расчётный показатель'),unit(n.calc,n.calcUnit)],['Тип результата',n.calcKind||missing],
   ['Запрашиваемая нагрузка',unit(n.request,n.requestUnit)],['Обоснование запрашиваемой нагрузки',value(c.basis34)],
-  ['Лимит по ТУ',unit(n.limit,n.limitUnit)],['Документ ТУ',value(n.limitRef)],['Выдано / действует по',value(c.tuIssued66)+' / '+value(c.tuUntil66)],['Организация и граница ТУ',value(c.tuOrg66)+' / '+value(c.tuPoint66)],['Единица и режим ТУ',value(c.tuUnit66)+' / '+value(c.tuRegime66)],
+  ['Лимит по ТУ',unit(n.limit,n.limitUnit)],['Документ ТУ',value(n.limitRef)],['Статус документа ТУ',s.tuIssue66||((typeof module==='object'?require('./rso-engine'):root.RSOEngine).tuStatusLabel66(c))],['Выдано / действует по',value(c.tuIssued66)+' / '+value(c.tuUntil66)],['Организация и граница ТУ',value(c.tuOrg66)+' / '+value(c.tuPoint66)],['Единица и режим ТУ',value(c.tuUnit66)+' / '+value(c.tuRegime66)],
   ['Запас (+) / дефицит (−)',n.delta==null?'Не определён: требуется подтверждённое сравнение':unit(n.delta,n.limitUnit)],
   ['РСО / оператор',value(n.org)],['Граница / точка подключения',value(n.point)],
   ['Основание расчёта',value(n.basis)],['Сверка профильным специалистом',value(n.review)]]);

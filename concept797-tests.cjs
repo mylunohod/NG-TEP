@@ -32,14 +32,14 @@ test('Checklist matches strict build after map and normative review; wrong floor
 test('Budget causes differ, common reviewed rate only; formula uses estimated apartment area, not confirmed sales',()=>{
  const x=verified();A.match(E.budgetStatus(x).reason,/Нужны ставки/);const c={buildBasis:'realizable',realizableRate:rate,realizableSource:sampleSource,coverage:{land:false}};
  x.economy75={cases:[c,c,c],basis:Econ.model(x).b};A.match(E.budgetStatus(x).reason,/не сверены/);
- x.economy75.reviewedAt='2026-01-01T00:00:00Z';A(E.budgetStatus(x).basis);x.economy75.cases[1]={...c,realizableRate:rate+1};A.match(E.budgetStatus(x).reason,/различаются/);
+ x.economy75.reviewedAt='2026-01-01T00:00:00Z';A.match(E.budgetStatus(x).reason,/явно разрешить/);x.economy75.sensitivityKey=Econ.quantities(x)[0].sensitivityKey;A(E.budgetStatus(x).basis);x.economy75.cases[1]={...c,realizableRate:rate+1};A.match(E.budgetStatus(x).reason,/различаются/);
  x.economy75.cases[1]={...c,realizableSource:''};A.match(E.budgetStatus(x).reason,/источники/);
  x.economy75.cases[1]=c;const plan=E.build(x,E.demoInput);const scene=E.scene(plan),m=scene.metrics.find(z=>z.id==='budget:housing');A.equal(m.label,'Оценка жилья по площади квартир');A(Math.abs(m.value-plan.result.variants[0].sold*rate)<1e-5);A.match(m.detail,/Не полная себестоимость/);A.equal(scene.metrics.find(m=>m.id==='sales').value,null);
  A.match(E.budgetStatus(x,true).reason,/Учебный пример/);
 });
 test('Discussion exports have only relative geometry and metrics, never rate, source, identities or internal proof',()=>{
  const x=verified(),c={buildBasis:'realizable',realizableRate:rate,realizableSource:sampleSource,coverage:{land:false}};x.economy75={cases:[c,c,c],basis:Econ.model(x).b,reviewedAt:'2026-01-01T00:00:00Z'};
- const p=E.build(x,E.demoInput),full=JSON.stringify(E.exportDraft(p)),payload=E.exportShare(p),safe=JSON.stringify(payload),svg=U.svgMarkup(E.shareScene(E.scene(p)),{exported:true});
+ x.economy75.sensitivityKey=Econ.quantities(x)[0].sensitivityKey;const p=E.build(x,E.demoInput),full=JSON.stringify(E.exportDraft(p)),payload=E.exportShare(p),safe=JSON.stringify(payload),svg=U.svgMarkup(E.shareScene(E.scene(p)),{exported:true});
  A(full.includes(sampleSource)&&full.includes(marker)&&full.includes('Учебное основание дельта')&&full.includes(String(rate))&&full.includes('100000'));
  for(const bad of [sampleSource,marker,'Учебная зона гамма','Учебное основание дельта',String(rate),cadastral,'100000','500000','budget:housing','realizableSource','reviewedAt','normativeEvidence','tableSource']){A(!safe.includes(bad),bad);A(!svg.includes(bad),bad)}
  A.equal(payload.scenes.length,p.result.variants.length);A.equal(payload.scenes[0].bounds.minX,0);A.equal(payload.scenes[0].bounds.maxX,120);A.equal(payload.scenes[0].boundary[0][0][0][0],0);A(payload.scenes[0].objects.length>0);

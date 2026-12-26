@@ -6,8 +6,8 @@ const E=()=>dep('concept796-engine','Concept796'),L=()=>dep('layout77','Layout77
 const num=Number.isFinite,eps=1e-6,need=(x,m)=>{if(!x)throw Error(m)},copy=x=>JSON.parse(JSON.stringify(x)),sum=a=>a.reduce((s,v)=>s+v,0),area=r=>r.w*r.h;
 const freeze=x=>{if(x&&typeof x==='object'&&!Object.isFrozen(x)){Object.freeze(x);for(const v of Object.values(x))freeze(v)}return x},created=new WeakSet(),histories=new WeakMap(),historyLimit=30;
 const types=Object.freeze({perimeter:'Открытый / периметральный квартал',towers:'Башни вокруг двора',sections:'Секции вдоль двора'});
-const defaultInput=Object.freeze({...E().defaultInput,quarterType:'perimeter',count:4,floorsLow:4,floorsHigh:6});
-const demoInput=Object.freeze({...E().demoInput,quarterType:'perimeter',count:3,floorsLow:4,floorsHigh:6,width:10,depth:20,gap:5,step:5,parking:10,green:180,kids:80,sport:50});
+const defaultInput=Object.freeze({...E().defaultInput,quarterType:'perimeter',count:4,floorsLow:4,floorsHigh:6,searchModes:'fixed'});
+const demoInput=Object.freeze({...E().demoInput,quarterType:'perimeter',count:3,floorsLow:4,floorsHigh:6,searchModes:'fixed',width:10,depth:20,gap:5,step:5,parking:10,green:180,kids:80,sport:50});
 const kinds={road:'Условный внутренний проезд',yard:'Внутренний двор (контур, не дополнительная площадь)',building:'Корпус',path:'Пешеходный подход',parking:'Машино-место',mgn:'Место МГН',green:'Озеленение',kids:'Детская площадка',sport:'Спортивная площадка',other:'Прочая площадка'};
 const rect=(x,y,w,h)=>({x,y,w,h}),poly=r=>[B().rect(r.x,r.y,r.w,r.h)],bound=ps=>{const p=ps.flat(2);return {minX:Math.min(...p.map(a=>a[0])),maxX:Math.max(...p.map(a=>a[0])),minY:Math.min(...p.map(a=>a[1])),maxY:Math.max(...p.map(a=>a[1]))}};
 const shift=(r,x,y)=>({...r,x:r.x+x,y:r.y+y}),rot=r=>rect(-r.y-r.h,r.x,r.h,r.w);
@@ -58,9 +58,64 @@ function comparePlacement(a,b){
  return Number(b.complete)-Number(a.complete)||b.approachCount-a.approachCount||low(A.uncertainBuilding,B.uncertainBuilding)||low(A.uncertainOccupied,B.uncertainOccupied)||high(A.coverage,B.coverage)||b.parking.length-a.parking.length||sum(Object.values(b.allocated))-sum(Object.values(a.allocated));
 }
 
+// Compare only quantities that are actually calculated. Coverage uses
+// dimensionless fractions rather than adding m² to parking counts.
+function demandCoverage(v,keys=['parking','green','kids','sport']){
+ const d={parking:'total',green:'green40',kids:'kids',sport:'sport'};
+ const rows=keys.map(k=>[v.core?.[d[k]],v.normGaps?.[k]]).filter(([need,gap])=>num(need)&&need>0&&num(gap));
+ return rows.length?sum(rows.map(([need,gap])=>Math.max(0,1-gap/need)))/rows.length:null;
+}
+function floorPatterns(count,low,high,c,input){
+ const candidates=[],seen=new Set;
+ const add=a=>{
+  const key=a.join(',');if(seen.has(key))return;seen.add(key);
+  try{const limits=limitsFor(c,input,a);candidates.push({floors:a,limits});}catch(_){/* unavailable exact row: never interpolate */}
+ };
+ // Preserve the original pairing as the first candidate; include real end
+ // points and a midpoint only if Layout77 accepts its exact applicable row.
+ add(Array.from({length:count},(_,i)=>i%2===0?low:high));
+ add(Array.from({length:count},(_,i)=>i%2===0?high:low));
+ add(Array(count).fill(low));add(Array(count).fill(high));
+ const mid=Math.round((low+high)/2);
+ if(mid>low&&mid<high){add(Array(count).fill(mid));add(Array.from({length:count},(_,i)=>i%2===0?mid:high));}
+ return candidates;
+}
+function chooseOptimized(candidates){
+ const high=(x,y)=>num(x)&&num(y)?y-x:num(x)?-1:num(y)?1:0;
+ const low=(x,y)=>num(x)&&num(y)?x-y:0;
+ const common=(a,b)=>Number(b.complete)-Number(a.complete)||b.approachCount-a.approachCount||low(a.priority.uncertainBuilding,b.priority.uncertainBuilding)||low(a.priority.uncertainOccupied,b.priority.uncertainOccupied);
+ const coverage=v=>v.priority.coverage;
+ const actual=v=>num(v.sold)?v.sold:v.gross;
+ // Separate objectives; no fabricated norm when Model is unavailable. The
+ // geometry and assigned targets remain the same for every alternative.
+ const balance=(a,b)=>common(a,b)||high(coverage(a),coverage(b))||high(demandCoverage(a),demandCoverage(b))||high(actual(a),actual(b));
+ const housing=(a,b)=>common(a,b)||high(actual(a),actual(b))||high(coverage(a),coverage(b))||high(demandCoverage(a),demandCoverage(b));
+ const amenity=(a,b)=>common(a,b)||high(demandCoverage(a,['parking','green']),demandCoverage(b,['parking','green']))||high(coverage(a),coverage(b))||b.parking.length-a.parking.length||b.allocated.green-a.allocated.green||high(actual(a),actual(b));
+ const rankers=[['Баланс целей',balance],['Площадь квартир / надземная',housing],['Парковки и озеленение',amenity]];
+ const selected=[],seen=new Set;
+ const signature=v=>JSON.stringify([v.quarterType,v.road,v.buildings.map(b=>[b.box,b.floors]),v.parking,v.amenities]);
+ for(const [label,rank] of rankers){
+  const best=candidates.slice().sort(rank)[0];if(!best)continue;
+  const key=signature(best);if(seen.has(key)){selected.find(v=>signature(v)===key).variantFocus+=' · '+label;continue;}
+  seen.add(key);selected.push({...best,variantFocus:label});
+ }
+ // Don't hide a distinct alternative simply because objectives converge.
+ const floorKey=v=>v.buildings.map(b=>b.floors).sort((a,b)=>a-b).join('/');
+ const ranked=candidates.slice().sort(balance);
+ while(selected.length<3){
+  const pool=ranked.filter(v=>!seen.has(signature(v)));if(!pool.length)break;
+  // Prefer a truly different height distribution or section configuration
+  // over three rotations of the same homogeneous option when objectives tie.
+  const v=pool.find(v=>selected.every(w=>w.quarterType!==v.quarterType)&&selected.every(w=>floorKey(w)!==floorKey(v)))
+   ||pool.find(v=>selected.every(w=>floorKey(w)!==floorKey(v)))
+   ||pool.find(v=>selected.every(w=>w.quarterType!==v.quarterType))||pool[0];
+  seen.add(signature(v));selected.push({...v,variantFocus:'Другой проверенный вариант'});
+ }
+ return selected;
+}
 // A single arithmetic path for generated and edited variants. Never derive
 // confirmed sales, cost or design compliance from a geometric preview.
-function measure(v,o,c){
+function measure(v,o,c,geometryPriority=null){
  const g=c.geometry,count=v.buildings.length,footprint=sum(v.buildings.flatMap(b=>b.parts).map(area)),gross=sum(v.buildings.map(b=>sum(b.parts.map(area))*b.floors));
  const mgnPlaced=v.parking.filter(p=>p.kind==='mgn').length,allocated=Object.fromEntries(Object.entries(v.amenities).map(([k,a])=>[k,sum(a.map(area))])),usedArea=sum(actualParts(v).map(area));
  const deficits={parking:o.parking===null?null:Math.max(0,o.parking-v.parking.length),mgn:o.mgn===null?null:Math.max(0,o.mgn-mgnPlaced),...Object.fromEntries(Object.entries(allocated).map(([k,n])=>[k,o[k]===null?null:Math.max(0,o[k]-n)]))};
@@ -80,7 +135,7 @@ function measure(v,o,c){
  // distinct; underground and external provision is not demonstrated here.
  const metricGap=(key,actual)=>num(v.core?.[key])?Math.max(0,v.core[key]-actual):null;
  v.normGaps={parking:metricGap('total',v.parking.length),green:metricGap('green40',v.allocated.green),vegetation:metricGap('vegetation',v.allocated.green),kids:metricGap('kids',v.allocated.kids),sport:metricGap('sport',v.allocated.sport)};
- v.priority=screenPlacement(v,o,c);
+ v.priority=geometryPriority?copy(geometryPriority):screenPlacement(v,o,c);
  return v;
 }
 function build(project,input={},opts={}){
@@ -95,18 +150,22 @@ function build(project,input={},opts={}){
  const base=E().build(project,{...a,count,floors:high,template:'section'},{demo,conditional});
  const c=base.context,o=L().parse({...base.input,count,floors:high,template:'section'},c),g=c.geometry,free=base.free;
  const floors=Array.from({length:count},(_,i)=>i%2===0?low:high),limits=limitsFor(c,base.input,floors),{kz,kpd}=limits;
+ const optimize=a.searchModes==='compare'&&low!==high&&!conditional;
+ const patterns=optimize?floorPatterns(count,low,high,c,base.input):[{floors,limits}];
+ const kindsToTry=optimize?[kind,...Object.keys(types).filter(t=>t!==kind&&(t!=='perimeter'||count>=3&&count<=4))]:[kind];
  const footprint=o.width*o.depth*count,gross=o.width*o.depth*sum(floors);
  const params={...o,kz,kpd,floorsLow:low,floorsHigh:high,quarterType:kind};
  const result={variants:[],reason:'',o:params,lock:c.lock,search:{patterns:0,oversizePatterns:0,anchors:0,yardOutside:0,roadOutside:0,buildingConflict:0,accepted:0,step:o.step}};
- const finish=()=>{const p=freeze({kind:'ng-tep-quarter800',basePlan:base,context:c,free,result,input:{...base.input,count,floorsLow:low,floorsHigh:high,quarterType:kind},demo,conditional,stamp:base.stamp,createdAt:new Date().toISOString(),manualEdits:[],searchNote:'Ограниченный поиск; приоритет полноценным схемам, большему числу геометрических подходов, меньшим пересечениям со слоями «Проверить» и доле выполненных заданных целей. Не глобальная оптимизация и не нормативное соответствие.'+(result.search.stopped?' Достигнут предел поиска; сохранены только проверенные найденные варианты.':'')});created.add(p);return p};
- if(footprint>g.land*kz/100+eps||gross>g.land*kpd+eps||footprint>g.free+eps||!free.length){result.reason='Группа не помещается по принятому консервативному ограничению Кз/КПЗ или доступному контуру; измените число, размеры или этажность.';return finish()}
+ if(optimize)Object.assign(result.search,{optimization:true,heightPatterns:patterns.length,typologies:kindsToTry.slice(),tested:0,heightRejected:0,heightEnvelopes:patterns.map(spec=>({floors:spec.floors.slice(),kz:spec.limits.kz,kpd:spec.limits.kpd,gross:o.width*o.depth*sum(spec.floors)}))});
+ const finish=()=>{const p=freeze({kind:'ng-tep-quarter800',basePlan:base,context:c,free,result,input:{...base.input,count,floorsLow:low,floorsHigh:high,quarterType:kind,...(optimize?{searchModes:'compare'}:{})},demo,conditional,stamp:base.stamp,createdAt:new Date().toISOString(),manualEdits:[],searchNote:'Ограниченный поиск; приоритет полноценным схемам, большему числу геометрических подходов, меньшим пересечениям со слоями «Проверить» и доле выполненных заданных целей. Не глобальная оптимизация и не нормативное соответствие.'+(optimize?' Сравнение этажности и типологии: проверены '+result.search.tested+' сочетаний; исходный проект не изменён.':'')+(result.search.stopped?' Достигнут предел поиска; сохранены только проверенные найденные варианты.':'')});created.add(p);return p};
+ if((!optimize&&(footprint>g.land*kz/100+eps||gross>g.land*kpd+eps))||footprint>g.free+eps||!free.length){result.reason='Группа не помещается по принятому консервативному ограничению Кз/КПЗ или доступному контуру; измените число, размеры или этажность.';return finish()}
  const b=bound(free),scanBox={x:b.minX,y:b.minY,r:b.maxX,t:b.maxY},legal=new Map();let operations=0,probes=0;
  const fits=(p,used)=>{need(++probes<=600000,'Слишком сложная квартальная компоновка. Увеличьте шаг поиска.');if(p.w<=eps||p.h<=eps||used.some(x=>L().overlap(p,x)>eps))return false;
   const key=[p.x,p.y,p.w,p.h].join('|');if(legal.has(key))return legal.get(key);need(++operations<=120000,'Слишком сложная квартальная компоновка. Увеличьте шаг поиска.');const ok=B().area(C().difference(poly(p),free))<=Math.max(eps,area(p)*1e-10);legal.set(key,ok);return ok;};
  const candidates=[],seen=new Set;
- try{for(const [rotation,opp,mode,mirrorLane] of [[0,false,'center'],[1,false,'center'],[0,true,'forward'],[1,true,'reverse'],[0,false,'center',true],[1,false,'center',true],[0,true,'reverse',true],[1,true,'forward',true]]){
-  if(mirrorLane&&candidates.length>=3)break;
-  const pattern=shape(o,kind,rotation,opp);let tries=0;
+ try{for(const layoutKind of kindsToTry)for(const [rotation,opp,mode,mirrorLane] of [[0,false,'center'],[1,false,'center'],[0,true,'forward'],[1,true,'reverse'],[0,false,'center',true],[1,false,'center',true],[0,true,'reverse',true],[1,true,'forward',true]]){
+  if(mirrorLane&&(optimize?candidates.filter(v=>v.quarterType===layoutKind).length>=3:candidates.length>=3))break;
+  const pattern=shape(o,layoutKind,rotation,opp);let tries=0;
   // Also try the access lane on the opposite edge. Reflect everything
   // together before checking the free polygon and rebuilding approaches.
   if(mirrorLane){
@@ -144,8 +203,18 @@ function build(project,input={},opts={}){
     const q=place(value,yardBox,[])||place(value,scanBox,[yard]);
     if(q){used.push(q);amenities[key].push(q)}
    }
-   const v=measure({buildings,road,yard,paths,parking,amenities,approachCount,vertical:pattern.vertical,limits,editRevision:0},params,c);
-   const signature=JSON.stringify([boxes,road,yard]);if(!seen.has(signature)){seen.add(signature);candidates.push(v)}
+   const geom={buildings,road,yard,paths,parking,amenities,approachCount,vertical:pattern.vertical,limits,editRevision:0};
+   const signature=JSON.stringify([boxes,road,yard]);if(!seen.has(signature)||optimize){
+    if(!optimize){seen.add(signature);candidates.push(measure(geom,params,c));}
+    else {let geometryPriority=null;for(const spec of patterns){
+     const k=JSON.stringify([layoutKind,signature,spec.floors]);if(seen.has(k))continue;seen.add(k);
+     result.search.tested++;
+     const total=o.width*o.depth*sum(spec.floors);
+     if(footprint>g.land*spec.limits.kz/100+eps||total>g.land*spec.limits.kpd+eps){result.search.heightRejected++;continue;}
+     const v=copy(geom);v.buildings.forEach((b,i)=>b.floors=spec.floors[i]);v.limits=spec.limits;v.quarterType=layoutKind;
+     candidates.push(measure(v,params,c,geometryPriority));geometryPriority=v.priority;
+    }}
+   }
   }
  }
  }catch(e){
@@ -153,7 +222,7 @@ function build(project,input={},opts={}){
   result.search.stopped=true;
  }
  candidates.sort(comparePlacement);
- result.variants=candidates.slice(0,3);result.reason=result.variants.length?'':'Ограниченный поиск не нашёл целостную группу с двором и проездом. Это не доказательство невозможности; измените размеры/число/шаг.';
+ result.variants=optimize?chooseOptimized(candidates):candidates.slice(0,3);result.reason=result.variants.length?'':'Ограниченный поиск не нашёл целостную группу с двором и проездом. Это не доказательство невозможности; измените размеры/число/шаг.';
  return finish();
 }
 const assert=p=>need(p&&created.has(p),'Квартальный эскиз не сформирован в текущей сессии.');
@@ -219,6 +288,7 @@ function edit(p,index,buildingIndex,patch,project){
  v.buildings[buildingIndex]={...b,box:r,parts:[r],floors,flipped:rotation?!b.flipped:b.flipped};
  v.limits=limitsFor(p.context,p.input,v.buildings.map(q=>q.floors));
  v.editRevision=(old.editRevision||0)+1;
+ if(v.variantFocus)v.variantFocus='Ручное уточнение';
  recheckAndRepath(v,p);
  const h0=stateFor(p,index),op=freeze({buildingIndex,dx,dy,rotate:rotation,floors,at:new Date().toISOString()});
  return derive(p,index,v,{past:[...h0.past,{variant:old,op}].slice(-historyLimit),future:[]});
@@ -258,9 +328,9 @@ function scene(p,index=0){
  f('actual:doo','Размещено мест ДОО',null,'мест');f('actual:school','Размещено мест школы',null,'мест');
  const warnings=[p.demo?'Учебная синтетическая схема, не проект.':p.conditional?'Исторический ГПЗУ: условная компоновка, не подтверждение актуального регламента.':'Проверенная исходная геометрия; эскиз не означает нормативное соответствие.',limits.floorsLow!==limits.floorsHigh?'Разная этажность. Применён минимум ограничений по фактическим этажам (точные строки при наличии таблицы) как консервативный фильтр; юридическая методика смешанной этажности не подтверждена.':'Единая этажность. Пределы не подтверждают нормативное соответствие.', 'Внутренний проезд не проверен как пожарный или внешний въезд. Прямые геометрические подходы: '+v.approachCount+' из '+v.count+' корпусов, доступность всех входов не подтверждена. Инсоляция, разрывы, МГН, рельеф, ЗОУИТ площадок и инженерные сети не рассчитаны.', 'Двор — контур, не дополнительная площадь. Неизвестные нормы/потребности не заменяются нулём.',...(v.editRevision?['Ручной черновик. Проверены пересечения, известный контур, заданный интервал и Кз/КПЗ; прямые подходы пересчитаны, остальные размещённые объекты не передвигались. Изменения не перенесены в проект.']:[]),...(v.lockParkingDeficit?['Фиксированная наземная вместимость не достигнута.']:[]),...(q.sourceError?[q.sourceError]:[])];
  const zones=c.map.zones.map((z,i)=>({id:'zone-'+i,label:z.name,kind:z.kind,mode:z.mode,polys:copy(z.polys),modeLabel:G().modes[z.mode]}));
- return {quarter:true,quarterType:o.quarterType,bounds:bound(c.map.polys),boundary:copy(c.map.polys),free:copy(p.free),zones,objects,metrics,warnings,source:c.map.source,normativeEvidence:copy(c.normativeEvidence||[]),tableSource:c.tableSource||null,limits:copy(limits),editRevision:v.editRevision||0,demo:p.demo,conditional:p.conditional,normativeStatus:'preliminary',targets:Object.fromEntries(['parking','mgn','green','kids','sport','other'].map(k=>[k,o[k]])),placed:{parking:v.parking.length,mgn:v.mgnPlaced,...copy(v.allocated)},deficits:copy(v.deficits),normGaps:copy(v.normGaps),complete:v.complete,core:copy(v.core),floors:limits.floorsHigh,height:p.input.floorHeight==null?null:limits.floorsHigh*p.input.floorHeight,floorRange:[limits.floorsLow,limits.floorsHigh],index,variantCount:p.result.variants.length};
+ return {quarter:true,quarterType:v.quarterType||o.quarterType,...(v.variantFocus?{variantFocus:v.variantFocus}:{}),bounds:bound(c.map.polys),boundary:copy(c.map.polys),free:copy(p.free),zones,objects,metrics,warnings,source:c.map.source,normativeEvidence:copy(c.normativeEvidence||[]),tableSource:c.tableSource||null,limits:copy(limits),editRevision:v.editRevision||0,demo:p.demo,conditional:p.conditional,normativeStatus:'preliminary',targets:Object.fromEntries(['parking','mgn','green','kids','sport','other'].map(k=>[k,o[k]])),placed:{parking:v.parking.length,mgn:v.mgnPlaced,...copy(v.allocated)},deficits:copy(v.deficits),normGaps:copy(v.normGaps),complete:v.complete,core:copy(v.core),floors:limits.floorsHigh,height:p.input.floorHeight==null?null:limits.floorsHigh*p.input.floorHeight,floorRange:[limits.floorsLow,limits.floorsHigh],index,variantCount:p.result.variants.length};
 }
-function shareScene(s){const out=E().shareScene(s);out.quarter=true;out.quarterType=s.quarterType;out.floorRange=copy(s.floorRange);out.normGaps=copy(s.normGaps);const safeIds=new Set(['kzLimit','kpdLimit','normGap:parking','normGap:green','normGap:vegetation','normGap:kids','normGap:sport']);out.metrics.push(...s.metrics.filter(x=>safeIds.has(x.id)).map(({id,label,value,unit,status})=>({id,label,value,unit,status})));out.objects.forEach((o,i)=>{if(o.kind==='yard'){o.label='Внутренний двор';o.outlineOnly=true}if(o.kind==='building')o.index=s.objects[i].index});out.warnings=['Предварительная схема, не нормативное соответствие.'];return out}
+function shareScene(s){const out=E().shareScene(s);out.quarter=true;out.quarterType=s.quarterType;if(s.variantFocus)out.variantFocus=s.variantFocus;out.floorRange=copy(s.floorRange);out.normGaps=copy(s.normGaps);const safeIds=new Set(['kzLimit','kpdLimit','normGap:parking','normGap:green','normGap:vegetation','normGap:kids','normGap:sport']);out.metrics.push(...s.metrics.filter(x=>safeIds.has(x.id)).map(({id,label,value,unit,status})=>({id,label,value,unit,status})));out.objects.forEach((o,i)=>{if(o.kind==='yard'){o.label='Внутренний двор';o.outlineOnly=true}if(o.kind==='building')o.index=s.objects[i].index});out.warnings=['Предварительная схема, не нормативное соответствие.'];return out}
 function exportShare(p){assert(p);return {kind:'ng-tep-quarter-discussion',status:'Предварительный эскиз квартала, не утверждённые ТЭП. Относительные координаты.',demo:p.demo,conditional:p.conditional,scenes:p.result.variants.map((_,i)=>shareScene(scene(p,i)))}}
 function exportDraft(p){assert(p);return {kind:'ng-tep-quarter-draft',status:'Предварительный квартальный эскиз; не утверждённые ТЭП.',demo:p.demo,conditional:p.conditional,edits:copy(p.manualEdits),history:p.result.variants.map((_,i)=>history(p,i)),scenes:p.result.variants.map((_,i)=>scene(p,i))}}
 function takeGoals(project,input){const z=E().takeGoals(project,input);if(z.available){z.input.floorsLow=z.input.floors;z.input.floorsHigh=z.input.floors}return z}

@@ -62,8 +62,18 @@ function placementDiagnosis(plan){
  try{const c=plan.context,g=c.geometry,q=plan.kind==='ng-tep-quarter800',o=plan.result.o||(typeof module==='object'?require('./layout77'):root.Layout77).parse(plan.input,c);
   const fp=(q?o.width*o.depth:o.fp)*o.count, floors=q?Array.from({length:o.count},(_,i)=>i%2===0?o.floorsLow:o.floorsHigh):Array(o.count).fill(o.floors),gross=fp/o.count*floors.reduce((a,b)=>a+b,0),rows=[];
   const row=(id,label,needed,available,detail)=>{if(num(needed)&&num(available))rows.push({id,label,needed,available,unit:'м²',shortfall:Math.max(0,needed-available),detail});};
-  row('kz','Пятно / применимый Кз',fp,g.land*o.kz/100,'Уменьшите число или габариты, если запрошенное пятно выше предела. Не меняйте норму.');
-  row('kpd','Надземная площадь / применимый КПЗ',gross,g.land*o.kpd,'Проверьте этажность по применимой строке и целевое число корпусов.');
+  if(plan.result.search?.optimization){
+   const env=plan.result.search.heightEnvelopes||[];
+   // Diagnose each considered distribution independently; do not compare a
+   // chosen mixed-height scheme to the baseline alternating envelope.
+   for(const e of env){let label=e.floors.join('/');
+    row('kz:'+label,'Пятно / Кз ('+label+' эт.)',fp,g.land*e.kz/100,'Эта комбинация проверена отдельно, не ослабляйте ограничение.');
+    row('kpd:'+label,'Надземная площадь / КПЗ ('+label+' эт.)',e.gross,g.land*e.kpd,'Только консервативный предел для данной комбинации.');
+   }
+  }else{
+   row('kz','Пятно / применимый Кз',fp,g.land*o.kz/100,'Уменьшите число или габариты, если запрошенное пятно выше предела. Не меняйте норму.');
+   row('kpd','Надземная площадь / применимый КПЗ',gross,g.land*o.kpd,'Проверьте этажность по применимой строке и целевое число корпусов.');
+  }
   row('free','Пятно и известный доступный контур',fp,g.free,'Площадь — необходимое, но не достаточное условие. Отступы и исключения остаются в расчёте.');
   const road=o.roadWidth*o.roadLength,parking=o.parking==null||o.mgn==null?null:(o.parking-o.mgn)*o.bayWidth*o.bayDepth+o.mgn*o.mgnWidth*o.mgnDepth,targets=['green','kids','sport','other'].filter(k=>num(o[k])),knownGoalArea=fp+road+(parking??0)+targets.reduce((a,k)=>a+o[k],0);
   row('program','Минимальная известная площадь запрошенной программы',knownGoalArea,g.free,'Пятно, проезд и заданные площади; стоянка только при известных числе и МГН. Без подходов, двора и геометрических зазоров. Не условие нормативной достаточности.');

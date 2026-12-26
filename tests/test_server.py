@@ -125,8 +125,15 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(code, 502)
         self.assertNotIn(KEY.encode(), raw)
         self.assertEqual(len(self.calls), 1)
+        # The response body may reach the test client just before the handler's
+        # finally block releases the provider lock. These are sequential failure
+        # cases (not a concurrency test); synchronize before the next request.
+        self.assertTrue(self.s.busy.acquire(timeout=2))
+        self.s.busy.release()
         self.failure = {"area_number": CAD, "data": {"area_data": {"cad_num": CAD+"2"}}}
         self.assertEqual(self.req("POST", "/api/parcel", q, csrf=True)[0], 502)
+        self.assertTrue(self.s.busy.acquire(timeout=2))
+        self.s.busy.release()
         self.failure = {"area_number": CAD, "data": {"area_data": {"cad_num": CAD, "readable_address": KEY}}}
         code, raw, _ = self.req("POST", "/api/parcel", q, csrf=True)
         self.assertEqual(code, 502)

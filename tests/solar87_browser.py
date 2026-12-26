@@ -39,7 +39,7 @@ try:
             if w in [390,1366]:r.screenshot(path=str(OUT/f'solar87-shadow-{w}.png'),animations='disabled')
         d.locator('[data-solar-date]').fill('2026-06-21');assert output.locator('.solar87-snapshot').count()==0
         assert p.evaluate('JSON.stringify(state)')==before
-        d.locator('[data-solar-close]').click();assert d.count()==0
+        d.locator('[data-solar-close]').click();d.wait_for(state='detached',timeout=5000);assert d.count()==0
         assert not errs,errs
         b.close();print('PASS solar87 browser: actual concept entry, noon/night/morning-afternoon, responsive, source unchanged and stale clear')
 finally:

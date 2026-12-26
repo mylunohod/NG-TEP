@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SHARDS = 3
 PATTERNS = (
     '*76_browser.py', '*761_browser.py', '*77_browser.py', '*771_browser.py',
-    '*78*_browser.py', '*79*_browser.py', '*83*_browser.py',
+    '*78*_browser.py', '*79*_browser.py', '*83*_browser.py', '*84*_browser.py',
 )
 # Relative/rounded durations from the 0.81.1 CI run. A new matching test gets
 # the default weight and is automatically included. Retune when runtime changes.

@@ -56,6 +56,11 @@ function surfaceMarks(o){
  const loop=(x,y,X,Y)=>[line(x,y,X,y),line(X,y,X,Y),line(X,Y,x,Y),line(x,Y,x,y)];
  const ellipse=(cx,cy,rx,ry)=>Array.from({length:24},(_,j)=>[at(cx+rx*Math.cos(j*Math.PI/12),cy+ry*Math.sin(j*Math.PI/12)),at(cx+rx*Math.cos((j+1)*Math.PI/12),cy+ry*Math.sin((j+1)*Math.PI/12))]);
  if(o.kind==='parking'||o.kind==='mgn')return [...loop(.06,.08,.94,.92),...(o.kind==='mgn'?[line(.15,.16,.85,.84),line(.15,.84,.85,.16)]:[])];
+ // Light pedestrian axis, purely graphical, clipped to current rectangle.
+ if(o.kind==='path'&&Math.max(w,h)>=3){
+  const n=Math.min(32,Math.max(1,Math.floor(Math.max(w,h)/2)));
+  return Array.from({length:n},(_,i)=>w>=h?line((i+.25)/n,.5,(i+.75)/n,.5):line(.5,(i+.25)/n,.5,(i+.75)/n));
+ }
  if(o.kind==='sport'&&w>=5&&h>=5){const radial=Math.min(w,h)*.13;return [...loop(.08,.10,.92,.90),line(.5,.10,.5,.90),...ellipse(.5,.5,radial/w,radial/h)];}
  if(o.kind==='kids'&&w>=3&&h>=3){const radial=Math.min(w,h)*.16;return [...ellipse(.30,.39,radial/w,radial/h),...ellipse(.7,.64,radial*.8/w,radial*.8/h)];}
  return [];
@@ -188,7 +193,7 @@ function create(T,canvas){
   const paint=(o,z,col)=>{const marks=surfaceMarks(o);const m=lines(marks.flatMap(segment=>segment.map(p=>[p[0],p[1],z])),col);if(m)m.userData.layer=o.kind;};
   const tag=(mesh,o,layer,pick=true)=>{if(mesh&&o?.id){mesh.userData.id=String(o.id);mesh.userData.layer=layer;if(pick)analyticMeshes.push(mesh);}return mesh;};
   for(const [i,g] of w.green.entries())tag(surface(g.ring,.025,['#a0b38b','#a5b88f','#a8be95'][i%3]),g,'green');
-  for(const o of w.road){if(o.ring){tag(surface(o.ring,.045,o.kind==='mgn'?'#698a9b':o.kind==='parking'?'#8c9495':o.kind==='path'?'#d9d2c2':'#929a99'),o,o.kind);if(o.kind==='parking'||o.kind==='mgn'||o.kind==='path')tag(border(o.ring,.065,o.kind==='path'?'#bdb4a1':'#ece9e1'),o,o.kind,false);paint(o,.071,'#e7e9e4');}else if(o.line?.length>1){for(let i=1;i<o.line.length;i++){const a=o.line[i-1],z=o.line[i],len=Math.hypot(z[0]-a[0],z[1]-a[1]);if(!len)continue;const dx=-(z[1]-a[1])*2/len,dy=(z[0]-a[0])*2/len;surface([[a[0]+dx,a[1]+dy],[z[0]+dx,z[1]+dy],[z[0]-dx,z[1]-dy],[a[0]-dx,a[1]-dy]],.04,'#a8aeaa');}}}
+  for(const o of w.road){if(o.ring){tag(surface(o.ring,.045,o.kind==='mgn'?'#698a9b':o.kind==='parking'?'#8c9495':o.kind==='path'?'#d9d2c2':'#929a99'),o,o.kind);if(o.kind==='parking'||o.kind==='mgn'||o.kind==='path')tag(border(o.ring,.065,o.kind==='path'?'#bdb4a1':'#ece9e1'),o,o.kind,false);paint(o,.071,o.kind==='path'?'#fffcf0':'#e7e9e4');}else if(o.line?.length>1){for(let i=1;i<o.line.length;i++){const a=o.line[i-1],z=o.line[i],len=Math.hypot(z[0]-a[0],z[1]-a[1]);if(!len)continue;const dx=-(z[1]-a[1])*2/len,dy=(z[0]-a[0])*2/len;surface([[a[0]+dx,a[1]+dy],[z[0]+dx,z[1]+dy],[z[0]-dx,z[1]-dy],[a[0]-dx,a[1]-dy]],.04,'#a8aeaa');}}}
   for(const o of w.other){if(o.kind==='yard')tag(border(o.ring,.06,'#78946f'),o,'yard',false);else {tag(surface(o.ring,.07,o.kind==='sport'?'#79a4a2':o.kind==='kids'?'#caad82':'#cec4ad'),o,o.kind);tag(border(o.ring,.09,'#e3dfd3'),o,o.kind,false);paint(o,.096,o.kind==='sport'?'#e7e9e4':'#e5dfd3');}}
   for(const z of w.zones||[]){for(const poly of z.polys||[]){if(!validRing(poly[0]))continue;const sh=shape(poly[0]);for(const r of poly.slice(1)){if(!validRing(r))continue;const h=new T.Path();r.forEach((p,i)=>i?h.lineTo(p[0],p[1]):h.moveTo(p[0],p[1]));h.closePath();sh.holes.push(h);}const mesh=new T.Mesh(new T.ShapeGeometry(sh),mat(z.color||'#c68b38','zone',{transparent:true,opacity:.38,depthWrite:false}));mesh.position.z=.19;mesh.userData.id='zone:'+z.id;group.add(mesh);zoneMeshes.push({mesh,proposed:!!z.proposed,pick:true});for(const r of poly){const line=border(r,.21,z.color||'#c68b38');if(line)zoneMeshes.push({mesh:line,proposed:!!z.proposed,pick:false});}}}
   for(const c of w.connections||[]){const mesh=new T.Mesh(new T.CircleGeometry(.65,20),mat('#277787','connection'));mesh.position.set(c.point[0],c.point[1],.25);group.add(mesh);tag(mesh,c,'connections');}

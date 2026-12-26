@@ -76,26 +76,93 @@ function connectedPath(part,road,vertical,width){
  if(hi<lo-eps)return null;
  return choices.map(x=>{const t=R(x,lo,width,Math.max(0,hi-lo));return vertical?R(t.y,t.x,t.h,t.w):t});
 }
+// A bounded, deterministic search. These are geometry scores, not norms.
+const fractions=(v,o,keys)=>keys.filter(k=>finite(o[k])&&o[k]>0&&finite(v.deficits?.[k])).map(k=>Math.max(0,Math.min(1,1-v.deficits[k]/o[k])));
+const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+function goalCoverage(v,o){const f=fractions(v,o,['parking','mgn','green','kids','sport','other']);return {coverage:mean(f),knownGoals:f.length,minimum:f.length?Math.min(...f):null};}
+function reserveGreen(target,used,place,maxPatches=8){
+ if(!finite(target)||target<=eps)return [];
+ const before=used.length;let best=[],bestArea=0;
+ // Retain every best partial attempt even if finer subdivision fragments badly.
+ // All patches come from the caller's checked geometry, remain inside the
+ // same mask, and together never exceed the single requested green target.
+ for(const n of [1,2,4,8].filter(n=>n<=maxPatches)){
+  used.length=before;const patches=[];
+  for(let j=0;j<n;j++){const q=place(target/n,used);if(!q)break;patches.push(q);used.push(q);}
+  const a=partsArea(patches);if(a>bestArea+eps){best=patches.slice();bestArea=a;}
+  if(bestArea>=target-eps)break;
+ }
+ // Fill only the remaining area from the best retained arrangement.
+ used.length=before;used.push(...best);
+ for(let i=best.length;i<maxPatches&&target-bestArea>eps;i++){
+  const remaining=target-bestArea;
+  let q=null;for(const value of [Math.min(remaining,target/4),Math.min(remaining,target/8)]){if(value<=eps)continue;q=place(value,used);if(q)break;}
+  if(!q)break;used.push(q);best.push(q);bestArea+=size(q);
+ }
+ return best;
+}
+function bayStarts(road,vertical,width,endClear,used){
+ const lo=endClear,hi=(vertical?road.h:road.w)-endClear-width,origin=vertical?road.y:road.x;
+ const points=[];if(hi<lo-eps)return points;
+ for(let pos=lo;pos<=hi+eps;pos+=.5)points.push(pos);
+ // Include exact edges of previously placed bays or obstacles. Avoid wasting
+ // sub-grid space after wide MGN bays without changing the assumed dimensions.
+ points.push(hi);
+ for(const q of used){const pos=(vertical?q.y+q.h:q.x+q.w)-origin;if(pos>=lo-eps&&pos<=hi+eps)points.push(Math.max(lo,Math.min(hi,pos)));}
+ return Array.from(new Set(points)).sort((a,b)=>a-b);
+}
+function selectVariants(results,o){
+ const balanced=v=>goalCoverage(v,o).coverage??0;
+ const greenery=v=>mean(fractions(v,o,['green','kids','sport','other']))??0;
+ const parking=v=>mean(fractions(v,o,['parking','mgn']))??0;
+ const common=(a,b)=>Number(b.complete)-Number(a.complete)||b.count-a.count;
+ const score=(a,b)=>common(a,b)||balanced(b)-balanced(a)||parking(b)-parking(a)||greenery(b)-greenery(a)||b.allocated.green-a.allocated.green;
+ const sorted=results.slice().sort(score),best=sorted[0];if(!best)return [];
+ // Protect the user's requested building count and a fully achieved result.
+ // Other displayed alternatives use different objectives amongst equally
+ // sized candidates, not fake "improvement" caused by fewer buildings.
+ const eligible=sorted.filter(v=>v.count===best.count&&v.complete===best.complete),chosen=[best],focus=['Баланс целей'];
+ for(const [label,rank] of [['Парковки и МГН',parking],['Благоустройство',greenery]]){
+  const pool=eligible.filter(v=>!chosen.includes(v)).sort((a,b)=>rank(b)-rank(a)||score(a,b));
+  // Do not suggest a special trade-off when metrics are exactly identical.
+  const signature=v=>JSON.stringify([v.count,v.deficits]);
+  const next=pool.find(v=>rank(v)>rank(best)+eps&&!chosen.some(q=>signature(q)===signature(v)));
+  if(next){chosen.push(next);focus.push(label);}
+ }
+ for(const v of sorted){if(chosen.length>=3)break;if(!chosen.includes(v)){chosen.push(v);focus.push(v.count<best.count?'Меньше корпусов':'Другая компоновка')}}
+ return chosen.map((v,i)=>({...v,variantFocus:focus[i],priority:goalCoverage(v,o)}));
+}
 function proposal(c,input){
  need(c?.map&&c?.geometry&&c?.limits,'Нужна проверенная карта и предельные параметры');
  const o=parse(input,c),g=c.geometry;
  const capacity=Math.max(0,Math.min(o.count,Math.floor((Math.min(g.free,g.land*o.kz/100,g.land*o.kpd/o.floors)+eps)/o.fp)));
  if(!capacity||!g.cells?.length||c.lock?.footprint!=null&&capacity<o.count)return {variants:[],reason:'По пятну, Кз/КПЗ или доступной геометрии заданные корпуса не размещаются.'};
  need(g.cells.length<=1800,'Слишком сложная геометрия для автоматического поиска.');
- const free=clip.union(...g.cells.map(r=>[r])),b=bbox(free);let operations=0;
- const fits=(p,used)=>{need(++operations<=180000,'Слишком сложная компоновка, увеличьте шаг или сократите число объектов.');if(p.w<=eps||p.h<=eps)return true;
+ const free=clip.union(...g.cells.map(r=>[r])),b=bbox(free),legal=new Map();let operations=0,probes=0;
+ const fits=(p,used)=>{need(++probes<=800000,'Слишком сложная компоновка, увеличьте шаг или сократите число объектов.');if(p.w<=eps||p.h<=eps)return true;
   if(used.some(x=>overlap(p,x)>eps))return false;
-  return L.area(clip.difference(poly(p),free))<=Math.max(eps,size(p)*1e-10);
+  const key=[p.x,p.y,p.w,p.h].join('|');if(legal.has(key))return legal.get(key);need(++operations<=180000,'Слишком сложная геометрия, увеличьте шаг или сократите число объектов.');const ok=L.area(clip.difference(poly(p),free))<=Math.max(eps,size(p)*1e-10);legal.set(key,ok);return ok;
  };
- const results=[],seen=new Set;
+ const results=[],seen=new Set;let stopped=false;
  const plans=[['center',false,'building'],['reverse',true,'parking'],['forward',false,'amenities'],['center',true,'building'],['reverse',false,'parking'],['forward',true,'amenities']];
- for(const [mode,vertical,order] of plans){
-  const roads=scan(b,vertical?o.roadWidth:o.roadLength,vertical?o.roadLength:o.roadWidth,o.step,mode);
+ try{for(const [mode,vertical,order] of plans){
+  const scanned=scan(b,vertical?o.roadWidth:o.roadLength,vertical?o.roadLength:o.roadWidth,o.step,mode);
+  // Sample roads in spatially different parts of the search grid. The first
+  // four valid roads preserve the original ordering, then try spaced positions.
+  // Stop before exhausting the guarded operation budget on this extra work.
+  const roads=[],roadKey=q=>[q.x,q.y].join('|'),roadKeys=new Set();
+  const addRoad=(q)=>{const k=roadKey(q);if(!roadKeys.has(k)&&fits(q,[])){roads.push(q);roadKeys.add(k);return true}return false;};
+  for(const q of scanned){addRoad(q);if(roads.length===4)break;}
+  if(scanned.length>2){for(const start of [Math.floor(scanned.length/2),Math.floor(scanned.length*.8)]){
+    for(let offset=0;offset<Math.min(scanned.length,80);offset++){const q=scanned[(start+offset)%scanned.length];if(addRoad(q))break;}
+   }}
+
+
   // Try a few distinct confirmed positions rather than claiming global optimisation.
   let attempts=0;
   for(const road of roads){
    if(!fits(road,[]))continue;
-   if(attempts++>=4)break;
+   if(attempts++>=6)break;
    const used=[road],buildings=[],paths=[],parking=[],amenities={green:[],kids:[],sport:[],other:[]};
    const reserve=q=>{used.push(q);return q};
    function makeParking(){
@@ -104,7 +171,7 @@ function proposal(c,input){
      for(const side of [0,1]){
       const raw=vertical?R(0,0,d,w):R(0,0,w,d);
       // Search along row in half-metre increments, no space overlap.
-      for(let pos=o.endClear;pos+w<=o.roadLength-o.endClear+eps;pos+=.5){
+      for(const pos of bayStarts(road,vertical,w,o.endClear,used)){
        const q=vertical?R(side?road.x+road.w:road.x-d,road.y+pos,raw.w,raw.h):R(road.x+pos,side?road.y+road.h:road.y-d,raw.w,raw.h);
        if(fits(q,used)){parking.push({...reserve(q),kind});placed=true;break;}
       }
@@ -136,26 +203,17 @@ function proposal(c,input){
     }
    }
    function makeAmenities(){
-    // Kids/sport/other are indivisible. Green space can be distributed into up to four exact patches.
+    // Kids/sport/other remain indivisible. Green space can be distributed
+    // into up to eight actual, non-overlapping patches; reserve the best
+    // partial result instead of losing previously feasible green geometry.
+    const place=(value,occupied)=>{for(const ratio of [1,2,.5,3,1/3,4,.25]){
+      const w=Math.sqrt(value*ratio),h=value/w;
+      const found=scan(b,w,h,o.step,mode).find(q=>fits(q,occupied));if(found)return found;
+     }return null;};
     for(const key of ['kids','sport','green','other']){
-     const area=o[key];if(area==null||area===0)continue;
-     const divisions=key==='green'?[1,2,4]:[1];
-     const before=used.length;
-     for(const n of divisions){
-      const patches=[];used.length=before;
-      for(let j=0;j<n;j++){
-       let found=null;
-       for(const ratio of [1,2,.5,3,1/3]){
-        const w=Math.sqrt(area/n*ratio),h=area/n/w;
-        found=scan(b,w,h,o.step,mode).find(q=>fits(q,used))||null;
-        if(found)break;
-       }
-       if(!found)break;patches.push(reserve(found));
-      }
-      if(patches.length===n){amenities[key]=patches;break;}
-      // Partial green reserve is visible only if the final attempt was partial.
-      if(n===divisions.at(-1))amenities[key]=patches;else used.length=before;
-     }
+     const value=o[key];if(value==null||value===0)continue;
+     if(key==='green'){amenities.green=reserveGreen(value,used,place);continue;}
+     const q=place(value,used);if(q)amenities[key]=[reserve(q)];
     }
    }
    if(order==='parking'){makeParking();makeBuildings();makeAmenities();}
@@ -179,9 +237,13 @@ function proposal(c,input){
    results.push(v);
   }
  }
- const value=v=>[v.complete?1:0,v.count,-(v.deficits.parking??0),-(v.deficits.mgn??0),-['green','kids','sport','other'].reduce((s,k)=>s+(v.deficits[k]??0),0),v.allocated.green];
- results.sort((a,b)=>{const aa=value(a),bb=value(b);for(let i=0;i<aa.length;i++)if(aa[i]!==bb[i])return bb[i]-aa[i];return 0});
- return {variants:results.slice(0,3),reason:results.length?'':'Сетка не нашла корпус с непересекающимся внутренним подходом. Это не доказательство невозможности.',o,stamp:c.stamp,lock:c.lock};
+ }catch(e){
+  // A candidate under construction is never returned. Retain only fully
+  // checked candidates if the optional bounded search reaches its guard.
+  if(!results.length||!/слишком сложная компоновка|слишком много позиций|слишком сложная геометрия/i.test(e.message))throw e;
+  stopped=true;
+ }
+ return {variants:selectVariants(results,o),candidateCount:results.length,searchStopped:stopped,reason:results.length?'':'Сетка не нашла корпус с непересекающимся внутренним подходом. Это не доказательство невозможности.',o,stamp:c.stamp,lock:c.lock};
 }
 const defaultInput={template:'section',width:15,depth:27,wing:14,count:4,floors:6,gap:12,step:5,roadWidth:6,roadLength:55,pathWidth:1.8,bayWidth:2.5,bayDepth:5,aisle:6,endClear:4,mgnWidth:3.6,mgnDepth:6,parking:'',mgn:'',green:'',kids:'',sport:'',other:'',eff:'',avg:'',people:'',commercial:'',proof:'',confirmed:false};
 const demoInput={...defaultInput,width:12,depth:20,count:3,floors:4,gap:5,roadLength:55,parking:12,mgn:1,green:450,kids:120,sport:100,other:0,eff:70,avg:48,people:2,commercial:5,proof:'Учебный пример. Размеры условные, не нормативные.',confirmed:true};
@@ -232,7 +294,7 @@ function display(res,c,educational=false){
    (!educational?'<div class="layout77-actions"><button type="button" data-l77svg="'+i+'">Скачать SVG эскиза</button><button type="button" data-l77pdf="'+i+'">Печать эскиза</button></div>':'')+(v.core?'<details><summary>Ориентировочная потребность по общему ядру ТЭП</summary><p>Жилая парковка'+(v.core.kind==='long'?' (только длительное хранение, гостевые не учтены)':'')+': '+fmt(v.core.total)+' м/м (длительные '+fmt(v.core.long)+', гостевые '+fmt(v.core.short)+'); площадки: детские '+fmt(v.core.kids)+' м², спорт '+fmt(v.core.sport)+' м²; зеленые площади из разных баз: '+fmt(v.core.green40)+' / '+fmt(v.core.vegetation)+' м² (не складываются). '+(v.core.conditional?'Применимость условна. ':'')+'ДОО: '+fmt(v.core.doo)+' мест; школа: '+fmt(v.core.school)+' мест. Коммерческие места и фактическая обеспеченность не проверены. '+(v.core.sourceError?esc(v.core.sourceError)+'. ':'')+'Геометрическая цель ввода не заменена этой оценкой.</p></details>':'')+'</article>';
  }).join('')+
  '<p class="layout77-note">Метод: дискретный поиск ограниченного числа положений; шаг влияет на результат. Все предложенные объекты — в консервативном контуре допустимого пятна без ЗОУИТ/отступов по сверенной карте, без взаимного наложения площадей. Пешеходная полоска связывает корпус только с внутренним проездом. Въезд с улицы, повороты и радиусы, пожарные пути, доступ МГН, разрывы, высота, инсоляция, рельеф, охранные режимы отдельных площадок и соответствие нормативам не подтверждены. Места 90° с общей полосой проезда — эскиз. Подземные/встроенные места не посчитаны геометрически. Результаты не применены к ТЭП, сетям, экономике или реестру.</p>'+
- (res.o?.proof?'<p>Источник размеров: '+esc(res.o.proof)+'</p>':'')+(res.lock?.parking!=null?'<p>Фиксация: всего на ЗУ '+fmt(res.lock.parking)+', наземные '+fmt(res.lock.surface)+'. Остальные места данным поиском не размещаются.</p>':'');
+ (res.searchStopped?'<p class="layout77-warn">Достигнут предел поиска; показаны только полностью проверенные найденные геометрии, результат не оптимален гарантированно.</p>':'')+(res.o?.proof?'<p>Источник размеров: '+esc(res.o.proof)+'</p>':'')+(res.lock?.parking!=null?'<p>Фиксация: всего на ЗУ '+fmt(res.lock.parking)+', наземные '+fmt(res.lock.surface)+'. Остальные места данным поиском не размещаются.</p>':'');
 }
 function csv(c,res){
  const a=[['Предварительный Test-fit; схема НЕ нормативная, НЕ ПД/РД'],['КН',c.map.cad],['Источник геометрии',c.map.source],['СК',c.map.origin?'Локальная проекция WGS84 (метры, независимая привязка требуется)':c.map.geo60?.targetCrs||c.map.egrnCrs66||c.map.cad48?.crs||'Сохранённая карта, метры'],['Основание',res.o.proof],['Вариант','Элемент','Номер','X','Y','Ширина, м','Длина, м','Площадь, м²']];
@@ -277,6 +339,6 @@ function attach(host,project,getLand){
   const url=URL.createObjectURL(new Blob([csv(latest.c,latest.r)],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='NG_test_fit_77_preview.csv';host.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)
  }catch(e){clear(e.message)}};
 }
-const api={templates,context,parse,templateParts,proposal,svg,svgExport,report,attach,csv,demo,demoInput,defaultInput,overlap,connectedPath,scan};
+const api={templates,context,parse,templateParts,proposal,svg,svgExport,report,attach,csv,demo,demoInput,defaultInput,overlap,connectedPath,scan,goalCoverage,reserveGreen,bayStarts,selectVariants};
 if(node)module.exports=api;else root.Layout77=api;
 })(globalThis);

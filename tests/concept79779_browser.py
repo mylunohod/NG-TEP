@@ -56,6 +56,19 @@ try:
         assert p.locator('[data-c796-conditional]').is_visible()
         assert 'актуальность и ограничения не сверены' in p.locator('[data-c796-conditional]').inner_text()
         assert p.locator('svg .c796buildingLabel').count()>0
+        # The actual buildGpzu route must expose geometric target deficits,
+        # percentage ranking and independent Model estimates, not merely an image.
+        compare=p.locator('[data-c796-compare]')
+        compare.evaluate('(e)=>e.parentElement.open=true')
+        content=compare.inner_text()
+        assert 'Баланс целей' in content and 'Средняя доля выполненных целей' in content
+        assert 'Дефицит · Машино-место' in content
+        assert 'Не покрыто наземной расстановкой' in content
+        if p.locator('[data-c796-variant]').count()>1:
+            p.locator('[data-c796-variant="1"]').click()
+            assert p.locator('[data-c796-variant="1"]').get_attribute('aria-pressed')=='true'
+            assert 'Вариант 2 (выбран)' in compare.inner_text()
+            p.locator('[data-c796-variant="0"]').click()
         btn('iso').click();assert p.locator('svg .c796buildingLabel').count()>0
         assert p.evaluate('JSON.stringify(state)')==original
         # Same imported parcel through the conditional scene and report sheets.

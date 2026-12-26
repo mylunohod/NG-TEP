@@ -98,12 +98,13 @@ function build(project,input={},opts={}){
  const footprint=o.width*o.depth*count,gross=o.width*o.depth*sum(floors);
  const params={...o,kz,kpd,floorsLow:low,floorsHigh:high,quarterType:kind};
  const result={variants:[],reason:'',o:params,lock:c.lock,search:{patterns:0,oversizePatterns:0,anchors:0,yardOutside:0,roadOutside:0,buildingConflict:0,accepted:0,step:o.step}};
- const finish=()=>{const p=freeze({kind:'ng-tep-quarter800',basePlan:base,context:c,free,result,input:{...base.input,count,floorsLow:low,floorsHigh:high,quarterType:kind},demo,conditional,stamp:base.stamp,createdAt:new Date().toISOString(),manualEdits:[],searchNote:'Ограниченный поиск; приоритет полноценным схемам, большему числу геометрических подходов, меньшим пересечениям со слоями «Проверить» и доле выполненных заданных целей. Не глобальная оптимизация и не нормативное соответствие.'});created.add(p);return p};
+ const finish=()=>{const p=freeze({kind:'ng-tep-quarter800',basePlan:base,context:c,free,result,input:{...base.input,count,floorsLow:low,floorsHigh:high,quarterType:kind},demo,conditional,stamp:base.stamp,createdAt:new Date().toISOString(),manualEdits:[],searchNote:'Ограниченный поиск; приоритет полноценным схемам, большему числу геометрических подходов, меньшим пересечениям со слоями «Проверить» и доле выполненных заданных целей. Не глобальная оптимизация и не нормативное соответствие.'+(result.search.stopped?' Достигнут предел поиска; сохранены только проверенные найденные варианты.':'')});created.add(p);return p};
  if(footprint>g.land*kz/100+eps||gross>g.land*kpd+eps||footprint>g.free+eps||!free.length){result.reason='Группа не помещается по принятому консервативному ограничению Кз/КПЗ или доступному контуру; измените число, размеры или этажность.';return finish()}
- const b=bound(free),scanBox={x:b.minX,y:b.minY,r:b.maxX,t:b.maxY};let operations=0;
- const fits=(p,used)=>{need(++operations<=120000,'Слишком сложная квартальная компоновка. Увеличьте шаг поиска.');return p.w>eps&&p.h>eps&&!used.some(x=>L().overlap(p,x)>eps)&&B().area(C().difference(poly(p),free))<=Math.max(eps,area(p)*1e-10)};
+ const b=bound(free),scanBox={x:b.minX,y:b.minY,r:b.maxX,t:b.maxY},legal=new Map();let operations=0,probes=0;
+ const fits=(p,used)=>{need(++probes<=600000,'Слишком сложная квартальная компоновка. Увеличьте шаг поиска.');if(p.w<=eps||p.h<=eps||used.some(x=>L().overlap(p,x)>eps))return false;
+  const key=[p.x,p.y,p.w,p.h].join('|');if(legal.has(key))return legal.get(key);need(++operations<=120000,'Слишком сложная квартальная компоновка. Увеличьте шаг поиска.');const ok=B().area(C().difference(poly(p),free))<=Math.max(eps,area(p)*1e-10);legal.set(key,ok);return ok;};
  const candidates=[],seen=new Set;
- for(const [rotation,opp,mode,mirrorLane] of [[0,false,'center'],[1,false,'center'],[0,true,'forward'],[1,true,'reverse'],[0,false,'center',true],[1,false,'center',true],[0,true,'reverse',true],[1,true,'forward',true]]){
+ try{for(const [rotation,opp,mode,mirrorLane] of [[0,false,'center'],[1,false,'center'],[0,true,'forward'],[1,true,'reverse'],[0,false,'center',true],[1,false,'center',true],[0,true,'reverse',true],[1,true,'forward',true]]){
   if(mirrorLane&&candidates.length>=3)break;
   const pattern=shape(o,kind,rotation,opp);let tries=0;
   // Also try the access lane on the opposite edge. Reflect everything
@@ -128,7 +129,7 @@ function build(project,input={},opts={}){
    for(const [i,r] of boxes.entries()){const paths0=L().connectedPath(r,road,pattern.vertical,o.pathWidth)||[];const p=paths0.find(q=>q.w<=eps||q.h<=eps||fits(q,[...used,yard]));if(p){approachCount++;if(area(p)>eps){used.push(p);paths.push({...p,id:i+1})}}}
    function reserveBay(kind,width,depth){
     if(o.roadWidth+eps<o.aisle||o.roadLength<=2*o.endClear)return false;
-    for(const side of [0,1])for(let pos=o.endClear;pos+width<=o.roadLength-o.endClear+eps;pos+=.5){
+    for(const side of [0,1])for(const pos of L().bayStarts(road,pattern.vertical,width,o.endClear,[...used,yard])){
      const q=pattern.vertical?rect(side?road.x+road.w:road.x-depth,road.y+pos,depth,width):rect(road.x+pos,side?road.y+road.h:road.y-depth,width,depth);
      if(fits(q,[...used,yard])){used.push(q);parking.push({...q,kind});return true}
     }return false;
@@ -139,13 +140,17 @@ function build(project,input={},opts={}){
    const place=(value,where,forbid)=>{for(const ratio of [1,2,.5,3,1/3]){const w=Math.sqrt(value*ratio),h=value/w;const q=L().scan(where,w,h,Math.max(o.step,2),'center').find(r=>fits(r,[...used,...forbid]));if(q)return q}return null};
    for(const key of ['kids','sport','green','other']){
     const value=o[key];if(value==null||value===0)continue;
-    let q=place(value,yardBox,[])||place(value,scanBox,[yard]);
+    if(key==='green'){amenities.green=L().reserveGreen(value,used,value=>place(value,yardBox,[])||place(value,scanBox,[yard]));continue;}
+    const q=place(value,yardBox,[])||place(value,scanBox,[yard]);
     if(q){used.push(q);amenities[key].push(q)}
-    else if(key==='green'){for(let i=0;i<4;i++){q=place(value/4,yardBox,[])||place(value/4,scanBox,[yard]);if(!q)break;used.push(q);amenities[key].push(q)}}
    }
    const v=measure({buildings,road,yard,paths,parking,amenities,approachCount,vertical:pattern.vertical,limits,editRevision:0},params,c);
    const signature=JSON.stringify([boxes,road,yard]);if(!seen.has(signature)){seen.add(signature);candidates.push(v)}
   }
+ }
+ }catch(e){
+  if(!candidates.length||!/слишком сложная квартальная компоновка|слишком много позиций/i.test(e.message))throw e;
+  result.search.stopped=true;
  }
  candidates.sort(comparePlacement);
  result.variants=candidates.slice(0,3);result.reason=result.variants.length?'':'Ограниченный поиск не нашёл целостную группу с двором и проездом. Это не доказательство невозможности; измените размеры/число/шаг.';

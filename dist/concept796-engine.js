@@ -172,6 +172,7 @@ function build(project,input={},options={}){
  const steps=conditional&&Number.isFinite(initialStep)&&initialStep>=1&&initialStep<=40?[initialStep,10,15,20,30,40].filter((v,i,a)=>v>=initialStep&&a.indexOf(v)===i):[requestedStep];
  for(const step of steps){try{normalized.step=step;result=L().proposal(context,normalized);if(step!==initialStep&&conditional)searchNote='Шаг поиска увеличен с '+requestedStep+' до '+step+' м из-за сложности компоновки. Это не нормативный допуск; более мелкая сетка может дать другие варианты.';break;}catch(e){if(!conditional||!/слишком сложная компоновка|слишком много позиций|слишком сложная геометрия/i.test(e.message)||step===steps.at(-1))throw e;}}
  need(Array.isArray(result?.variants),'Не получен расчёт компоновки.');
+ if(result.searchStopped)searchNote+=(searchNote?' ':'')+'Достигнут предел поиска: показаны только полностью проверенные найденные геометрии. Возможны другие решения.';
  // Geometry is immutable. Use the actual set of cells used by Layout77.
  const free=context.geometry.cells.length?C().union(...context.geometry.cells.map(r=>[r])):[],budget=budgetStatus(current,demo);
  return finalize({kind:planTag,target:scenarioTarget(d),context,result,input:normalized,demo,conditional,stamp:demo?'Учебная схема, вне проекта':realStamp(current),free,createdAt:new Date().toISOString(),manualEdits:[],searchNote,budgetBasis:budget.basis,budgetReason:budget.reason});
@@ -191,7 +192,7 @@ function scene(plan,index=0){
  v.parking.forEach((p,i)=>add(p.kind==='mgn'?'mgn':'parking','parking-'+i,[p]));
  for(const [k,a] of Object.entries(v.amenities))a.forEach((x,i)=>add(k,k+'-'+i,[x]));
  const zones=c.map.zones.map((z,i)=>({id:'zone-'+i,label:z.name,kind:z.kind,mode:z.mode,polys:copy(z.polys),modeLabel:G().modes[z.mode],placementRef:!!(plan.conditional&&z.kind==='pzz'&&z.mode==='check'&&R().stamp(z.polys)===R().stamp(c.map.gpzu797?.placementPolys))}));
- const metrics=[],metric=(id,label,value,unit,detail='',status)=>metrics.push({id,label,value:number(value)?value:null,unit,detail,status:status||(number(value)?'preliminary':'unknown')});
+ const priority=L().goalCoverage(v,o),metrics=[],metric=(id,label,value,unit,detail='',status)=>metrics.push({id,label,value:number(value)?value:null,unit,detail,status:status||(number(value)?'preliminary':'unknown')});
  metric('land','Площадь участка',c.geometry.land,'м²',plan.conditional?'Площадь из ГПЗУ, использована как знаменатель Кз / КПЗ. Координатная площадь может незначительно отличаться.':'По исходной карте; не подменяет сведения ЕГРН');
  metric('free',plan.conditional?'Известная условная область':'Доступный контур',v.freeArea,'м²',plan.conditional?'Пересечение известного исторического контура размещения с участком и известными исключениями. Полнота ограничений не подтверждена.':'Фактические допустимые клетки Layout77, после принятых ограничений');
  metric('buildings','Корпусов размещено',v.count,'шт.','Запрошено '+v.requested,v.count<v.requested?'deficit':'preliminary');
@@ -217,16 +218,19 @@ function scene(plan,index=0){
  for(const k of ['parking','mgn','green','kids','sport','other'])metric('deficit:'+k,'Дефицит · '+labelKinds[k],v.deficits[k],['parking','mgn'].includes(k)?'м/м':'м²','Сравнение с введённым заданием',v.deficits[k]===null?'unknown':v.deficits[k]>eps?'deficit':'preliminary');
  metric('used','Занятая свободная площадь',v.usedArea,'м²','Без взаимных пересечений');
  metric('unused','Остаток свободной площади',v.unused,'м²','Не означает возможность дополнительной застройки');
+ metric('priority:coverage','Средняя доля выполненных целей',priority.coverage==null?null:priority.coverage*100,'%','Среднее долей положительных заданных геометрических целей (включая МГН отдельно); ноль и незаданные цели исключены. Не нормативное соответствие.');
  const controls=v.core||{};metric('norm:parking','Расчётная потребность в парковках',controls.total,'м/м','Из общего расчётного Model; не только наземное размещение');metric('norm:doo','Потребность ДОО',controls.doo,'мест','Условно по проектной численности');metric('norm:school','Потребность школы',controls.school,'мест','Условно по проектной численности');
  metric('norm:green','Расчётное озеленение',controls.green40,'м²','Из общего Model; проверить действующую методику');metric('norm:vegetation','Расчётная территория озеленения',controls.vegetation,'м²','Из общего Model; не суммируется автоматически');metric('norm:kids','Расчётная детская площадка',controls.kids,'м²','Из общего Model');metric('norm:sport','Расчётная спортивная площадка',controls.sport,'м²','Из общего Model');
+ const gaps={parking:['total',v.parking.length,'Не покрыто наземной расстановкой','м/м','Общая потребность минус наземные места; подземные и вынесенные места не проверены. Не окончательный дефицит.'],green:['green40',v.allocated.green,'Разница по озеленению','м²','Расчётное озеленение минус зелень; применимость проверить.'],vegetation:['vegetation',v.allocated.green,'Разница по территории озеленения','м²','Альтернативный показатель Model, не складывать с озеленением.'],kids:['kids',v.allocated.kids,'Недостаток детских площадок (ориентир)','м²','Расчёт Model минус размещённая площадь; форма и доступность не проверены.'],sport:['sport',v.allocated.sport,'Недостаток спортивных площадок (ориентир)','м²','Расчёт Model минус размещённая площадь; форма и доступность не проверены.']};
+ const normGaps={};for(const [id,[key,placed,label,unit,detail]] of Object.entries(gaps)){const value=number(controls[key])?Math.max(0,controls[key]-placed):null;normGaps[id]=value;metric('normGap:'+id,label,value,unit,detail,value===null?'unknown':value>eps?'deficit':'preliminary');}
  metric('actual:doo','Размещено мест ДОО',null,'мест','Социальные учреждения отдельно не размещались; факт не известен');metric('actual:school','Размещено мест школы',null,'мест','Социальные учреждения отдельно не размещались; факт не известен');
  const warnings=[plan.demo?'Учебный синтетический контур — не данные проекта.':plan.conditional?'Условная посадка по историческому ГПЗУ: координаты прочитаны, но актуальность, полнота ЗОУИТ и ограничения не сверены. Не проверка соответствия. Все объекты ограничены известной областью размещения.':'Исходный контур сверён в матрице; эскиз не является подтверждением градостроительного соответствия.',
  'Инсоляция, естественное освещение, пожарный проезд, внешние въезды и инженерные сети не рассчитаны. Схема не является генпланом или основанием для согласования.',
  'Пригодность формы и площади площадок, нормативные габариты, расположение выходов и доступность МГН требуют проверки специалистом.',
  h==null?'Высота зданий не задана — в 3D допустима только схематичная визуализация этажности.':'Высота условна по введённой высоте этажа, без кровли и технических этажей.',
  ...(v.complete?['Заданные геометрические цели размещения достигнуты; это не нормативная проверка.']:['Не все цели размещения достигнуты или заданы.']),
- ...(plan.searchNote?[plan.searchNote]:[]),...(controls.sourceError?[controls.sourceError]:[]),...(v.lockParkingDeficit?['Фиксированная вместимость не достигнута.']:[])];
- return {bounds:bounds(c.map.polys),boundary:copy(c.map.polys),free:copy(plan.free),zones,objects,metrics,warnings,source:c.map.source,normativeEvidence:copy(c.normativeEvidence||[]),tableSource:c.tableSource||null,demo:plan.demo,conditional:!!plan.conditional,targets:Object.fromEntries(['parking','mgn','green','kids','sport','other'].map(k=>[k,o[k]])),placed:{parking:v.parking.length,mgn:v.mgnPlaced,...copy(v.allocated)},deficits:copy(v.deficits),complete:v.complete,core:copy(v.core??null),floors:f,height:h,index,variantCount:r.variants.length};
+ ...(plan.searchNote?[plan.searchNote]:[]),'Поиск ограничен заданным шагом и расположением единственного внутреннего проезда. Приоритет максимальному найденному количеству корпусов; альтернативы с меньшим числом отмечены отдельно. Это не доказанный оптимум.',...(controls.sourceError?[controls.sourceError]:[]),...(v.lockParkingDeficit?['Фиксированная вместимость не достигнута.']:[])];
+ return {bounds:bounds(c.map.polys),boundary:copy(c.map.polys),free:copy(plan.free),zones,objects,metrics,warnings,source:c.map.source,normativeEvidence:copy(c.normativeEvidence||[]),tableSource:c.tableSource||null,demo:plan.demo,conditional:!!plan.conditional,targets:Object.fromEntries(['parking','mgn','green','kids','sport','other'].map(k=>[k,o[k]])),placed:{parking:v.parking.length,mgn:v.mgnPlaced,...copy(v.allocated)},deficits:copy(v.deficits),normGaps,complete:v.complete,variantFocus:v.variantFocus||null,core:copy(v.core??null),floors:f,height:h,index,variantCount:r.variants.length};
 }
 function fits(r,free,used){if(r.w<=eps||r.h<=eps)return r.w>=0&&r.h>=0;return used.every(x=>L().overlap(r,x)<=eps)&&B().area(C().difference(rect(r),free))<=Math.max(eps,area(r)*1e-10)}
 function editBuilding(plan,variantIndex,buildingIndex,patch={}){
@@ -248,7 +252,7 @@ function editBuilding(plan,variantIndex,buildingIndex,patch={}){
  need(path,'После переноса не найден непересекающийся пешеходный подход заданной ширины к внутреннему проезду.');
  v.buildings[buildingIndex]={box,parts,path,flipped};v.paths=[...remainingPaths,...(area(path)>eps?[{...path,kind:'building',id:buildingIndex+1}]:[])];
  const all=[v.road,...v.buildings.flatMap(x=>x.parts),...v.paths,...v.parking,...Object.values(v.amenities).flat()];
- v.usedArea=sum(all.map(area));v.unused=Math.max(0,v.freeArea-v.usedArea);
+ v.usedArea=sum(all.map(area));v.unused=Math.max(0,v.freeArea-v.usedArea);v.priority=L().goalCoverage(v,o);
  need(v.usedArea<=v.freeArea+eps,'Нарушен баланс свободного контура.');
  // Footprint, gross, fixed quantities and normative demand unchanged; only
  // path and residual land changed, because shape area and floors are invariant.
@@ -260,9 +264,9 @@ function exportDraft(plan){assertPlan(plan);return {kind:'ng-tep-concept-draft',
 // Explicit allowlist: no source, project identifier, cost or input metadata.
 // Relative coordinates preserve layout but cannot recover the original origin.
 function shareScene(s){
- const x=s.bounds.minX,y=s.bounds.minY,move=ps=>ps.map(p=>p.map(r=>r.map(([a,b])=>[a-x,b-y]))),part=p=>({x:p.x-x,y:p.y-y,w:p.w,h:p.h});
+ const x=s.bounds.minX,y=s.bounds.minY,rel=n=>Math.round(n*1e6)/1e6,move=ps=>ps.map(p=>p.map(r=>r.map(([a,b])=>[rel(a-x),rel(b-y)]))),part=p=>({x:rel(p.x-x),y:rel(p.y-y),w:rel(p.w),h:rel(p.h)});
  const ids=new Set(['land','free','buildings','footprint','gfa','kz','kpd','housing','apartments','people','commercial','parking','mgn','green','kids','sport','other','used','unused','norm:parking','norm:doo','norm:school']);
- return {bounds:{minX:0,minY:0,maxX:s.bounds.maxX-x,maxY:s.bounds.maxY-y},boundary:move(s.boundary),free:move(s.free),zones:s.zones.map((z,i)=>({id:'zone-'+i,label:z.placementRef?'Зона размещения по ППТ':'Ограничение '+(i+1),polys:move(z.polys),placementRef:!!z.placementRef})),
+ return {bounds:{minX:0,minY:0,maxX:rel(s.bounds.maxX-x),maxY:rel(s.bounds.maxY-y)},boundary:move(s.boundary),free:move(s.free),zones:s.zones.map((z,i)=>({id:'zone-'+i,label:z.placementRef?'Зона размещения по ППТ':'Ограничение '+(i+1),polys:move(z.polys),placementRef:!!z.placementRef})),
   objects:s.objects.map(o=>({id:o.id,kind:o.kind,label:o.kind==='building'?'Корпус '+(o.index+1):labelKinds[o.kind],parts:o.parts.map(part),...(o.kind==='building'?{floors:o.floors,height:o.height}:{})})),
   metrics:s.metrics.filter(m=>ids.has(m.id)).map(({id,label,value,unit,status})=>({id,label,value,unit,status})),
   targets:copy(s.targets),placed:copy(s.placed),deficits:copy(s.deficits),floors:s.floors,height:s.height,index:s.index,variantCount:s.variantCount,demo:s.demo,conditional:!!s.conditional,source:''};

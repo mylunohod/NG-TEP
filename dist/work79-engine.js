@@ -84,6 +84,7 @@ function assess(state={},options={}){
   return {id,label,demand:known,unit:row?.unit||detail?.calcUnit||'',calc:known,calcUnit:row?.unit||detail?.calcUnit||'',
     requested:request,request,requestUnit:sameBasis?detail.requestUnit||'':'',requestedUnit:sameBasis?detail.requestUnit||'':'',
     tu:limit,limit,tuUnit:sameBasis?detail.limitUnit||'':'',limitUnit:sameBasis?detail.limitUnit||'':'',
+    calcScope:known===null?'':sameBasis&&detail?.rawStatus==='Расчётный лист для проверки ГИПом'?'calculation':'partial',
     status,tuStatus:comparable?'green':detail?.tone==='risk'?'red':'yellow',comparable,na,tuReceipt,origin:row?.origin||detail?.source?.join?.(' · ')||'Нет расчётной базы',
     source:row?.origin||detail?.source?.join?.(' · ')||'',detail:message+(row&&row!==rso?' Запрос и лимит не переносятся из другого расчёта или контура.':''),scope:row?.scope||p?.label||'Расчётный контур',
     action:row?.action||'go-eng',actionLabel:row?.actionLabel||'Уточнить сеть',...(row?.proNet?{proNet:row.proNet}:{}),...(row?.task71?{task71:row.task71}:{})};

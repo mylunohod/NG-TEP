@@ -91,9 +91,17 @@ function compact(s,z,options={}){
  const sourceStatus={conflict:'Сверить контур',unknown:'Не определено',auto:'Извлечено; сверить оригинал',accepted:'Принято; сверить оригинал',source:'Источник записан; сверить',recorded:'Сверка отмечена',entered:'Задано; сверить источник'};
  const b=w.inputEvidence||[],evidence=b.map(r=>row(r.label,r.status==='conflict'?'н/д':r.id==='area'?num(r.value,'м²'):brief(r.value,70)||'н/д',sourceStatus[r.status]||'Уточнить',brief(r.source,64)||'н/д'));
  const ks=[row('Кз, %',m('kz',''),m('limit:kz','')),row('КПЗ',m('kpd',''),m('limit:kpd',''))];
- const items=[['Площадь квартир',m('area','м²')],['Реализуемая площадь',m('sales','м²')],['Коммерция',m('commercial','м²')],['Надземная площадь',m('gfa','м²')],['Квартиры',m('apartments','шт.')],['Жители · прогноз',m('population','чел.')],['Этажность до',m('floors','эт.')],['Потребность в парковке',m('need:parking','м/м')],['Потребность в озеленении',m('need:green','м²')]];
- const detail=items.map(([label,txt])=>'<div class="p88item"><span>'+esc(label)+'</span><b>'+esc(txt)+'</b></div>').join('');
- const network=w.networks.map(r=>row(r.label,num(r.calc,r.calcUnit),num(r.request,r.requestUnit),r.na?'Не требуются по отметке':r.tuReceipt==='received'?(r.comparable&&f(r.limit)?'Получены · '+num(r.limit,r.limitUnit):'Получены · сверить') : r.tuReceipt==='review'?'Сверить ТУ':'Нет подтверждённых ТУ'));
+ const scenario=/^Условный сценарий/.test(by.get('population')?.origin||by.get('need:parking')?.origin||'');
+ const M=node?require('./model'):root.Model,actual=M.aggregate(s.houses||[],M.options(s),s.shared||{},s.audit||{}),c=actual.c||{};
+ const residents=scenario?'Жители · прогноз':s.opt?.popMode==='project'?'Жители · по проекту':'Жители · введено';
+ const housingSum=f(c.l)&&f(c.g)&&f(c.total)&&Math.abs(c.total-c.l-c.g)<1e-8;
+ const parkLabel=scenario?'Парковки · всего по сценарию':c.kind==='long'?'Парковки жилья · длительные':housingSum?'Парковки жилья: длительные + гостевые':'Парковки жилья · потребность';
+ // Scenario total includes the commercial reserve; factual total does not.
+ const publicNeed=blocked?null:scenario?q?.publicPark??null:actual.v?.publicNeed??null;
+ const publicNote=f(publicNeed)?'Общественные '+(scenario?'(в составе)':'(отдельно)')+': '+num(publicNeed,'м/м'):'';
+ const items=[['Площадь квартир',m('area','м²')],['Реализуемая площадь',m('sales','м²')],['Коммерция',m('commercial','м²')],['Надземная площадь',m('gfa','м²')],['Квартиры',m('apartments','шт.')],[residents,m('population','чел.')],['Этажность до',m('floors','эт.')],[parkLabel,m('need:parking','м/м'),publicNote],['Потребность в озеленении',m('need:green','м²')]];
+ const detail=items.map(([label,txt,sub])=>'<div class="p88item"><span>'+esc(label)+'</span><b>'+esc(txt)+'</b>'+(sub?'<span>'+esc(sub)+'</span>':'')+'</div>').join('');
+ const network=w.networks.map(r=>[esc(r.label),esc(num(r.calc,r.calcUnit))+(f(r.calc)&&r.calcScope==='partial'?'<small>Ориентир, не полный ввод</small>':''),esc(num(r.request,r.requestUnit)),esc(r.na?'Не требуются по отметке':r.tuReceipt==='received'?(r.comparable&&f(r.limit)?'Получены · '+num(r.limit,r.limitUnit):'Получены · сверить') : r.tuReceipt==='review'?'Сверить ТУ':'Нет подтверждённых ТУ')]);
  const issues=(w.issues||[]).slice(0,3);
  const actions=issues.length?issues.map(r=>'<li><b>'+val(r.label,65)+'</b> · '+val(r.actionLabel||'Уточнить',40)+(r.origin?' · '+val(r.origin,55):'')+'</li>').join(''):'<li>Открытых вопросов в сводке нет; сверить документы.</li>';
  const basis=blocked?'Сценарий не рассчитан':q?'Условная концепция · '+q.name:'Введённые проектные ТЭП';
@@ -102,7 +110,7 @@ function compact(s,z,options={}){
  '<h2>Исходные данные и источники</h2>'+table(['Параметр','Значение','Статус','Источник'],evidence,[22,30,22,26])+
  '<h2>Потенциал участка</h2><div class="p88grid">'+detail+'</div>'+table(['Коэффициент','Расчёт','Известный предел*'],ks,[35,32,33])+note('* Предел не является подтверждением применимости нормы; без исходных документов — н/д. Реализация жилья не подменяется площадью квартир.')+
  '<p><b>Экономика:</b> '+val(lead.finance,110)+'</p><p><b>Ключевое ограничение:</b> '+val(lead.risk,95)+'</p>'+
- '<h2>Сети и ТУ · '+val(z.rs?.label||'Весь ЖК',55)+'</h2>'+table(['Направление','Потребность','Запрос','ТУ / сверка'],network,[29,21,21,29])+
+ '<h2>Сети и ТУ · '+val(z.rs?.label||'Весь ЖК',55)+'</h2>'+table(['Направление','Расчёт / ориентир','Запрос','ТУ / сверка'],network,[29,21,21,29])+
  '<h2>Что делать сейчас</h2><ol class="p88steps">'+actions+'</ol><p>'+val(lead.next,100)+'</p><footer>н/д — нет данных, не ноль. Потребность, запрос и лимит ТУ — разные величины. Полное обоснование, данные, формулы и документы доступны в инженерном отчёте.</footer></div></article>';
 }
 function html(s,z,options={}){

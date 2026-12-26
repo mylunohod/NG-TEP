@@ -13,3 +13,12 @@ const c=fixture();c.gip.land.provenance=s.gip.land.provenance;c.planning.site.ca
 const stale=fixture();stale.gip.land.provenance={land:{...src(12000,false),parcel:'69:99:9999999:11'}};A.notEqual(W.assess(stale).inputEvidence.find(x=>x.id==='area').status,'accepted');
 const missing=fixture();delete missing.houses[0].sales;A.match(P.compact(missing,z),/Реализуемая площадь<\/span><b>н\/д/);
 console.log('PASS 0.88 manager passport: bound evidence auto/accepted, stale and conflict, separate actual sale/zero commercial, missing not zero, HTML escaped, no mutation');
+
+const proj=fixture();proj.opt.region='vladimir';proj.opt.vMode='krt';proj.shared.publicNeed=19;proj.gip.land.cad='33:99:9999999:10';proj.planning.site.cad=proj.gip.land.cad;
+const zx={...z,land:{main:{cad:proj.gip.land.cad}}};
+const actual=P.compact(proj,zx);A.match(actual,/Жители · по проекту/);A.match(actual,/Парковки жилья: длительные \+ гостевые/);A.match(actual,/Общественные \(отдельно\): 19 м\/м/);A.match(actual,/Ориентир, не полный ввод/);
+proj.opt.vMode='normal';A.match(P.compact(proj,zx),/Парковки жилья · длительные/);A.doesNotMatch(P.compact(proj,zx),/Парковки жилья: длительные \+ гостевые/);
+proj.opt.popMode='estimate';A.match(P.compact(proj,zx),/Жители · введено/);
+proj.shared.publicNeed=0;A.match(P.compact(proj,zx),/Общественные \(отдельно\): 0 м\/м/);
+delete proj.shared.publicNeed;A.doesNotMatch(P.compact(proj,zx),/Общественные \(отдельно\)/);
+console.log('PASS manager passport labels: project population, estimated mode entered fact, distinct housing and public parking, zero and unknown, partial network estimate');

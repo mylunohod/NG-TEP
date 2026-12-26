@@ -1,0 +1,12 @@
+const A=require('node:assert/strict'),I=require('./dist/intake781');
+const s={opt:{region:'tver',scope:'shared',contour:'lot'},houses:[{name:'Дом',method:'direct'}],gip:{land:{}},shared:{land:''}};
+const sample={kind:'pzu',name:'PZU',pages:[{page:4,text:'Проектируемый объект располагается на участке с КН 69:40:0000000:53\nСмежный участок: 69:40:0000000:54'}]};
+A.deepEqual(I.pzuSubjectHints89(sample).map(x=>[x.cad,x.page]),[['69:40:0000000:53',4]]);
+A.equal(I.pzuSubjectHints89({...sample,pages:[{...sample.pages[0],ocr:true}]}).length,0);
+const ambiguous={...sample,pages:[{page:1,text:'Смежный участок: 69:40:0000000:53\nСоседний участок: 69:40:0000000:54'}]};
+A.equal(I.pzuSubjectHints89(ambiguous).length,0);
+const gp={kind:'gpzu',name:'GPZU.pdf',ext:'pdf',pages:[{page:1,text:'',suspect:true}]};
+const kit=I.kit89(s,[gp,sample]);A.ok(kit.holds.length);A.equal(kit.documents[1].subjectHints.length,1);
+A.ok(!I.autoIntake(s,[gp,sample]).affected.length);
+A.ok(!I.plan(s,[gp,sample]).rows.some(r=>r.status==='candidate'));
+console.log('PASS contextual subject hint only; no automatic relaxation of multiple referenced cadastral numbers');

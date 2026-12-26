@@ -267,6 +267,25 @@ function normCandidates89(d){
  }
  return out;
 }
+function pzuSubjectHints89(d){
+ const hints=[];
+ if(!isPzu89(d))return hints;
+ const patterns=[
+  /^\s*(?:\d+[.)]?\s*)?Площадь\s+(?:земельного\s+)?участка\s+(?:с\s+)?(?:кадастр(?:овый|\.)?\s*(?:номер|№)|КН|К№)\s*[:№]?\s*(\d{2}:\d{2}:\d{1,12}:\d{1,12})(?!\d)/iu,
+  /^\s*Проектируемый\s+объект\s+располагается\s+на\s+участке\s+с\s+(?:кадастровым\s+номером|КН|К№)\s*[:№]?\s*(\d{2}:\d{2}:\d{1,12}:\d{1,12})(?!\d)/iu,
+  /^\s*Граница\s+участка\s+проектирования\s+с\s+(?:КН|кадастровым\s+номером)\s*[:№]?\s*(\d{2}:\d{2}:\d{1,12}:\d{1,12})(?!\d)/iu
+ ];
+ for(const pg of d.pages||[]){
+  if(pg.ocr||pg.suspect)continue;
+  for(const [i,l] of String(pg.layout||pg.text||'').split(/\r?\n/).entries()){
+   const m=patterns.map(r=>r.exec(l)).find(Boolean);if(!m)continue;
+   if(/смежн|соседн|внешн|вне границ|за пределами/iu.test(l.slice(0,m[0].length)))continue;
+   hints.push({cad:m[1],page:pg.page,line:i+1,raw:l.trim().slice(0,200)});
+   if(hints.length>=20)return hints;
+  }
+ }
+ return hints;
+}
 function kit89(s,docs=[],options={}){
  const result={active:docs.some(isNorm89)||docs.some(isPzu89)&&docs.length>1,documents:[],checks:[],holds:[]};
  if(!result.active)return result;
@@ -297,9 +316,9 @@ function kit89(s,docs=[],options={}){
  const gps=meta.filter(m=>m.d.kind==='gpzu'),landIds=[...new Set(meta.filter(m=>['gpzu','egrn'].includes(m.d.kind)).flatMap(m=>m.ids))],all=[...new Set([...target,...landIds])],cad=all.length===1?all[0]:null,gp=gps.length===1?gps[0]:null;
  for(const x of meta){
   const {d,ids,municipality,date,zone}=x,globalNorm=isNorm89(d);
-  result.documents.push({name:d.name,type:types[d.kind]||d.kind,ids,municipality,date,zone,readable:!d.error&&!d.pages?.some(p=>p.ocr||p.suspect),norm:globalNorm});
+  result.documents.push({name:d.name,type:types[d.kind]||d.kind,ids,subjectHints:pzuSubjectHints89(d),municipality,date,zone,readable:!d.error&&!d.pages?.some(p=>p.ocr||p.suspect),norm:globalNorm});
   if(d.error){add('manual','Чтение документа',d.name+': '+d.error,[],true);continue;}
-  if(!globalNorm&&(ids.length>1||cad&&ids.length===1&&ids[0]!==cad)){add('conflict','Кадастровая привязка',d.name+': КН другой или неоднозначный. Удалите документ из комплекта либо уточните объект.',[],true);}
+  if(!globalNorm&&(ids.length>1||cad&&ids.length===1&&ids[0]!==cad)){add('conflict','Кадастровая привязка',d.name+': обнаружены другие или несколько упомянутых КН; основная и смежные границы не отождествлены. Сверьте титул, контур проектирования и принадлежность источника. OCR доступен для чтения.',[],true);}
   else if(isPzu89(d)&&!ids.length)add('manual','Кадастровая привязка',d.name+': КН отсутствует. Принадлежность следует проверить; междокументные вычисления не выполняются.');
   if(municipality.status==='mismatch')add('conflict','Муниципалитет',d.name+': '+municipality.message,municipality.entries.map(e=>({file:d.name,page:e.page,raw:e.value})),!globalNorm);
   if(date.status==='future'||date.status==='conflict')add('conflict','Дата источника',d.name+': '+(date.status==='future'?'указана дата позже даты оценки.':'даты противоречивы или некорректны.'),date.rows.map(e=>({file:d.name,page:e.page,raw:e.raw})),!globalNorm);
@@ -341,7 +360,7 @@ function kit89(s,docs=[],options={}){
 function kitMarkup89(kit){
  if(!kit?.active)return '';
  const cnt=kit.checks.filter(r=>r.status==='conflict').length;
- return '<details '+(cnt?'open':'')+' data-kit89><summary>Сверка комплекта · '+kit.documents.length+' документов · '+cnt+' расхождений</summary><p>Источники и предварительное сопоставление; не подтверждение норм. При блокирующем расхождении комплект не применяется. Исправьте состав или выберите верную редакцию.</p><ul class="i781list">'+kit.documents.map(x=>'<li><b>'+H(x.name)+'</b><small>'+H(x.type+' · КН: '+(x.ids.join(', ')||'не указан')+' · муниципалитет: '+(x.municipality.entries.map(e=>e.value+' (стр. '+e.page+')').join(', ')||'не определён')+' · '+(x.norm?'дата начала действия: ':'дата документа: ')+(x.date.date||'не определена')+' · зона: '+(x.zone||'не выделена')+(x.readable?'':' · неполное чтение'))+'</small>'+(x.date.rows.length?'<details><summary>Даты в источнике</summary>'+x.date.rows.map(e=>'<p>'+H('Стр. '+e.page+' · '+e.raw)+'</p>').join('')+'</details>':'')+'</li>').join('')+'</ul><ul class="i781list">'+kit.checks.map(r=>'<li><b>'+H(r.label)+'</b> · '+H(statusNames[r.status]||r.status)+'<small>'+H(r.detail)+'</small>'+(r.sources.length?'<details><summary>Источники · '+r.sources.length+'</summary>'+r.sources.map(z=>'<p>'+H(z.file+' · стр. '+z.page+(z.line?', строка '+z.line:'')+' · '+z.raw)+'</p>').join('')+'</details>':'')+'</li>').join('')+'</ul></details>';
+ return '<details '+(cnt?'open':'')+' data-kit89><summary>Сверка комплекта · '+kit.documents.length+' документов · '+cnt+' расхождений</summary><p>Источники и предварительное сопоставление; не подтверждение норм. При блокирующем расхождении комплект не применяется. Исправьте состав или выберите верную редакцию.</p><ul class="i781list">'+kit.documents.map(x=>'<li><b>'+H(x.name)+'</b><small>'+H(x.type+' · КН, упоминания (не подтверждение объекта): '+(x.ids.join(', ')||'не указан')+' · муниципалитет: '+(x.municipality.entries.map(e=>e.value+' (стр. '+e.page+')').join(', ')||'не определён')+' · '+(x.norm?'дата начала действия: ':'дата документа: ')+(x.date.date||'не определена')+' · зона: '+(x.zone||'не выделена')+(x.readable?'':' · неполное чтение'))+'</small>'+(x.subjectHints?.length?'<details><summary>Явные строки контура/площади · сверить принадлежность</summary>'+x.subjectHints.map(e=>'<p>'+H('Стр. '+e.page+', строка '+e.line+' · '+e.raw)+'</p>').join('')+'</details>':'')+(x.date.rows.length?'<details><summary>Даты в источнике</summary>'+x.date.rows.map(e=>'<p>'+H('Стр. '+e.page+' · '+e.raw)+'</p>').join('')+'</details>':'')+'</li>').join('')+'</ul><ul class="i781list">'+kit.checks.map(r=>'<li><b>'+H(r.label)+'</b> · '+H(statusNames[r.status]||r.status)+'<small>'+H(r.detail)+'</small>'+(r.sources.length?'<details><summary>Источники · '+r.sources.length+'</summary>'+r.sources.map(z=>'<p>'+H(z.file+' · стр. '+z.page+(z.line?', строка '+z.line:'')+' · '+z.raw)+'</p>').join('')+'</details>':'')+'</li>').join('')+'</ul></details>';
 }
 
 function plan(s,docs=[],options={}){
@@ -534,7 +553,7 @@ function mount(host,{read,go,openTep}={}){
    const p=preview(d,owner),proof87=d.kind==='gpzu'?gpzuEvidence87(d,owner.opt.region):null,cad=compareCad(owner,p,d.kind),bad=conflicts(p.rows),rows=p.rows.filter(r=>bad.has(r.key)),rest=p.rows.filter(r=>!bad.has(r.key));
    const renderRows=rs=>'<ul class="i781list">'+rs.map(r=>'<li><b>'+H(r.label||(T().fields[r.key]||[])[0]||r.key)+'</b><strong>'+H(fmt(r.value))+' '+H(r.unit||units87[r.key]||'')+'</strong><small>'+H(r.where||('Стр. '+r.page))+(r.formula?' · кэш формулы, не пересчитан':'')+'</small><details><summary>Фрагмент</summary>'+H(r.raw||r.quote||'')+'</details></li>').join('')+'</ul>';
    const canLand=!isNorm89(d)&&!batch?.kit?.holds.length&&landType(d.kind)&&d.pages&&p.rows.length&&!cad.block&&!d.verification86?.block&&!(proof87?.limitsBlocked&&p.rows.some(r=>gpzuLocal87.has(r.key)));
-   const canOCR=!isNorm89(d)&&!batch?.kit?.holds.length&&landType(d.kind)&&d.ext==='pdf'&&d.pages?.some(p=>p.suspect)&&!cad.block&&!d.verification86?.block;
+   const canOCR=!isNorm89(d)&&landType(d.kind)&&d.ext==='pdf'&&d.pages?.some(p=>p.suspect)&&!cad.block&&!d.verification86?.block;
    const canTep=!isNorm89(d)&&!batch?.kit?.holds.length&&!landType(d.kind)&&d.kind!=='other'&&p.rows.length&&typeof openTep==='function'&&!cad.block&&!d.verification86?.block;
    return '<article class="i781doc" data-i781-doc="'+i+'"><div class="i781docTitle"><div><b>'+H(d.name)+'</b><small>'+H(d.suggestion)+'</small></div><label>Тип документа<select data-i781-kind="'+i+'">'+Object.entries(types).map(([v,l])=>'<option value="'+H(v)+'"'+(d.kind===v?' selected':'')+(d.card&&d.kind!==v?' disabled':'')+'>'+H(l)+'</option>').join('')+'</select></label></div>'+
     '<p>'+p.rows.length+' кандидатов · '+bad.size+' показателей с разными значениями'+(p.truncated?' · неполный результат':'')+'</p>'+
@@ -546,7 +565,7 @@ function mount(host,{read,go,openTep}={}){
     (d.workbook?'<p class="i781hint">Листы: '+H(d.workbook.sheets.map(s=>s.name+(s.visibility!=='visible'?' (скрытый)':'')).join(', '))+'. Объединённые ячейки не заполняются предположениями.</p>':'')+
     (rows.length?'<details open><summary>Спорные значения · '+rows.length+'</summary>'+renderRows(rows)+'</details>':'')+
     (rest.length?'<details><summary>Остальные кандидаты · '+rest.length+'</summary>'+renderRows(rest)+'</details>':'')+
-    (canOCR?'<p class="i781hint">Нет текстового слоя на '+H(d.pages.filter(p=>p.suspect).length)+' стр. Распознайте исходный PDF локально, без повторного выбора файла. Все распознанные значения сверяются вручную.</p>':'')+
+    (canOCR?'<p class="i781hint">Нет текстового слоя на '+H(d.pages.filter(p=>p.suspect).length)+' стр. Распознайте исходный PDF локально, без повторного выбора файла. Все распознанные значения сверяются вручную.'+(batch?.kit?.holds.length?' Комплект содержит расхождения: OCR доступен только для чтения, перенос заблокирован.':'')+'</p>':'')+
     (p.warnings.length?'<details><summary>Не извлечено / требуется уточнить · '+p.warnings.length+'</summary><ul>'+p.warnings.map(w=>'<li>'+H([w.where,w.reason,w.raw].filter(Boolean).join(' · '))+'</li>').join('')+'</ul></details>':'')+
     '<div class="i781actions">'+(d.sent?'<small>Передано в штатную сверку</small>':canLand?'<button type="button" class="primary" data-i781-review="'+i+'">Сверить и принять в паспорт участка →</button>':canTep?'<button type="button" class="primary" data-i781-review="'+i+'">Открыть сверку ТЭП →</button>':isNorm89(d)?'<small>Только сверка источника. Норма не переносится.</small>':'<small>Выберите точный тип или добавьте данные вручную.</small>')+(canOCR?'<button type="button" data-i781-ocr="'+i+'">Распознать скан →</button>':'')+'<button type="button" data-i781-remove="'+i+'">Убрать</button></div></article>';
   }).join('');
@@ -566,13 +585,14 @@ function mount(host,{read,go,openTep}={}){
   if(b.dataset.i792Apply!==undefined){try{if(pending||read()!==owner)throw Error('Проект изменился. Откройте актуальную форму.');const ids=[...host.querySelectorAll('[data-i792-choice]:checked')].map(x=>x.value);if(!ids.length)throw Error('Выберите поля.');if(!root.confirm('Сверены выбранные источники, принадлежность участку и дому, единицы и методика? Заполнить пустые поля или привязать совпадающие значения: '+ids.length+'? Если паспорт ещё без КН, будет добавлен совпадающий КН.'))return;const r=applyPlan(owner,docs,{house,boundDocs,registry},ids,batch.stamp);if(typeof root.storeCurrent!=='function')throw Error('Штатное сохранение недоступно.');Object.keys(owner).forEach(k=>{if(!Object.hasOwn(r.state,k))delete owner[k]});Object.assign(owner,r.state);root.storeCurrent();stamp=fingerprint(owner);session.stamp=stamp;draw();say('Заполнено '+r.affected.length+' полей; остальные не заменены.');root.render?.();}catch(e){say(e.message)}return}
   if(b.dataset.i781Ocr!==undefined){
    if(pending||read()!==owner)return;
-   const d=docs[+b.dataset.i781Ocr];if(!d||isNorm89(d)||batch?.kit?.holds.length||!landType(d.kind)||d.ext!=='pdf'||d.verification86?.block||!d.pages?.some(p=>p.suspect)||compareCad(owner,preview(d),d.kind).block)return;
+   const d=docs[+b.dataset.i781Ocr];if(!d||isNorm89(d)||!landType(d.kind)||d.ext!=='pdf'||d.verification86?.block||!d.pages?.some(p=>p.suspect)||compareCad(owner,preview(d),d.kind).block)return;
+   const locked=!!batch?.kit?.holds.length;
    go('gipland');
    const doc=host.ownerDocument,k=doc.getElementById('doc23Kind'),f=doc.getElementById('doc23File');
    if(k){k.value=d.kind;k.dispatchEvent(new Event('change',{bubbles:true}));}
    for(let el=f;el;el=el.parentElement){if(el.tagName==='DETAILS')el.open=true}
    const status=doc.getElementById('doc23Status');if(status)status.textContent='OCR выполняется локально. Выберите исходный PDF ещё раз и сверяйте распознанные значения с оригиналом; они не принимаются автоматически.';
-   f?.scrollIntoView?.({block:'center'});f?.focus?.({preventScroll:true});const orig=originalFiles89.get(d);if(orig&&root.LandDocUI?.loadFiles89){if(status)status.textContent='Распознаём выбранный PDF локально, без отправки наружу…';root.LandDocUI.loadFiles89([orig],d.kind).catch(err=>{if(status)status.textContent=err.message});}return;
+   f?.scrollIntoView?.({block:'center'});f?.focus?.({preventScroll:true});const orig=originalFiles89.get(d);if(orig&&root.LandDocUI?.loadFiles89){if(status)status.textContent='Распознаём выбранный PDF локально, без отправки наружу…';root.LandDocUI.loadFiles89([orig],d.kind,false,{reviewOnly:locked}).catch(err=>{if(status)status.textContent=err.message});}return;
   }
   if(b.dataset.i781Remove!==undefined){docs.splice(+b.dataset.i781Remove,1);boundDocs=[];draw();return;}
   if(b.dataset.i781Review===undefined||pending)return;
@@ -595,5 +615,5 @@ function mount(host,{read,go,openTep}={}){
  });
  draw();loadRegistry().then(x=>{if(!host.isConnected||read()!==owner)return;registry=x.registry;registryNotice=x.notice;drawBatch()});
 }
-return Object.freeze({mount,autoIntake,autoGpzu,intakeStatus,exactFloor,pdfEvidence,compare86,attachGpzuGeometry,suggestType,conflicts,workbookCandidates,preview,kit89,normCandidates89,readFile,currentCad,compareCad,plan,applyPlan,journalValidate,statusNames});
+return Object.freeze({mount,autoIntake,autoGpzu,intakeStatus,exactFloor,pdfEvidence,compare86,attachGpzuGeometry,suggestType,conflicts,workbookCandidates,preview,kit89,pzuSubjectHints89,normCandidates89,readFile,currentCad,compareCad,plan,applyPlan,journalValidate,statusNames});
 });

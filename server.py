@@ -576,11 +576,15 @@ class Handler(SimpleHTTPRequestHandler):
             if not self.server.radar_check_lock.acquire(False):
                 return self.reply(429, {"error": "Проверка уже выполняется. Доступны последние сохранённые данные."})
             try:
-                return self.reply(200, self.server.radar.refresh())
+                status, result = 200, self.server.radar.refresh()
             except (OSError, ValueError):
-                return self.reply(503, {"error": "Радар не обновлён; доступность территорий не подтверждена."})
+                status, result = 503, {"error": "Радар не обновлён; доступность территорий не подтверждена."}
             finally:
+                # The refresh transaction has ended. Release before writing
+                # HTTP bytes so an immediately following confirmed request
+                # cannot spuriously observe the previous completed request as busy.
                 self.server.radar_check_lock.release()
+            return self.reply(status, result)
         try:
             return self.reply(200, self.server.radar.read())
         except (OSError, ValueError):

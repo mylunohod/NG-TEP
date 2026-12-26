@@ -1,0 +1,33 @@
+'use strict';
+const A=require('node:assert/strict'),I=require('./dist/intake781');
+const cad='69:40:0000000:53',foreign='69:40:0000000:99',asOf='2026-12-25';
+const base=()=>({opt:{name:'Учебный ЖК',region:'tver',stage:'dpt',scope:'shared',contour:'lot'},shared:{land:''},houses:[{name:'Дом 1',method:'direct'}],gip:{land:{}}});
+const file=(name,kind,text)=>({name,kind,pages:[{page:1,text}]});
+const gp=file('ГПЗУ тест.txt','gpzu','Градостроительный план земельного участка\nГородской округ: Тверь\nГПЗУ № ТЕСТ-1\nКадастровый номер земельного участка: '+cad+'\nПлощадь земельного участка: 10000 м²\nДата выдачи 01.01.2026\nТерриториальная зона: Ж5\nМаксимальный процент застройки: 30 %\nПредельный коэффициент плотности застройки: 3');
+const pz=(id=cad,area=10000,foot=3000)=>file('ПЗУ тест.txt','pzu','Схема планировочной организации земельного участка\nКадастровый номер земельного участка: '+id+'\nДата выпуска: 02.01.2026\nПлощадь земельного участка;м²;'+area+'\nПлощадь застройки;м²;'+foot+'\nПлощадь для расчёта КПЗ;м²;31000');
+const pzz=(city='Тверь',zone='Ж5',effective='Действует с 01.02.2026')=>file('ПЗЗ тест.txt','pzz','Правила землепользования и застройки\nГородской округ: '+city+'\n'+effective+'\nТерриториальная зона: '+zone+'\nМаксимальный процент застройки: 25 %\nПредельный коэффициент плотности застройки: 3');
+const audit=docs=>I.kit89(base(),docs,{asOf});
+let x=audit([gp,pz(),pzz()]);A.equal(x.holds.length,0);A.equal(x.documents.length,3);A.equal(x.documents[0].date.date,'2026-01-01');A.equal(x.documents[2].date.date,'2026-02-01');
+A.ok(x.checks.some(r=>r.label.includes('Площадь ЗУ')&&r.status==='estimate'));
+A.ok(x.checks.some(r=>r.label.includes('КПЗ проекта')&&r.status==='conflict'&&r.sources.length===3));
+A.ok(x.checks.some(r=>r.label.includes('ГПЗУ ↔ ПЗЗ')&&r.status==='conflict'&&r.sources.every(z=>z.page===1)));
+const state=base(),snap=JSON.stringify(state);A.equal(I.autoIntake(state,[gp,pz(),pzz()],{asOf}).affected.length,0);A.equal(JSON.stringify(state),snap);
+const plan=I.plan(state,[gp,pz(),pzz()],{asOf});
+A.ok(!plan.rows.some(r=>r.status==='candidate'&&r.list.some(z=>z.r.kind==='pzz')));
+A.ok(plan.rows.some(r=>r.status==='candidate'&&r.id==='land:land'));
+x=audit([gp,pz(cad,10001)]);A.ok(x.holds.length);A.equal(I.autoIntake(base(),[gp,pz(cad,10001)],{asOf}).affected.length,0);
+const b=I.plan(base(),[gp,pz(cad,10001)],{asOf});A.ok(!b.rows.some(r=>r.status==='candidate'));
+x=audit([gp,pz(foreign,10000)]);A.ok(x.holds.length);
+for(const q of [pzz('Калининский муниципальный округ'),pzz('Тверь','Ж4'),pzz('Тверь','Ж5','Редакция от 01.02.2026'),pzz('Тверь','Ж5','Действует с 01.01.2027')]){
+ const t=audit([gp,q]);A.ok(!t.checks.some(r=>r.label.includes('· ГПЗУ ↔ ПЗЗ')));A.equal(I.autoIntake(base(),[gp,q],{asOf}).affected.length,0);
+}
+x=audit([gp,{...pz(),pages:[{...pz().pages[0],ocr:true}]}]);A.ok(!x.checks.some(r=>r.label.includes('КПЗ проекта')&&r.status==='conflict'));
+A.equal(I.suggestType('РНГП Тверь.pdf').kind,'norm');A.equal(I.suggestType('СП 42.13330.pdf').kind,'norm');
+const norm=file('СП.pdf','norm','СП 42.13330');A.equal(I.preview(norm).rows.length,0);A.equal(I.autoIntake(base(),[gp,norm],{asOf}).affected.length,0);
+console.log('PASS mixed kit: exact cadastral scope, area conflict blocks batch, project vs limit, PZZ municipality zone effective date, OCR guards, no normative application');
+const nr={...norm,pages:[{page:4,text:'Места постоянного хранения: 350 м/м на 1000 жителей\nПлощадь озеленения: 6 м² на 1 жителя\nМеста гостевого хранения: 30\nМеста постоянного хранения: 5 м² на 1000 жителей'}]};
+A.equal(I.normCandidates89(nr).length,2);
+A.equal(I.normCandidates89(nr)[0].page,4);
+A.equal(I.normCandidates89(nr)[0].base,1000);
+A.equal(I.normCandidates89({...nr,pages:[{...nr.pages[0],ocr:true}]}).length,0);
+A.ok(audit([gp,nr]).checks.some(r=>r.label==='Явные строки норматива'&&r.sources.length===2));

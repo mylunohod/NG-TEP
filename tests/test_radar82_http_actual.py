@@ -3,6 +3,7 @@ import base64,http.client,json,os,pathlib,sys,tempfile,threading,time,unittest
 ROOT=pathlib.Path(os.environ.get('RADAR_SOURCE_DIR',pathlib.Path(__file__).resolve().parents[1]))
 sys.path.insert(0,str(ROOT))
 import server
+from unittest.mock import patch
 import radarsources82 as radar
 
 ORIGIN='https://radar-qa.invalid'
@@ -47,7 +48,16 @@ class EndToEnd(unittest.TestCase):
                 old_project=req(s,'GET',path);old_registry=req(s,'GET','/api/projects')
                 self.assertEqual(req(s,'POST','/api/radar/check',{},csrf=False)[0],403)
                 self.assertEqual(req(s,'POST','/api/radar/check',{'url':'https://evil.invalid'})[0],400);self.assertEqual(calls,[])
-                result=req(s,'POST','/api/radar/check',{});self.assertEqual(result[0],200)
+                original_reply=server.Handler.reply
+                checked=[]
+                def observe_reply(handler,status,result,*args,**kwargs):
+                    if handler.path=='/api/radar/check' and status==200:
+                        checked.append(not handler.server.radar_check_lock.locked())
+                    return original_reply(handler,status,result,*args,**kwargs)
+                with patch.object(server.Handler,'reply',observe_reply):
+                    result=req(s,'POST','/api/radar/check',{})
+                self.assertEqual(checked,[True], 'completed refresh must release lock before the response')
+                self.assertEqual(result[0],200)
                 records=result[1]['records'];self.assertEqual(len(records),2)
                 self.assertEqual({x['sourceId'] for x in records},{'vladimir:discussion:990000000001','vladimir:place:990000000002'})
                 for x in records:

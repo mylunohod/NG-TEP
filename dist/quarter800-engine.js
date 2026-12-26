@@ -217,7 +217,7 @@ function adaptiveDiagnostics(project,input,opts={}){
  next??=E().diagnostics(project,base,opts);
  return {...next,rows:[...next.rows,{id:'adaptive',title:'Диапазоны подбора',ok:ok>0,detail:ok?'Допустимых к поиску программ: '+ok+' из '+specs.programs.length+'.':'Нет исходной программы, прошедшей проверку подтверждения и фиксаций; не ослабляйте исходные ограничения.',action:'parameters'}],ready:ok>0,historical:{...next.historical,ready:false,reason:'Исторический ГПЗУ: адаптивный подбор не применяется.'}};
 }
-function chooseAdaptive(candidates,target){
+function chooseAdaptive(candidates,target,rate=null){
  const hi=(x,y)=>num(x)&&num(y)?y-x:num(x)?-1:num(y)?1:0,lo=(x,y)=>num(x)&&num(y)?x-y:0;
  const cov=x=>x.v.priority.coverage,actual=x=>num(x.v.sold)?x.v.sold:x.v.gross;
  const approach=x=>x.v.count?x.v.approachCount/x.v.count:null;
@@ -233,6 +233,18 @@ function chooseAdaptive(candidates,target){
  while(selected.length<3){const pool=ranked.filter(x=>!seen.has(geom(x)));if(!pool.length)break;const alternative=pool.find(x=>selected.every(y=>y.program.count!==x.program.count))||pool.find(x=>selected.every(y=>dimKey(y)!==dimKey(x)))||pool.find(x=>selected.every(y=>key(y)!==key(x)))||pool[0];selected.push({...alternative,focus:'Другая проверенная программа'});seen.add(geom(alternative));}
  if(selected.length===3&&new Set(selected.map(x=>x.program.count)).size===1){const extra=ranked.find(x=>selected.every(y=>x.program.count!==y.program.count));if(extra)selected[2]={...extra,focus:'Другая проверенная программа'};}
  if(selected.length===3&&new Set(selected.map(dimKey)).size===1){const extra=ranked.find(x=>selected.every(y=>dimKey(x)!==dimKey(y)));if(extra)selected[2]={...extra,focus:'Другая проверенная программа'};}
+ // The unit rate multiplies an estimated apartment area, not realized area.
+ // Keep a low-cost-sensitivity alternative only if all known goals are met
+ // and there is no overlap with undecided layers. Never call it profit.
+ if(num(rate)&&rate>0){
+  const pool=candidates.filter(x=>x.v.complete&&x.v.priority?.uncertainBuilding===0&&x.v.priority?.uncertainOccupied===0&&num(x.v.sold)&&x.v.sold>=0&&Number.isFinite(x.v.sold*rate)&&x.v.sold*rate<=Number.MAX_SAFE_INTEGER);
+  if(pool.length&&pool.every(x=>dep('concept86','Concept86').audit(scene(x.plan,x.index),x.plan.context?.lock||x.plan.basePlan?.context?.lock||{}).eligible)){
+   const best=pool.slice().sort((a,b)=>a.v.sold-b.v.sold||bal(a,b))[0],existing=selected.find(x=>geom(x)===geom(best)),focus='Меньшая чувствительность затрат';
+   if(existing)existing.focus+=' · '+focus;
+   else if(selected.length<3)selected.push({...best,focus});
+   else selected[2]={...best,focus};
+  }
+ }
  return selected;
 }
 function adaptiveWrap(base,entries,meta,initialInput){
@@ -247,7 +259,7 @@ function buildAdaptive(project,input,opts){
  need(spec.programs.length,'Нет сочетаний числа и габаритов в заданном диапазоне, сохраняющих фиксированное пятно. Фиксация не изменена.');
  for(const program of spec.programs){attempted++;try{const p=build(project,program.input,opts);if(!base)base=p;searches.push(p.result.search);let eligible=0;for(let i=0;i<p.result.variants.length;i++){const v=p.result.variants[i];if(v.lockParkingDeficit){lockParkingRejected++;continue;}eligible++;candidates.push({plan:p,index:i,v,program:{count:program.count,width:program.width,depth:program.depth,basis:program.basis}});}if(eligible)accepted++;}catch(e){lastError=e.message;}}
  need(base,lastError||'Нет подтверждённых исходных для эскиза.');
- const chosen=chooseAdaptive(candidates,spec.target),meta={tested:attempted,accepted,generated:spec.generated,skipped:Math.max(0,spec.generated-attempted),dimensionRejected:spec.dimensionRejected,lockParkingRejected,candidateCount:candidates.length,ranges:spec.ranges,counts:spec.counts,floors:spec.floors,searches};
+ const chosen=chooseAdaptive(candidates,spec.target,E().budgetStatus(project,opts.demo===true).basis?.realizableRate??null),meta={tested:attempted,accepted,generated:spec.generated,skipped:Math.max(0,spec.generated-attempted),dimensionRejected:spec.dimensionRejected,lockParkingRejected,candidateCount:candidates.length,ranges:spec.ranges,counts:spec.counts,floors:spec.floors,searches};
  return adaptiveWrap(base,chosen,meta,input);
 }
 function build(project,input={},opts={}){

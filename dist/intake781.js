@@ -508,6 +508,7 @@ function autoIntake(s,docs=[],options={}){
  const historicalMismatch=age&&(partial||age.status!=='within')&&tverMatch&&rows.some(r=>r.key==='floorTable'&&JSON.stringify(D().floorLimits(r.value))!==JSON.stringify(D().floorLimits(P.tverZh5Table)));
  if(historicalMismatch)return fail('Историческая таблица ГПЗУ отличается от загруженной редакции ПЗЗ Твери. Сверьте обе редакции; автоматического переноса нет.');
  const chosen=rows.filter(r=>{
+  if(Array.isArray(options.allowedLandKeys89)&&!options.allowedLandKeys89.includes(r.key))return false;
   if(municipalityUnknown&&['zone','regStatus','floorTable','maxKz','maxKpd','maxHeight','maxFloors'].includes(r.key))return false;
   if(!['cad','land','address','vriText'].includes(r.key)&&!r.list.some(x=>newAuthority(x)&&x.r.kind==='gpzu'))return false;
   if(r.key==='floorTable')return !!age&&(!partial&&age.status==='within'||tverMatch&&JSON.stringify(D().floorLimits(r.value))===JSON.stringify(D().floorLimits(P.tverZh5Table)));
@@ -526,6 +527,79 @@ function autoIntake(s,docs=[],options={}){
   return {...applied,requiresHistoricalConfirm:municipalityUnknown||partial||!!age&&age.status!=='within',historicalMessage:note,reason:'Считано из '+(gpzu?(landDocs.length===2?'согласующихся ГПЗУ и ЕГРН':'ГПЗУ'):'ЕГРН')+' автоматически; предварительно. '+note+' '+(applied.geometryReason||'')};
  }catch(e){return fail(e.message);}
 }
+
+// Mixed GPZU + PZZ: PZZ is corroboration, never an independent authority
+// to set a parcel's regulatory limits. Keep the legacy all-norm gate in
+// autoIntake, use this path only when the user has supplied one explicit pair.
+// If sources disagree, no partial apply. For omitted comparable limits, only
+// eligible parcel facts / limits corroborated by the supplied PZZ can move.
+function autoMixed89(s,docs=[],options={}){
+ const reject=reason=>({state:s,affected:[],reason,requiresHistoricalConfirm:false});
+ if(!docs.some(d=>d.kind==='pzz'))return autoIntake(s,docs,options);
+ const gp=docs.filter(d=>d.kind==='gpzu'),pz=docs.filter(d=>d.kind==='pzz'),eg=docs.filter(d=>d.kind==='egrn');
+ if(gp.length!==1||pz.length!==1||eg.length>1||gp.length+pz.length+eg.length!==docs.length)return reject('Для автозаполнения из комплекта ГПЗУ + ПЗЗ нужны ровно по одному документу, необязательно одна выписка ЕГРН. Иные документы и редакции сверяются отдельно.');
+ if(docs.some(d=>d.error||d.extraction||d.verification86?.block||d.pages?.some(p=>p.ocr||p.suspect)))return reject('Комплект ГПЗУ + ПЗЗ не прочитан полностью из оригиналов. Автоматический перенос отключён.');
+ const kit=kit89(s,docs,options),g=kit.documents[docs.indexOf(gp[0])],p=kit.documents[docs.indexOf(pz[0])];
+ if(kit.holds.length||kit.checks.some(c=>c.status==='conflict'))return reject('Комплект ГПЗУ + ПЗЗ содержит противоречие. Сверьте источники; ничего не перенесено.');
+ const asOf=options.asOf||new Date().toISOString().slice(0,10),age=gpzuEvidence87(gp[0],s.opt?.region,asOf).age;
+ if(age.status!=='within'||g.municipality.status!=='match'||p.municipality.status!=='match'||!g.zone||g.zone!==p.zone||g.date.status!=='known'||p.date.status!=='known'||p.date.date>g.date.date)
+  return reject('Не подтверждены единые муниципалитет, зона и применимость представленной редакции ПЗЗ на дату ГПЗУ. Сверьте комплект вручную.');
+ if(pz[0].pages.some(z=>/(?:^|[^а-яё])(?:утратил[а-яё]*\s+силу|не\s+действует|аннулирован[а-яё]*|отмен[а-яё]*)(?=$|[^а-яё])/iu.test(z.text||z.layout||'')))return reject('В ПЗЗ упомянута отмена или утрата силы. Применимость редакции требует ручной сверки.');
+ // A parsed first zone is not a proof of a single-zone extract. Inspect
+ // both raw and layout representations (including uncaptured headings).
+ // Deliberately decline snippets mentioning any other code-shaped token,
+ // rather than associate equal numbers from a neighbouring zone.
+ const normZone=v=>String(v||'').replace(/[\s.\-–—]+/gu,'').toUpperCase();
+ const pzzPhysical=pz[0].pages.flatMap(z=>[...new Set([z.text,z.layout].filter(x=>typeof x==='string'&&x.trim()))].map(raw=>({page:z.page,lines:raw.split(/\r?\n/u).map(x=>x.trim()).filter(Boolean)})));
+ const expectedZone=normZone(p.zone),codeRx=/(?<![\p{L}\d])[А-ЯЁA-Z]{1,6}[ .\-–—]?\d{1,3}(?![\p{L}\d])/gu;
+ // Standalone literal headings only: a general list or multi-zone page is
+ // not a verified context for preliminary automation, even if values match.
+ const literalZone=/^Территориальная зона\s*[:=—–-]\s*([А-ЯЁA-Z]{1,6}[ .\-–—]?\d{1,3})$/iu;
+ const zoneMention=/(?:территориальн[а-яё]*\s+зон[а-яё]*|(?:^|[^а-яё])зон[а-яё]*\s*[:=—–-]\s*)/iu;
+ if(p.ids.length&&(p.ids.length!==1||p.ids[0]!==g.ids[0]))return reject('В ПЗЗ найдены иные или несколько кадастровых номеров. Связь с участком не подтверждена.');
+ let headingCount=0;
+ for(const pg of pzzPhysical)for(const l of pg.lines){
+  const literal=literalZone.exec(l);
+  if(literal){if(normZone(literal[1])!==expectedZone)return reject('В ПЗЗ несколько территориальных зон. Требуется отдельный однозонный фрагмент.');headingCount++;continue;}
+  const lowerHeading=/^([а-яёa-z]{1,6}[-.]?\d{1,3})(?=\s|[:=—–-]|$)/u.exec(l);
+  if(zoneMention.test(l)||lowerHeading&&normZone(lowerHeading[1])!==expectedZone||Array.from(l.matchAll(codeRx),m=>normZone(m[0])).some(z=>z!==expectedZone))return reject('В ПЗЗ есть неоднозначное упоминание зоны или другого кода. Требуется отдельный однозонный фрагмент.');
+ }
+ if(!headingCount)return reject('Не найдено точное однозначное наименование территориальной зоны в ПЗЗ.');
+ // Do not mistake edition/publication/signing date or any second unresolved
+ // effective date for the explicitly declared start of validity.
+ const effectMention=/(?:действует\s+с|начал[оа]\s+действия|вступа(?:ет|ют|ил[ао]?)\s+в\s+силу|вступлени[ея]\s+в\s+силу)/iu;
+ const effectExact=/^(?:Действует с|Вступает в силу с|Дата вступления в силу)\s*[:=—–-]?\s*(\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})$/iu;
+ let effectCount=0;
+ for(const pg of pzzPhysical)for(const l of pg.lines){
+  if(!effectMention.test(l))continue;
+  const m=effectExact.exec(l);if(!m)return reject('ПЗЗ содержит неоднозначное указание начала действия. Требуется точная дата вступления в силу.');
+  const raw=m[1],iso=raw.includes('.')?raw.split('.').reverse().join('-'):raw;
+  if(iso!==p.date.date)return reject('ПЗЗ содержит разные даты начала действия. Требуется сверка.');
+  effectCount++;
+ }
+ if(!effectCount)return reject('В ПЗЗ нет явной даты начала действия. Дата подписания/публикации её не заменяет.');
+ const gr=preview(gp[0]).rows,pr=preview(pz[0]).rows;
+ const oneZonePages=new Set(pr.filter(r=>r.key==='zone'&&!r.ocr&&/^Территориальная зона\s*[:=—–-]/iu.test(r.quote||'')&&String(r.value).trim().toUpperCase()===p.zone).map(r=>r.page));
+ const inZoneAfterHeading=r=>pzzPhysical.some(pg=>pg.page===r.page&&pg.lines.some((l,i)=>literalZone.test(l)&&pg.lines.slice(i+1).some(x=>x.replace(/\s+/gu,' ').trim()===String(r.quote||'').replace(/\s+/gu,' ').trim())));
+ const keys=['maxKz','maxKpd','maxHeight','maxFloors'],matches=[],sources=[];
+ const allSafe=(rr,key)=>{const a=rr.filter(r=>r.key===key);return a.length&&a.every(r=>!r.ocr&&!r.reviewOnly&&!r.blockedReason&&Number.isFinite(r.value)&&/^(?:предельн[а-яё]*|максимальн[а-яё]*)\s+/iu.test(r.quote||''))&&new Set(a.map(r=>r.value)).size===1?a:null;};
+ for(const k of keys){
+  const a=allSafe(gr,k),b=allSafe(pr,k);
+  if(!a||!b||!b.every(r=>oneZonePages.has(r.page)&&inZoneAfterHeading(r)))continue;
+  if(a[0].value!==b[0].value)return reject('Пределы ГПЗУ и ПЗЗ различаются. Сверьте оригиналы, перенос отключён.');
+  matches.push(k);sources.push(D().fields[k]+' '+fmt(a[0].value)+' '+(units87[k]||'')+' — '+pz[0].name+', стр. '+b.map(r=>r.page).join(', '));
+ }
+ if(!matches.length)return reject('Нет хотя бы одного однозначного сопоставимого предела ГПЗУ и ПЗЗ для указанной зоны. Автоматический перенос из комплекта отключён.');
+ const allowed=['cad','land','address','gpzu','zone','vriText',...matches],r=autoIntake(s,[gp[0],...eg],{...options,allowedLandKeys89:allowed});
+ if(!r.affected.length)return r;
+ // Explain evidence in existing provenance field (compatible with old JSON).
+ // Legal currency/official source of the provided extract remains unverified.
+ const note='ГПЗУ и загруженный фрагмент ПЗЗ: совпали муниципалитет, зона и указанные пределы. Дата начала действия ПЗЗ по тексту '+p.date.date+'; официальная актуальность/подлинность не проверялась. '+sources.join(' | ')+'. Несопоставленные нормы не перенесены из этого комплекта.';
+ const accepted=r.state.gip?.land?.provenance||{};
+ for(const k of r.affected.filter(x=>x.startsWith('land:')).map(x=>x.slice(5)))if(accepted[k]?.sources?.some(z=>z.kind==='gpzu'))accepted[k].readNotice=[accepted[k].readNotice,note].filter(Boolean).join(' ');
+ dep('snapshot','NGSnapshot').validate(r.state);
+ return {...r,reason:r.reason+' '+note};
+}
 function autoGpzu(s,docs,options={}){
  return docs.some(d=>d.kind==='gpzu')?autoIntake(s,docs,options):{state:s,affected:[],reason:'ГПЗУ не загружен.'};
 }
@@ -542,12 +616,12 @@ function mount(host,{read,go,openTep}={}){
  const $=s=>host.querySelector(s),say=x=>$('#i781Message').textContent=x;
  $('#i86DoubleLabel').hidden=!root.document?.querySelector('meta[name=ng-history-profile]');
  function applyAuto(){
-  const r=autoIntake(owner,docs,{house,boundDocs,registry});
+  const r=autoMixed89(owner,docs,{house,boundDocs,registry});
   if(r.affected.length&&r.requiresHistoricalConfirm&&!root.confirm(r.historicalMessage+' Применить только для предварительной оценки?')){
    say('Данные не перенесены. Сверьте дату, полноту и применимость ГПЗУ.');return false;
   }
   if(r.affected.length&&typeof root.storeCurrent==='function'&&read()===owner){Object.keys(owner).forEach(k=>{if(!Object.hasOwn(r.state,k))delete owner[k]});Object.assign(owner,r.state);root.storeCurrent();stamp=fingerprint(owner);session.stamp=stamp;draw();say('Автоматически заполнено: '+r.affected.length+'. '+r.reason);root.render?.();return true}say('Обработано документов: '+docs.length+'. '+r.reason+' Сверьте найденные значения.');return false;}
- function drawBatch(){if($('#i83Summary'))$('#i83Summary').innerHTML=stageMarkup(owner);const checked=new Set([...host.querySelectorAll('[data-i792-choice]:checked')].map(x=>x.value));const opt={house,boundDocs,registry};batch=plan(owner,docs,opt);if($('#i83Summary'))$('#i83Summary').innerHTML+=kitMarkup89(batch.kit);const eligible=batch.rows.filter(r=>r.status==='candidate');const rows=batch.rows.map(r=>'<li><label>'+(r.status==='candidate'?'<input type="checkbox" value="'+H(r.id)+'" data-i792-choice '+(checked.has(r.id)?'checked':'')+'> ':'')+'<b>'+H(r.label)+'</b> · '+H(fmt(r.value))+' · '+H(statusNames[r.status]||r.status)+'</label><br><small>'+H(r.reason)+(r.old!==null?' Текущее: '+H(fmt(r.old)):'')+'</small>'+(r.list.length?'<details><summary>Источники · '+r.list.length+'</summary><ul>'+r.list.map(x=>'<li>'+H(x.r.source+' · '+(x.r.page||'')+' · '+fmt(x.r.value))+'</li>').join('')+'</ul></details>':'')+'</li>').join('');const docChoices=docs.map((d,i)=>!d.error&&!d.card&&!landType(d.kind)&&!isNorm89(d)&&d.kind!=='other'?'<label><input type="checkbox" data-i792-bind="'+i+'" '+(boundDocs.includes(i)?'checked':'')+'> '+H(d.name)+': подтвердил, что это ТЭП выбранного дома и площадь квартир без летних помещений; не общие ТЭП ЖК.</label>':'').join('<br>');$('#i792Review').innerHTML='<details open><summary>Автозаполнение исходных данных · '+eligible.length+' предложений</summary><p>Читаемые ГПЗУ и ЕГРН могут заполнить однозначные поля предварительно. При разных КН, площади или иных противоречиях переноса нет. Для остальных источников подтвердите выбранные сведения. Сохранённые данные не заменяются. Значение для другого КН не переносится. Никаких внешних запросов Земеля или НСПД из этой формы: используются уже полученные карточки.</p><label>Дом для ТЭП<select data-i792-house>'+owner.houses.map((h,i)=>'<option value="'+i+'" '+(i===house?'selected':'')+'>'+H(h.name)+'</option>').join('')+'</select></label>'+docChoices+'<p>'+H(registryNotice)+'</p><details '+(eligible.length?'open':'')+'><summary>Все сведения и источники · '+batch.rows.length+'</summary><ul class="i781list">'+rows+'</ul></details><div class="i781actions"><button type="button" data-i792-all '+(!eligible.length?'disabled':'')+'>Отметить непротиворечивые</button><button type="button" class="primary" data-i792-apply '+(!eligible.length?'disabled':'')+'>Заполнить выбранные</button></div><details><summary>Что ещё нужно уточнить · '+batch.issues.length+'</summary><ul>'+batch.issues.map(r=>'<li><b>'+H(r.label)+'</b> · '+H(statusNames[r.status]||r.status)+': '+H(r.reason)+(r.action&&/^go-[a-zA-Z0-9]+$/.test(r.action)?' <button type="button" data-i792-go="'+H(r.action.slice(3))+'">Уточнить</button>':'')+'</li>').join('')+'</ul></details></details>';}
+ function drawBatch(){if($('#i83Summary'))$('#i83Summary').innerHTML=stageMarkup(owner);const checked=new Set([...host.querySelectorAll('[data-i792-choice]:checked')].map(x=>x.value));const opt={house,boundDocs,registry};batch=plan(owner,docs,opt);if($('#i83Summary'))$('#i83Summary').innerHTML+=kitMarkup89(batch.kit);const eligible=batch.rows.filter(r=>r.status==='candidate');const rows=batch.rows.map(r=>'<li><label>'+(r.status==='candidate'?'<input type="checkbox" value="'+H(r.id)+'" data-i792-choice '+(checked.has(r.id)?'checked':'')+'> ':'')+'<b>'+H(r.label)+'</b> · '+H(fmt(r.value))+' · '+H(statusNames[r.status]||r.status)+'</label><br><small>'+H(r.reason)+(r.old!==null?' Текущее: '+H(fmt(r.old)):'')+'</small>'+(r.list.length?'<details><summary>Источники · '+r.list.length+'</summary><ul>'+r.list.map(x=>'<li>'+H(x.r.source+' · '+(x.r.page||'')+' · '+fmt(x.r.value))+'</li>').join('')+'</ul></details>':'')+'</li>').join('');const docChoices=docs.map((d,i)=>!d.error&&!d.card&&!landType(d.kind)&&!isNorm89(d)&&d.kind!=='other'?'<label><input type="checkbox" data-i792-bind="'+i+'" '+(boundDocs.includes(i)?'checked':'')+'> '+H(d.name)+': подтвердил, что это ТЭП выбранного дома и площадь квартир без летних помещений; не общие ТЭП ЖК.</label>':'').join('<br>');$('#i792Review').innerHTML='<details open><summary>Автозаполнение исходных данных · '+eligible.length+' предложений</summary><p>Читаемые ГПЗУ и ЕГРН могут заполнить однозначные поля предварительно. Для одного комплекта ГПЗУ + ПЗЗ проверяются муниципалитет, зона, дата начала действия и явные совпадающие пределы; нормативный источник не заменяет ГПЗУ. При разных КН, площади или иных противоречиях переноса нет. Для остальных источников подтвердите выбранные сведения. Сохранённые данные не заменяются. Значение для другого КН не переносится. Никаких внешних запросов Земеля или НСПД из этой формы: используются уже полученные карточки.</p><label>Дом для ТЭП<select data-i792-house>'+owner.houses.map((h,i)=>'<option value="'+i+'" '+(i===house?'selected':'')+'>'+H(h.name)+'</option>').join('')+'</select></label>'+docChoices+'<p>'+H(registryNotice)+'</p><details '+(eligible.length?'open':'')+'><summary>Все сведения и источники · '+batch.rows.length+'</summary><ul class="i781list">'+rows+'</ul></details><div class="i781actions"><button type="button" data-i792-all '+(!eligible.length?'disabled':'')+'>Отметить непротиворечивые</button><button type="button" class="primary" data-i792-apply '+(!eligible.length?'disabled':'')+'>Заполнить выбранные</button></div><details><summary>Что ещё нужно уточнить · '+batch.issues.length+'</summary><ul>'+batch.issues.map(r=>'<li><b>'+H(r.label)+'</b> · '+H(statusNames[r.status]||r.status)+': '+H(r.reason)+(r.action&&/^go-[a-zA-Z0-9]+$/.test(r.action)?' <button type="button" data-i792-go="'+H(r.action.slice(3))+'">Уточнить</button>':'')+'</li>').join('')+'</ul></details></details>';}
  function draw(){
   drawBatch();$('#i781Docs').innerHTML=docs.map((d,i)=>{
    if(d.error)return '<article class="i781doc"><b>'+H(d.name)+'</b><p role="alert">'+H(d.error)+'</p></article>';
@@ -616,5 +690,5 @@ function mount(host,{read,go,openTep}={}){
  });
  draw();loadRegistry().then(x=>{if(!host.isConnected||read()!==owner)return;registry=x.registry;registryNotice=x.notice;drawBatch()});
 }
-return Object.freeze({mount,autoIntake,autoGpzu,intakeStatus,exactFloor,pdfEvidence,compare86,attachGpzuGeometry,suggestType,conflicts,workbookCandidates,preview,kit89,pzuSubjectHints89,normCandidates89,readFile,currentCad,compareCad,plan,applyPlan,journalValidate,statusNames});
+return Object.freeze({mount,autoIntake,autoMixed89,autoGpzu,intakeStatus,exactFloor,pdfEvidence,compare86,attachGpzuGeometry,suggestType,conflicts,workbookCandidates,preview,kit89,pzuSubjectHints89,normCandidates89,readFile,currentCad,compareCad,plan,applyPlan,journalValidate,statusNames});
 });

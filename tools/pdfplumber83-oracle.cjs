@@ -10,10 +10,12 @@ const base=(id=cad)=>({opt:{name:'Учебный ЖК',region:'tver',stage:'dpt'
  A.equal(d.kind,'gpzu');A.equal(d.extraction.tableCount,1);A.match(d.name,new RegExp(parsed.source.sha256));
  const floor=rows.find(x=>x.key==='floorTable');A.ok(floor,JSON.stringify(rows));A.equal(floor.page,1);A.deepEqual(D.floorLimits(floor.value),[{floor:10,kz:30,kpd:3},{floor:14,kz:23,kpd:3.22}]);A.match(floor.source,new RegExp(parsed.source.sha256));
  A.equal(I.autoIntake(s,[d]).affected.length,0);A.equal(s.gip.land.floorTable,undefined);
- const plan=I.plan(s,[d]),candidate=plan.rows.find(x=>x.id==='land:floorTable');A.equal(candidate.status,'candidate');
- const ids=plan.rows.filter(x=>x.status==='candidate').map(x=>x.id),r=I.applyPlan(s,[d],{},ids,plan.stamp);
+ const opts={asOf:'2026-12-26'},plan=I.plan(s,[d],opts),candidate=plan.rows.find(x=>x.id==='land:floorTable');
+ if(process.argv[3]==='unknown'){A.notEqual(candidate.status,'candidate');A.throws(()=>I.applyPlan(s,[d],opts,['land:floorTable'],plan.stamp));console.log('PASS actual PDF missing municipality blocks local regulation');return;}
+ A.equal(candidate.status,'candidate');
+ const ids=plan.rows.filter(x=>x.status==='candidate').map(x=>x.id),r=I.applyPlan(s,[d],opts,ids,plan.stamp);
  A.equal(r.state.gip.land.provenance.floorTable.sources[0].page,1);A.match(r.state.gip.land.provenance.floorTable.sources[0].file,new RegExp(parsed.source.sha256));A.ok(!r.state.gip.land.provenance.floorTable.autoRead);A.ok(!r.state.maps30?.length);
- const wrong=I.plan(base(foreign),[d]);A.equal(wrong.rows.some(x=>x.status==='candidate'),false);A.throws(()=>I.applyPlan(base(foreign),[d],{},['land:floorTable'],wrong.stamp));A.equal(I.autoIntake(base(foreign),[d]).affected.length,0);
+ const wrong=I.plan(base(foreign),[d],opts);A.equal(wrong.rows.some(x=>x.status==='candidate'),false);A.throws(()=>I.applyPlan(base(foreign),[d],opts,['land:floorTable'],wrong.stamp));A.equal(I.autoIntake(base(foreign),[d]).affected.length,0);
  for(const mutate of [v=>v.source.sha256='bad',v=>v.pages[0].tableLayout[0].y=Infinity,v=>v.pages[0].layout='fake',v=>v.source.name='../a.pdf',v=>v.pages[0].page=99]){let v=structuredClone(parsed);mutate(v);A.throws(()=>I.pdfEvidence(v));}
  console.log('PASS real pdfplumber PDF → JSON → intake: two floor rows and page/SHA; review-only; foreign KН rejected; malformed metadata rejected');
 })().catch(err=>{console.error(err);process.exit(1);})

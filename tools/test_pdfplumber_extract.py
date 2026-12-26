@@ -16,7 +16,7 @@ sys.path.insert(0, str(HERE))
 from pdfplumber_extract import extract
 
 
-def pdf(path):
+def pdf(path, municipality=True):
     from reportlab.pdfgen import canvas
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
@@ -37,6 +37,7 @@ def pdf(path):
         "Кадастровый номер земельного участка: 69:40:0000000:53",
         "Площадь земельного участка: 14000 м²",
         "Дата выдачи 01.01.2026",
+        "Городской округ: Тверь" if municipality else "Муниципалитет не указан",
         "Земельный участок расположен в территориальной зоне",
         "многоэтажной жилой застройки (Ж5).",
     ]):
@@ -77,6 +78,11 @@ def run():
         assert all(c["bbox"] for row in table["rows"] for c in row)
         path.write_text(json.dumps(e,ensure_ascii=False),encoding="utf-8")
         subprocess.run(["node",str(ROOT/"tools"/"pdfplumber83-oracle.cjs"),str(path)],check=True,cwd=ROOT)
+        no_mun=tmp/"ГПЗУ без муниципалитета.pdf"
+        pdf(no_mun, municipality=False)
+        neg=tmp/"no-mun.ng-pdfplumber.json"
+        neg.write_text(json.dumps(extract(no_mun),ensure_ascii=False),encoding="utf-8")
+        subprocess.run(["node",str(ROOT/"tools"/"pdfplumber83-oracle.cjs"),str(neg),"unknown"],check=True,cwd=ROOT)
         # CLI independently protects source and existing destination.
         cli=HERE/"pdfplumber_extract.py"
         other=tmp/"output.json"

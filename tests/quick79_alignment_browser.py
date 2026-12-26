@@ -1,4 +1,4 @@
-"""Regression: all four controls align in fresh/new-draft quick form, not just results."""
+"""Regression: three primary controls align in fresh/new-draft quick form, not just results."""
 import functools, http.server, os, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -12,7 +12,7 @@ def inspect(p,width,tag):
     p.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
     g=p.evaluate('''()=>{const f=document.querySelector('#work79QuickForm');const r=e=>{const x=e.getBoundingClientRect();return {left:x.left,right:x.right,top:x.top,bottom:x.bottom,width:x.width,height:x.height}};const labels=[...f.querySelectorAll(':scope>label')];const range=document.createRange();return {view:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,form:r(f),gap:parseFloat(getComputedStyle(f).columnGap),columns:getComputedStyle(f).gridTemplateColumns.split(' ').map(parseFloat),fields:labels.map(x=>{range.selectNode(x.firstChild);return {label:r(x),text:r(range),control:r(x.querySelector('input,select')),justify:getComputedStyle(x).justifyContent}}),actions:r(f.querySelector('.w79quickActions')),button:r(f.querySelector('button[type=submit]'))}}''')
     assert g['scroll']<=g['view']+2,(width,tag,g)
-    form=g['form'];track=g['columns'];gap=g['gap'];fs=g['fields'];assert len(fs)==4 and len(track) in (1,2,4),g
+    form=g['form'];track=g['columns'];gap=g['gap'];fs=g['fields'];assert len(fs)==3 and len(track) in (1,2,3),g
     for i,x in enumerate(fs):
         c=i%len(track); row=i//len(track);l=x['label'];v=x['control'];t=x['text'];expected=form['left']+sum(track[:c])+gap*c
         assert abs(l['left']-expected)<=1.5 and abs(l['width']-track[c])<=1.5,(width,tag,i,'track',g)

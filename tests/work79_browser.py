@@ -60,7 +60,7 @@ def main():
             p.on('dialog',answer)
             p.goto(f'http://127.0.0.1:{srv.server_port}/')
             p.wait_for_function('window.Studio && window.Work79 && window.Work79Engine')
-            assert p.evaluate('NGRelease.version')=='0.87'
+            assert p.evaluate('NGRelease.version')=='0.88'
             root=lambda:p.locator('#work79')
             snap=lambda:p.evaluate('JSON.stringify(state)')
             active=lambda:p.evaluate('document.body.classList.contains("pro27")')
@@ -226,12 +226,12 @@ def main():
                     visual=Path(os.environ['NG_VISUAL_OUT']);visual.mkdir(parents=True,exist_ok=True)
                     p.screenshot(path=str(visual/f'work79-intensive-{width}.png'),full_page=True)
             # Report via real user-facing button. Instrument final print call
-            # but require the actual generated two sheets and correct scenario.
+            # but require the actual generated manager sheet and correct scenario.
             p.evaluate('()=>{window.__prints79=0;window.__printStacks79=[];window.print=()=>{window.__prints79++;window.__printStacks79.push(new Error().stack)}}')
             root().locator('#work79Report').click()
             report=p.evaluate("""()=>{const el=document.querySelector('#printReport');return {prints:window.__prints79,stacks:window.__printStacks79,owner:el.dataset.printOwner,sheets:[...el.querySelectorAll('.p64sheet h1')].map(e=>e.textContent),text:el.textContent.slice(0,800)}}""")
             assert report['prints']==1 and report['owner']=='studio',{'report':report,'errors':errors}
-            assert report['sheets']==['Паспорт земельного участка','Инженерные сети и риски'],report
+            assert report['sheets']==['Краткий паспорт руководителю'],report
             assert '12000м²' in ''.join(report['text'].split()) and 'Интенсивный' in report['text'],report
             no_mutation(before)
             # Both roles and round trip to old full/short UI.

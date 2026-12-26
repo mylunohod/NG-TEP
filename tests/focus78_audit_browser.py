@@ -30,7 +30,7 @@ def main():
             p.goto(f'http://127.0.0.1:{srv.server_port}/')
             p.wait_for_function('window.Studio && window.Focus77 && window.Focus77Engine')
             p.evaluate("Studio.setWorkView('legacy')")
-            assert p.evaluate('NGRelease.version')=='0.87'
+            assert p.evaluate('NGRelease.version')=='0.88'
             host=lambda:p.locator('#focus77Root')
             short=lambda:host().locator('#focus77Short')
             snap=lambda:p.evaluate('JSON.stringify(state)')
@@ -174,7 +174,7 @@ def main():
             assert report['prints']==1,{'report':report,'pageErrors':errors}
             assert report['trace']['paper']==1 and report['trace']['html']==1,report
             assert report['owner']=='studio',report
-            assert report['sheets']==['Паспорт земельного участка','Инженерные сети и риски'],report
+            assert report['sheets']==['Краткий паспорт руководителю'],report
             assert '12000м²' in ''.join(report['text'].split()),report
             assert 'Интенсивный' in report['text'],report
             no_mutation(before)

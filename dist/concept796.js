@@ -12,6 +12,7 @@ const zoneView=()=>{try{return typeof module==='object'?require('./zonevisual82'
 const facadeEngine=()=>{try{return typeof module==='object'?require('./facade798-engine'):root.Facade798}catch(_){return null}};
 const facadeView=()=>{try{return typeof module==='object'?require('./facade798-ui'):root.Facade798UI}catch(_){return null}};
 function pendingDiagnostics(E,project,input,{demo=false,quarter=false}={}){
+ if(quarter&&input.searchModes==='adaptive'){const Q=typeof module==='object'?require('./quarter800-engine'):root.Quarter800;if(Q?.adaptiveDiagnostics)return Q.adaptiveDiagnostics(project,input,{demo});}
  const high=quarter?{...input,template:'section',floors:input.floorsHigh}:input,d=E.diagnostics(project,high,{demo});
  if(!quarter)return d;
  const rows=d.rows.slice(),low=Number(input.floorsLow),upper=Number(input.floorsHigh),count=Number(input.count),perimeter=input.quarterType==='perimeter';
@@ -191,7 +192,7 @@ function attach(host,project,options={}){if(!host||typeof host.querySelector!=='
     return `<td>${diff>0?'+':''}${fmt(diff===0?0:diff)} м²</td>`;
    }).join('')}</tr>`;
   }).join(''):'';
-  const heightRows=quarter&&(plan.result.search?.optimization||plan.result.o?.networkMode==='expanded')?'<tr><th scope="row">Тип компоновки</th>'+scenes.map(s=>'<td>'+esc(QU.labels[s.quarterType]||s.quarterType)+'</td>').join('')+'</tr><tr><th scope="row">Этажность корпусов</th>'+scenes.map(s=>'<td>'+esc(s.objects.filter(o=>o.kind==='building').map(o=>o.floors).join(' / '))+'</td>').join('')+'</tr>':'';
+  const heightRows=quarter&&(plan.result.search?.optimization||plan.result.o?.networkMode==='expanded')?'<tr><th scope="row">Тип компоновки</th>'+scenes.map(s=>'<td>'+esc(QU.labels[s.quarterType]||s.quarterType)+'</td>').join('')+'</tr><tr><th scope="row">Этажность корпусов</th>'+scenes.map(s=>'<td>'+esc(s.objects.filter(o=>o.kind==='building').map(o=>o.floors).join(' / '))+'</td>').join('')+'</tr>'+(plan.result.search?.adaptive?'<tr><th scope="row">Число корпусов</th>'+scenes.map(s=>'<td>'+fmt(s.objects.filter(o=>o.kind==='building').length)+'</td>').join('')+'</tr><tr><th scope="row">Габариты секции, м</th>'+scenes.map(s=>'<td>'+esc(s.adaptive?fmt(s.adaptive.program.width)+' × '+fmt(s.adaptive.program.depth):'н/д')+'</td>').join('')+'</tr>':''):'';
   const roadRows=quarter&&plan.result.o?.networkMode==='expanded'?[
    ['Габариты корпусов, м',s=>s.objects.filter(o=>o.kind==='building').map(o=>fmt(o.box?.w)+' × '+fmt(o.box?.h)).join(' / ')],
    ['Внутренние полосы, шт.',s=>s.objects.filter(o=>o.kind==='road').length],

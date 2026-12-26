@@ -1,0 +1,15 @@
+'use strict';
+const A=require('node:assert/strict'),W=require('./dist/work79-engine'),P=require('./dist/passport64');
+const cad='69:99:9999999:10';
+const fixture=()=>({opt:{name:'Учебный объект <script>alert(1)</script>',region:'tver',scope:'shared',stage:'pd',contour:'lot',popMode:'project'},houses:[{name:'Дом',method:'direct',apartments:100,area:6000,gfa:8500,footprint:1100,population:240,floors:10,sales:5500,commercial:0}],shared:{land:12000},gip:{land:{cad,land:12000}},planning:{site:{cad,land:12000}}});
+const src=(value,autoRead)=>({value,parcel:cad,autoRead,acceptedAt:'2026-12-26T10:00:00Z',sources:[{file:'Документ <img>.pdf',kind:'gpzu',parcel:cad,page:2}]});
+const s=fixture();s.gip.land.provenance={cad:src(cad,false),land:src(12000,true)};
+const before=JSON.stringify(s),a=W.assess(s),proof=a.inputEvidence;
+A.equal(proof.length,3);A.equal(proof.find(x=>x.id==='area').status,'auto');A.equal(proof.find(x=>x.id==='area').source,'Документ <img>.pdf · стр. 2');A.equal(proof.find(x=>x.id==='cad').status,'accepted');
+const z={t:{sales:5500,apartments:100},land:{main:{cad}},gates:[],systems:[],quick55:{eligible:false},advice:'Сверить оригиналы'};
+const h=P.html(s,z,{compact:true,date:'26.12.2026'});
+A.match(h,/Краткий паспорт руководителю/);A.equal((h.match(/class="p64sheet"/g)||[]).length,1);A.match(h,/Реализуемая площадь<\/span><b>5[\s\u00A0]500 м²/);A.match(h,/Коммерция<\/span><b>0 м²/);A.match(h,/Документ &lt;img&gt;.pdf · стр. 2/);A.doesNotMatch(h,/<script>|<img>/);A.match(h,/Не подтверждает градостроительную допустимость/);A.equal(JSON.stringify(s),before);
+const c=fixture();c.gip.land.provenance=s.gip.land.provenance;c.planning.site.cad='69:99:9999999:11';const p=W.assess(c).inputEvidence;A.ok(p.every(x=>x.status==='conflict'));A.ok(p.every(x=>!x.source.includes('Документ')));
+const stale=fixture();stale.gip.land.provenance={land:{...src(12000,false),parcel:'69:99:9999999:11'}};A.notEqual(W.assess(stale).inputEvidence.find(x=>x.id==='area').status,'accepted');
+const missing=fixture();delete missing.houses[0].sales;A.match(P.compact(missing,z),/Реализуемая площадь<\/span><b>н\/д/);
+console.log('PASS 0.88 manager passport: bound evidence auto/accepted, stale and conflict, separate actual sale/zero commercial, missing not zero, HTML escaped, no mutation');

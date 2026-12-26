@@ -21,7 +21,7 @@ def main():
     args=parser.parse_args();out=args.out.resolve()
     if args.baseline and args.baseline.resolve()==out:parser.error('Separate evidence output from reviewed baseline')
     out.mkdir(parents=True,exist_ok=True)
-    records={'project':'ev31' if EV else 'ng87','fixture':'synthetic only','status':'not-run','runs':[],'blocked_external_hosts':[],'visual_baseline':'capture-only (requires human review)','accessibility':'not-run'}
+    records={'project':'ev32' if EV else 'ng88','fixture':'synthetic only','status':'not-run','runs':[],'blocked_external_hosts':[],'visual_baseline':'capture-only (requires human review)','accessibility':'not-run'}
     errors=[];blocked=set();report=out/'report.json'
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')))
     threading.Thread(target=server.serve_forever,daemon=True).start();origin=f'http://127.0.0.1:{server.server_port}'

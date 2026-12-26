@@ -22,6 +22,21 @@ function geometry(s,plot){
  // projection or boundaries. No zone classification is copied from raw layers.
  return {available:true,status:'green',detail:review.reason||'Сверка слоёв отмечена специалистом; не подтверждение права на строительство.',action:'go-map30',actionLabel:'Открыть карту',cad:p.cad,area:n(review.g?.land),source:p.source,polys:copy(p.polys),origin:copy(p.origin??null),crs:p.egrnCrs66||null};
 }
+// Read-only evidence summary: never infer a verified source from a number alone.
+function inputEvidence(s,plot){
+ const d=dep('land-doc-engine','LandDocs'),g=s.gip?.land||{},find=id=>plot.items.find(x=>x.id===id);
+ const describe=(id,key,label,value)=>{
+  const row=find(id),record=g.provenance?.[key],problems=plot.cadConflict||plot.areaConflict||plot.sourceConflict;
+  if(problems||row?.status==='red')return {id,label,value:value??null,status:'conflict',source:'Сверить контур и документы',mode:'Конфликт / требуется уточнение'};
+  if(value==null||value==='')return {id,label,value:null,status:'unknown',source:'Нет данных',mode:'Не определено'};
+  if(key&&record&&plot.cad&&record.parcel===plot.cad&&g.cad===plot.cad&&String(record.value)===String(g[key])&&String(g[key])===String(value)&&!safe(()=>d.stale(g,record),true)){
+   const src=(record.sources||[]).filter(x=>x&&x.file&&(!x.parcel||x.parcel===plot.cad)).map(x=>String(x.file)+(Number.isSafeInteger(x.page)&&x.page>0?' · стр. '+x.page:''));
+   if(src.length){const accepted=typeof record.acceptedAt==='string'&&Number.isFinite(Date.parse(record.acceptedAt));return {id,label,value,status:record.autoRead===true?'auto':accepted?'accepted':'source',source:[...new Set(src)].join('; '),mode:record.autoRead===true?'Извлечено автоматически; оригинал сверить':accepted?'Источник принят; проверка оригинала отдельно':'Источник записан; принятие и оригинал сверить'};}
+  }
+  return {id,label,value,status:row?.status==='green'?'recorded':'entered',source:row?.origin||'Источник уточнить',mode:row?.status==='green'?'Сверка отмечена специалистом':'Задано; источник уточнить'};
+ };
+ return [describe('region',null,'Муниципалитет',plot.region),describe('cad','cad','Кадастровый номер',plot.cad),describe('area','land','Площадь ЗУ',plot.area)];
+}
 function assess(state={},options={}){
  const s=copy(state||{}),focus=dep('focus77-engine','Focus77Engine').assess(s,{intent:options.intent});
  const mode=options.mode==='engineer'?'engineer':'manager',intent=focus.intent,[A,B,C]=focus.stages;
@@ -88,7 +103,7 @@ function assess(state={},options={}){
   if(used.has(key))continue;used.add(key);if(issues.length<3)issues.push(issue);
  }
  const remainingIssues=allIssues.filter(x=>!issues.includes(x));
- return {mode,intent,project,plot,geometry:g,metrics,tep:{metrics},scenarios,networks,net:{rows:networks},issues,remainingIssues,allIssues,details:focus.stages,summary:focus.summary,
+ return {mode,intent,project,plot,inputEvidence:inputEvidence(s,plot),geometry:g,metrics,tep:{metrics},scenarios,networks,net:{rows:networks},issues,remainingIssues,allIssues,details:focus.stages,summary:focus.summary,
   hasInput:area!==null,empty:area===null,disclaimer:focus.disclaimer+' Потребность, запрос и лимит ТУ не являются одним показателем. Карта показывается только по единственному применённому проверенному контуру.'};
 }
 return {assess,netLabels,metricKeys};

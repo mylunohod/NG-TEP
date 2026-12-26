@@ -185,3 +185,18 @@
 @media(max-width:650px){.site82 dl>div{grid-template-columns:minmax(0,1fr);gap:3px}.site82 dd:last-child{font-size:.9em}}
 
 .site82 summary,.w792balance summary{scroll-margin-block-start:190px}
+
+/* 0.88: three visible inputs; the optional name remains in the same form. */
+#work79QuickForm{grid-template-columns:repeat(3,minmax(0,1fr))}
+#work79QuickForm>.w88optionalName{grid-column:1/-1;min-width:0}
+#work79QuickForm>.w88optionalName summary{color:#73151b;font-weight:650;font-size:.85rem;cursor:pointer;width:fit-content;padding:4px 0}
+#work79QuickForm>.w88optionalName>label{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;max-width:560px;gap:4px;margin-top:8px;line-height:1.35;font-size:.84rem}
+#work79QuickForm>.w88optionalName input{width:100%;min-width:0;height:44px;min-height:44px;box-sizing:border-box}
+#work79QuickForm>.cadHistory{grid-row:auto}
+#work79 .w88source{font-size:.77rem;line-height:1.45;color:#56514e;white-space:normal;overflow-wrap:anywhere;margin:3px 0 5px}
+@container(max-width:920px){#work79QuickForm{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:510px){#work79QuickForm{grid-template-columns:1fr}}
+/* CadHistory inserts after the first label, but must not interrupt the primary fields. */
+#work79QuickForm>.cadHistory{grid-row:2}
+@container(max-width:920px){#work79QuickForm>.cadHistory{grid-row:3}}
+@container(max-width:510px){#work79QuickForm>.cadHistory{grid-row:4}}
